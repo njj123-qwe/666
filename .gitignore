@@ -1,0 +1,18 @@
+/tmp/
+__pycache__/
+*.pyc
+node_modules/
+
+# Built players and release packages: publish them as GitHub Releases instead.
+/build/
+output/**/*.zip
+output/**/*.mp4
+output/**/*.wav
+output/pdf/
+
+# Unity generated folders
+Game/[Ll]ibrary/
+Game/[Tt]emp/
+Game/[Ll]ogs/
+Game/[Oo]bj/
+Game/[Uu]ser[Ss]ettings/

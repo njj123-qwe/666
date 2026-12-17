@@ -1,0 +1,208 @@
+using System;
+using OffDuty.Rules;
+
+namespace OffDuty.Play
+{
+    internal sealed partial class ShowdownPlay
+    {
+        private readonly int[] attacks = new int[4];
+
+        private Manager Spawn(int floor, bool chief)
+        {
+            var map = layout.For(floor);
+            int health = chief ? 6 + (people.Length - 1) * 2 : 2 + people.Length / 3;
+            var at = chief ? new PlanPoint(12.32, 11.6) :
+                new PlanPoint(map.Layout == 0 ? 8.55 : 15.45, 7.85);
+            int delay = floor == 0 && !chief ? 138 : chief ? 55 : 85;
+            return new Manager { Position = at, Aim = at, Yaw = floor == 0 ? Math.PI : 0,
+                Health = health, Maximum = health, Wakes = now + delay, Ready = now + delay + 31 };
+        }
+
+        private bool Sheltered(int slot)
+        {
+            var p = people[slot];
+            var map = layout.For(p.Floor);
+            if (map.Delivery.Contains(p.Position) || map.BlueLift.Contains(p.Position)) return true;
+            return p.Position.Y > 28.4 && Math.Abs(p.Position.X - map.Annex.HiddenDoor.X) < 5.85;
+        }
+
+        private int Target(int floor, PlanPoint from)
+        {
+            int best = -1;
+            double near = double.MaxValue;
+            for (int i = 0; i < kits.Length; ++i)
+            {
+                if (!On(i, floor) || Sheltered(i)) continue;
+                var pos = people[i].Position;
+                double d = pos.DistanceTo(from);
+                if (!layout.For(floor).Visible(from, pos)) d += 7;
+                if (d >= near) continue;
+                best = i;
+                near = d;
+            }
+            return best;
+        }
+
+        private void Encounter(int floor, ref DepartmentState room)
+        {
+            for (int i = 0; i < riders.Length; ++i)
+            {
+                var r = riders[i];
+                if (!r.Active || r.Floor != floor || !r.Rolling || r.Velocity.Length < 2.3 ||
+                    lastBash[i] == r.SlideTick || !Free(i, floor)) continue;
+                bool chief = room.Boss.Alive && r.Position.DistanceTo(room.Boss.Position) < 1.03;
+                if (!chief && (!room.Snitch.Alive || r.Position.DistanceTo(room.Snitch.Position) >= .9)) continue;
+                if (!layout.For(floor).Visible(r.Position, chief ? room.Boss.Position : room.Snitch.Position)) continue;
+                lastBash[i] = r.SlideTick;
+                Gain(r.SlideSlot, StampBook.Chair);
+                Tell(r.SlideSlot, Bulletin.ChairHit);
+                Damage(floor, chief, r.SlideSlot, 4);
+                // Hitting a manager never steals the momentum needed for a bank shot.
+            }
+            Hunt(floor, false, ref room.Snitch);
+            Hunt(floor, true, ref room.Boss);
+        }
+
+        private void Hunt(int floor, bool chief, ref Manager foe)
+        {
+            foe.Walking = false;
+            if (!foe.Active(now) || foe.Stunned > now) return;
+            var map = layout.For(floor);
+            int target = Target(floor, foe.Position);
+            if (target < 0)
+            {
+                foe.Attack = Strike.Waiting;
+                foe.Ready = Math.Max(foe.Ready, now + 22);
+                return;
+            }
+            if (foe.Attack != Strike.Waiting)
+            {
+                if (now < foe.ImpactAt) return;
+                var move = foe.Attack;
+                var aim = foe.Aim;
+                var start = foe.Position;
+                foe.Attack = Strike.Waiting;
+                foe.Impact = now;
+                bool furious = chief && foe.Health * 2 <= foe.Maximum;
+                foe.Ready = now + (chief ? furious ? 44 : 73 : 165);
+                if (move == Strike.Pie)
+                {
+                    AddShot(floor, 0, Weapon.Paper, start, foe.Yaw, true);
+                    if (furious)
+                    {
+                        AddShot(floor, 0, Weapon.Paper, start, foe.Yaw - .27, true);
+                        AddShot(floor, 0, Weapon.Paper, start, foe.Yaw + .27, true);
+                    }
+                }
+                else
+                {
+                    var axis = PlanPoint.Forward(foe.Yaw);
+                    for (int i = 0; i < kits.Length; ++i)
+                    {
+                        if (!On(i, floor) || Sheltered(i)) continue;
+                        var pos = people[i].Position;
+                        if (!map.Visible(start, pos)) continue;
+                        var d = pos - start;
+                        if (move == Strike.Seal)
+                        {
+                            if (pos.DistanceTo(aim) > 2.45 || !map.Visible(aim, pos)) continue;
+                        }
+                        else
+                        {
+                            double along = d.X * axis.X + d.Y * axis.Y;
+                            if (along < -.28 || along > 13 ||
+                                Math.Abs(d.X * axis.Y - d.Y * axis.X) > .84 + Math.Max(0, along) * .096) continue;
+                        }
+                        Hurt(floor, i, move);
+                    }
+                }
+                return;
+            }
+            var goal = people[target].Position;
+            var delta = goal - foe.Position;
+            double range = delta.Length;
+            bool clear = map.Visible(foe.Position, goal);
+            if (range > .001) foe.Yaw = Math.Atan2(delta.X, -delta.Y);
+            if (now >= foe.Ready && clear && range < (chief ? 12 : 11.5))
+            {
+                foe.Attack = !chief ? Strike.Report :
+                    (attacks[floor]++ % 2 == 0 && range > 2.5 ? Strike.Pie : Strike.Seal);
+                foe.WindUp = now;
+                foe.Aim = goal;
+                return;
+            }
+            if (clear && range < (chief ? 2.6 : 4.1)) return;
+            var before = foe.Position;
+            double speed = chief ? (foe.Health * 2 <= foe.Maximum ? 3.48 : 2.61) : 2.18;
+            var next = way[floor * 2 + (chief ? 1 : 0)].Move(map, before, goal, speed, now);
+            if (next.DistanceTo(before) < .001) return;
+            foe.Walking = true;
+            foe.Position = next;
+            foe.Yaw = Math.Atan2(next.X - before.X, before.Y - next.Y);
+        }
+
+        private void Hurt(int floor, int slot, Strike cause)
+        {
+            var kit = kits[slot];
+            if (kit.HurtAt > 0 && now - kit.HurtAt < 46) return;
+            // Do not renew a penalty under a player still escaping it.
+            // A shield remains useful even during the recovery interval.
+            if (!kit.Shield(now) && (kit.Hurt(now) || kit.Recovering(now))) return;
+            kits[slot].HurtAt = now;
+            if (kit.Shield(now))
+            {
+                if (kit.GuardUntil > now)
+                {
+                    Gain(slot, StampBook.Reflect);
+                    Tell(slot, Bulletin.Rebound);
+                    Damage(floor, cause != Strike.Report, slot, 2);
+                }
+                else
+                {
+                    kits[slot].ArmorReady = now + 510;
+                    Tell(slot, Bulletin.Blocked);
+                }
+                return;
+            }
+            // At 2.6 m/s even a carrier can clear the next 2.45 m circle
+            // during its wind-up once a preceding seal wears off.
+            kits[slot].SlowUntil = now + (cause == Strike.Report ? 90 : cause == Strike.Seal ? 98 : 70);
+            Tell(slot, cause == Strike.Report ? Bulletin.Reported : Bulletin.Hit);
+            // Reinforcements arrive once. Reporting a player can never bring
+            // back a defeated boss or spawn a second one over a first one.
+            if (cause == Strike.Report && rooms[floor].Boss.Maximum == 0)
+                rooms[floor].Boss = Spawn(floor, true);
+        }
+
+        private void Damage(int floor, bool chief, int slot, int damage)
+        {
+            var foe = chief ? rooms[floor].Boss : rooms[floor].Snitch;
+            if (!foe.Alive) return;
+            kits[slot].HitAt = now;
+            foe.Health = Math.Max(0, foe.Health - damage);
+            foe.HitAt = now;
+            if (foe.Health == 0)
+            {
+                foe.Walking = false;
+                foe.OutAt = now;
+                foe.Attack = Strike.Waiting;
+                for (int i = 0; i < kits.Length; ++i)
+                {
+                    if (i != slot && !On(i, floor)) continue;
+                    if (!chief) Gain(i, StampBook.Snitch);
+                    if (i != slot && kits[i].SlowUntil > now) Gain(slot, StampBook.Rescue);
+                    kits[i].SlowUntil = 0;
+                    if (chief) kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 340);
+                    Tell(i, chief ? Bulletin.ChiefDown : Bulletin.SnitchDown);
+                }
+            }
+            else if (foe.Attack != Strike.Waiting && (!chief || damage >= 2 || (foe.Maximum - foe.Health) % 2 == 0))
+            {
+                Doze(ref foe, now + 39);
+                Tell(slot, Bulletin.Interrupt);
+            }
+            if (chief) rooms[floor].Boss = foe;
+            else rooms[floor].Snitch = foe;
+        }
+    }
+}

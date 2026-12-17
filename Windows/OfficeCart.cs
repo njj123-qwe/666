@@ -1,0 +1,153 @@
+using System;
+using OffDuty.Play;
+using OffDuty.Rules;
+
+namespace OffDuty.Desktop
+{
+    public sealed partial class OfficeScene
+    {
+        private Canvas3D.DrawList chassis, wheel, upperBar, supports, pad, brake, matTag, brakeTag;
+        private long wheelRound;
+        private int wheelTick = -1, wheelFloor;
+        private PlanPoint wheelStart;
+        private double rotation;
+
+        private static bool Is(KitPart part, string group)
+        {
+            return part.Name.StartsWith(group,StringComparison.Ordinal);
+        }
+
+        private static bool Upper(KitPart part)
+        {
+            return Is(part,"grip_") || Is(part,"bar_") || Is(part,"band_") || Is(part,"cap_");
+        }
+
+        private void BuildCart()
+        {
+            chassis = Own(g.Compile(() => g.KitParts("PR_Cart",p => !Upper(p) && !Is(p,"tire_") &&
+                !Is(p,"rail_") && !Is(p,"hub_") && !Is(p,"axle_"))));
+            supports = Own(g.Compile(() => g.KitParts("PR_Cart",p => Is(p,"rail_"))));
+            upperBar = Own(g.Compile(() =>
+            {
+                g.KitParts("PR_Cart",Upper);
+                // Ergonomic grip with central alloy and two warm guide rings.
+                g.Rod(new V3(-.119,1.038,-.645),new V3(.119,1.038,-.645),.0344,0xaabdc1);
+                for (int s=-1; s<=1; s+=2)
+                {
+                    g.Rod(new V3(.12*s,1.038,-.645),new V3(.138*s,1.038,-.645),.035,0xff882f);
+                    for (int i=0; i<5; ++i)
+                    {
+                        double x = s*(.164+i*.024);
+                        g.Rod(new V3(x-.003,1.038,-.645),new V3(x+.003,1.038,-.645),.0338,0x296364);
+                    }
+                }
+            }));
+            wheel = Own(g.Compile(() =>
+            {
+                // Use the negative-X rear wheel as the source for all four instances.
+                g.KitParts("PR_Cart",p=>p.Name=="tire_19" || p.Name=="hub_20" || p.Name=="axle_21",
+                    v=>new V3(v.X+.357,v.Y-.076,v.Z+.49));
+                for (int s=-1; s<=1; s+=2) g.Box(s*.040,.032,0,.003,.022,.009,0xffe6b1);
+            }));
+            pad = Own(g.Compile(() =>
+            {
+                g.Box(0,.305,0,.72,.01,1.16,0xc35322);
+                for (int i=-5; i<=5; ++i)
+                {
+                    g.Box(0,.314,.10*i,.677,.016,.079,0xff842d);
+                    for (int s=-1; s<=1; s+=2)
+                        g.Box(.306*s,.3225,.10*i,.025,.002,.048,0xffc15b);
+                }
+            }));
+            brake = Own(g.Compile(() =>
+            {
+                g.Box(-.216,.122,-.569,.078,.115,.115,0x2466cc);
+                g.Box(-.216,.104,-.673,.164,.045,.112,0x1381fb);
+                g.Box(-.216,.109,-.725,.147,.025,.012,0x99ecff);
+                for (int i=0; i<3; ++i)
+                    g.Box(-.216,.129,-.685-.011*i,.129,.009,.005,0xa2e8ff);
+            }));
+            matTag = Bake(t=>GearTag(t,false));
+            brakeTag = Bake(t=>GearTag(t,true));
+        }
+
+        private static void GearTag(OfficeMesh t, bool foot)
+        {
+            t.Box(0,-.062,0,.027,.077,.022,0xd78f43);
+            t.Box(0,-.139,0,.161,.14,.024,0xffefbf);
+            for (int s=-1; s<=1; s+=2)
+            {
+                var tag = t.Place(0,-.139,.013*s,s==1 ? 0 : Math.PI);
+                tag.Panel(0,0,0,.144,.123,foot?0x218eff:0xff9337,foot?0x214da5:0xce4618);
+                if (foot)
+                {
+                    tag.Disk(0,0,.003,.045,.045,0xfff3d9,14);
+                    tag.Disk(0,0,.005,.034,.034,0x1b70db,14);
+                    for (int side=-1; side<=1; side+=2) tag.Panel(.012*side,0,.007,.012,.036,0xeaffff);
+                }
+                else for (int i=-1; i<=1; ++i)
+                    tag.Panel(0,i*.026,.004,.082,.013,0xffedcd);
+            }
+        }
+
+        private void DrawCart(CartBody cart, CartPose pose, OfficeEffects fx, bool reduced)
+        {
+            if (fx.RoundId!=wheelRound || fx.Tick<wheelTick || wheelTick<0 || cart.Floor!=wheelFloor) rotation=0;
+            else if (fx.Tick!=wheelTick)
+            {
+                PlanPoint distance = cart.Position-wheelStart, forward = PlanPoint.Forward(cart.Yaw);
+                rotation += (distance.X*forward.X+distance.Y*forward.Y)/.076;
+            }
+            wheelStart=cart.Position;
+            wheelFloor=cart.Floor;
+            wheelTick=fx.Tick;
+            wheelRound=fx.RoundId;
+            double y = FloorY(cart.Position);
+            double dh = pose.Handle.Y-y-HandProjection.OriginalHeight;
+            bool foot = fx.Gear=="K";
+            g.Push();
+            g.Move(V3.At(cart.Position,y));
+            g.Face(cart.Yaw);
+            g.Shadow(-.08,.007,-.04,.87,1.05,0x3c2036,.53);
+            g.Shadow(0,.008,0,.63,.94,0x211c32,.75);
+            for (int s=-1; s<=1; s+=2)
+            for (int j=-1; j<=1; j+=2)
+            {
+                g.Shadow(.357*s,.009,.49*j,.145,.16,0x251824,.84);
+                g.Push();
+                g.Move(.357*s,.076,.49*j);
+                g.RotateX(rotation);
+                wheel.Draw();
+                g.Pop();
+            }
+            chassis.Draw();
+            (foot ? brake : pad).Draw();
+            // The stem is the only mesh crossing HandProjection's stretch region.
+            g.Push();
+            g.Move(0,.3,0);
+            g.Scale(1,1+(HandProjection.RailY(1.04,dh+HandProjection.OriginalHeight)-1.04)/.74,1);
+            g.Move(0,-.3,0);
+            supports.Draw();
+            g.Pop();
+            g.Push();
+            g.Move(0,dh,0);
+            upperBar.Draw();
+            g.Move(0,1.038,-.645);
+            if (!reduced) g.RotateZ(.09*Math.Sin(fx.Tick*.14)*Math.Min(1,Math.Abs(cart.Speed)*.45));
+            (foot ? brakeTag : matTag).Draw();
+            g.Pop();
+            if (fx.SlipSide!=0)
+            {
+                for (int i=-3; i<=3; ++i)
+                {
+                    g.Push();
+                    g.Move(-.392*fx.SlipSide,.3,.135*i);
+                    g.RotateY(.52*fx.SlipSide);
+                    g.Box(0,0,0,.05,.024,.059,0xff512d);
+                    g.Pop();
+                }
+            }
+            g.Pop();
+        }
+    }
+}

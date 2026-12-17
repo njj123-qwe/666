@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 24
+  productGUID: ac516a8943134d0eb20cdfac1affe425
+  companyName: OffDuty
+  productName: 下班了，捞人！
+  bundleVersion: 0.2.0
+  applicationIdentifier:
+    Standalone: com.offduty.floor16
+  defaultScreenWidth: 1920
+  defaultScreenHeight: 1080
+  fullscreenMode: 3
+  allowFullscreenSwitch: 1
+  resizableWindow: 1
+  runInBackground: 1
+  m_ActiveColorSpace: 1
+  m_MTRendering: 1
+  activeInputHandler: 1
+  scriptingBackend:
+    Standalone: 0

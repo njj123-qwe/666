@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1001}
+  - component: {fileID: 1002}
+  - component: {fileID: 1003}
+  - component: {fileID: 1004}
+  m_Layer: 0
+  m_Name: Floor16
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1001
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9cf654887fa954bf86dc1a2e2d92ee9b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  shifts: {fileID: 4900000, guid: 3bfe0fada3fe56cabfd44a7b37069c94, type: 3}
+  surface: {fileID: 2100000, guid: 729dee19c325564ab48c49a65678bfbf, type: 2}
+  sounds:
+  - {fileID: 8300000, guid: 5d916a5f03ac572bbaeb4b2918ada9f4, type: 3}
+  - {fileID: 8300000, guid: 2a23731871da57c1a72b9e26f08fcfdb, type: 3}
+  - {fileID: 8300000, guid: 9bbbc06eaa5c5e9ca6a1f052f50772a1, type: 3}
+  - {fileID: 8300000, guid: 4ef3657a424258be8af739a159c4d880, type: 3}
+  - {fileID: 8300000, guid: 8c0cc1cea2665a94835c098f6a1ed038, type: 3}
+--- !u!114 &1003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 589d36d3ca114e5eb8f1b3c5fc9fcb8d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  controls: {fileID: -944628639613478452, guid: 6bb4f1b94bec4fb5abfe4d4845ce05e5, type: 3}
+  radiansPerPixel: 0.0027
+--- !u!114 &1004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b85f49abd564f4493286a947ca566ad, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  waxCue: {fileID: 8300000, guid: ad73f2ad6f914d6dbcfa3795ae148a32, type: 3}
+  trainCue: {fileID: 8300000, guid: 6583c8a5ca1a44869e9ab49d3ecf2b87, type: 3}
+  floorNumber: 16
+--- !u!1660057539 &9223372036854775807
+SceneRoots:
+  m_ObjectHideFlags: 0
+  m_Roots:
+  - {fileID: 1001}

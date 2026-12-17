@@ -1,0 +1,564 @@
+using System;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using OffDuty.Play;
+using OffDuty.Rules;
+
+namespace OffDuty.Desktop
+{
+    // Owns the door, local round, menus and record write. Rendering is read-only.
+    public sealed partial class GameFlow : IDisposable
+    {
+        private readonly PlayerProfile profile;
+        private readonly FrameClock clock=new FrameClock();
+        private readonly GameInput input=new GameInput();
+        private readonly HashSet<Keys> down=new HashSet<Keys>();
+        private readonly PlayerIntent[] commands=new PlayerIntent[1];
+        private PassengerBody[] soundRiders;
+        public readonly GameMixer Mixer;
+        public readonly LocalSession Session;
+        public readonly bool Tower;
+        public readonly PlaySettings Settings;
+        public readonly PlayHints Hints=new PlayHints();
+        private int pressed=-1, returnFocus;
+        private bool focused=true, dragging, release, touched, dirty;
+        private string prompt="";
+        private int promptTick, seatTick=-100, recoverTick=-100, bonusTick=-100;
+        public GamePage Page {get;private set;}
+        public int Selection {get;private set;}
+        public double Seconds {get;private set;}
+        public bool Exiting {get;private set;}
+        public bool Playing {get{return focused && Page==GamePage.Playing && !Exiting;}}
+        public bool RetryGrip {get;private set;}
+        public bool MapOpen {get;private set;}
+        public bool AlbumOpen {get;private set;}
+        public int AlbumMask {get{return profile.Album.Mask;}}
+        public int NewStamps {get;private set;}
+        internal int StampAt {get;private set;}
+        internal int StampIds {get;private set;}
+        internal int GradeAt {get;private set;}
+        public bool AlbumUnsaved {get{return profile.Album.Unsaved;}}
+        private bool riding,bringingCart,gripped,explainedShot;
+        private int floor;
+        internal int FloorSince {get;private set;}
+        public BestRun Best {get;private set;}
+        internal bool SaveFailed {get;private set;}
+        internal bool TicketFailed {get;private set;}
+        internal bool ScoreFailed {get;private set;}
+        internal string StorageNotice {get;private set;}
+        internal readonly bool PracticeOnly;
+        internal bool Pressing {get{return pressed>=0 && pressed==Selection;}}
+        internal bool Touched {get{return touched;}}
+        internal int PromptTick {get{return promptTick;}}
+        internal int SeatTick {get{return seatTick;}}
+        internal int RecoverTick {get{return recoverTick;}}
+        internal int BonusTick {get{return bonusTick;}}
+        internal bool Brake {get{return commands[0].Brake;}}
+        internal bool RecoverHeld {get{return commands[0].RecoverHeld;}}
+
+        public GameFlow(Deck deck,PlayerProfile profile,GameMixer mixer) : this(deck,profile,mixer,"") {}
+
+        public GameFlow(Deck deck,PlayerProfile profile,GameMixer mixer,string csv)
+            : this(deck,profile,mixer,csv,false) {}
+
+        internal GameFlow(Deck deck,PlayerProfile profile,GameMixer mixer,string csv,bool practiceOnly)
+        {
+            this.csv=csv;
+            Notice="";
+            Tower=deck.IsTower;
+            PracticeOnly=practiceOnly;
+            Session=new LocalSession(deck);
+            this.profile=profile;
+            Mixer=mixer;
+            Settings=profile.Load();
+            Mixer.Apply(Settings);
+        }
+
+        private void Switch(GamePage page,int selected=0)
+        {
+            pendingSlide=0;
+            MapOpen=AlbumOpen=false;
+            Page=page;
+            Notice="";
+            Selection=selected;
+            pressed=-1;
+            dragging=false;
+            if(Room!=null) Room.CancelExit();
+            Seconds=0;
+            clock.Reset();
+            input.Clear();
+        }
+
+        private void Open()
+        {
+            Session.Open();
+            Begin(Session.Simulation.Current.RoundId);
+            Present(null);
+        }
+
+        private void Begin(long id)
+        {
+            Switch(focused?GamePage.Playing:GamePage.Pause);
+            Hints.Clear();
+            NewStamps=StampIds=0;
+            StampAt=GradeAt=-200;
+            TicketFailed=ScoreFailed=false;
+            StorageNotice="";
+            seatTick=recoverTick=bonusTick=-100;
+            touched=release=RetryGrip=false;
+            riding=bringingCart=gripped=explainedShot=false;
+            floor=0;
+            FloorSince=0;
+            prompt="";
+            promptTick=0;
+            commands[0]=default(PlayerIntent);
+            Mixer.Open(id);
+        }
+
+        private void Leave(GamePage next)
+        {
+            if(Room!=null) {Room.Dispose();Room=null;}
+            Mixer.Stop();
+            Hints.Clear();
+            Best=null;
+            SaveFailed=false;
+            Session.ReturnToLobby();
+            Switch(next);
+        }
+
+        private void Pause()
+        {
+            if(Room==null && !Session.Pause()) return;
+            release=Room!=null || (Session.Simulation.Current.Holders.ContainsKey(0) && !Settings.TapMode);
+            Switch(GamePage.Pause);
+            Mixer.Stop();
+        }
+
+        private void Resume()
+        {
+            if(Room!=null) {Switch(GamePage.Playing);return;}
+            if(!Session.Resume()) return;
+            Switch(GamePage.Playing);
+            input.Clear(release || (!Settings.TapMode && Session.Simulation.Current.Holders.ContainsKey(0)));
+            Present(null);
+        }
+
+        public void Focus(bool active)
+        {
+            if(focused==active) return;
+            focused=active;
+            if(!active)
+            {
+                if(Page==GamePage.Playing) Pause();
+                AlbumOpen=false;
+                pressed=-1;
+                dragging=false;
+                if(Room!=null) Room.DropShortcuts();
+                down.Clear();
+                input.Clear();
+                Mixer.Stop();
+            }
+            clock.Reset();
+        }
+
+        public void Advance(TimeSpan elapsed)
+        {
+            if(Exiting || (!focused && Room==null)) return;
+            double previous=Seconds;
+            Seconds+=Math.Max(0,elapsed.TotalSeconds);
+            if(Page==GamePage.Door && Math.Floor(Seconds)>Math.Floor(previous))
+                Mixer.Clock((int)Seconds);
+            if(Room!=null) {AdvanceRoom(elapsed);return;}
+            if(Page==GamePage.Reopen && Seconds>=.3-1e-8) {Open();return;}
+            if(!Playing) return;
+            int steps=clock.Advance(elapsed);
+            for(int i=0;i<steps && Playing;++i)
+            {
+                var sim=Session.Simulation;
+                var before=sim.Current;
+                commands[0]=input.Read(before.RoundId,0,before.Tick+1,Settings.TapMode);
+                Session.Tick(commands);
+                Present(before);
+                if(Session.Stage==SessionStage.Results)
+                {
+                    SaveResult(sim.Current);
+                    Switch(GamePage.Results);
+                }
+            }
+        }
+
+        private void SaveResult(Snapshot state)
+        {
+            var shift=Session.Shift;
+            var history=profile.History;
+            if(shift.Tower==null)
+            {
+                if(state.Recordable) SaveFailed=!history.Write(shift,state);
+                Best=history.Read(shift);
+                return;
+            }
+            // Only a host has a complete ticket. A timeout is still reproducible,
+            // but only an eligible finish may touch a best-score file.
+            FileRead ticket,score;
+            history.ReadTrip(out ticket);
+            Best=history.Read(shift,out score);
+            TicketFailed=ticket==FileRead.Unavailable || !history.WriteTrip(shift);
+            ScoreFailed=score==FileRead.Unavailable || state.Recordable && !history.Write(shift,state);
+            SaveFailed=TicketFailed || ScoreFailed || dirty;
+            if(!ScoreFailed && state.Recordable) Best=history.Read(shift);
+            if(score==FileRead.Unavailable || ticket==FileRead.Unavailable)
+                StorageNotice="无法访问"+FilesAffected(ScoreFailed,TicketFailed)+"，请检查权限或关闭占用它的程序";
+            else if(SaveFailed)
+                StorageNotice=FilesAffected(ScoreFailed,TicketFailed)+"未保存，请检查存储空间和写入权限";
+            else if(score==FileRead.Damaged && !state.Recordable)
+                StorageNotice="旧成绩损坏，下次正常通关后重新记录";
+            else if(score==FileRead.Damaged || ticket==FileRead.Damaged)
+                StorageNotice="旧"+FilesAffected(score==FileRead.Damaged,ticket==FileRead.Damaged)+"损坏，已用本局数据重建";
+        }
+
+        private static string FilesAffected(bool score,bool trip)
+        {
+            return score && trip?"成绩和复测单":trip?"复测单":score?"成绩":"设置";
+        }
+
+        private void Present(Snapshot before)
+        {
+            var sim=Session.Simulation;
+            Observe(before,sim.Current,sim.Effects,sim.Player(0),sim.Cart,0,
+                commands[0].GrabPressed,commands[0].SlidePressed);
+        }
+
+        private void Observe(Snapshot before,Snapshot state,OfficeEffects fx,PlayerBody p,CartBody cart,
+            int slot,bool grab,bool slide,bool gripConfirmed=true,bool launched=false)
+        {
+            if(fx.Showdown!=null)
+            {
+                int earned=fx.Showdown.Kit(slot).Album & ~profile.Album.Mask;
+                if(earned!=0)
+                {
+                    int level=StampBook.Level(AlbumMask);
+                    NewStamps|=earned;
+                    StampIds=earned;
+                    StampAt=state.Tick;
+                    profile.Album.Add(earned);
+                    if(StampBook.Level(AlbumMask)>level) GradeAt=state.Tick;
+                }
+            }
+            if(fx.Tower!=null)
+            {
+                string held;
+                bringingCart=state.Holders.TryGetValue(slot,out held) && held==Reach.Handle;
+                // A slow client can skip the whole ride between two observations.
+                if(riding!=(p.RideTicks>0) || floor!=p.Floor)
+                {
+                    if(p.RideTicks>0) FloorSince=state.Tick+p.RideTicks;
+                    else if(!riding || FloorSince>state.Tick) FloorSince=state.Tick;
+                    riding=p.RideTicks>0;
+                    floor=p.Floor;
+                    input.CrossFloor(bringingCart);
+                    MapOpen=AlbumOpen=false;
+                    seatTick=recoverTick=bonusTick=-100;
+                    grabPending=false;
+                    pendingSlide=0;
+                    slide=launched=false;
+                }
+            }
+            // Only a local simulation sees the exact step before the click.
+            // A guest's last displayed hand may belong to a previous grip.
+            var hand=Room!=null && !Room.IsHost ? state : before;
+            string prior;
+            bool emptySlide=before!=null && slide && !launched &&
+                (hand.Holders.TryGetValue(slot,out prior) ? prior==Reach.Handle :
+                    fx.Showdown==null || !explainedShot || input.MouseHeld || grab);
+            if(emptySlide && fx.Showdown!=null && fx.Showdown.Kit(slot).FiredAt>0) explainedShot=true;
+            Hints.Present(state,p,cart,fx,Settings,slot,before!=null && grab,emptySlide,launched);
+            PassengerBody[] riders=null;
+            if(fx.Tower!=null)
+            {
+                if(Room!=null) riders=Room.Frame.Riders;
+                else
+                {
+                    if(soundRiders==null || soundRiders.Length!=state.Total)
+                        soundRiders=new PassengerBody[state.Total];
+                    for(int i=0;i<state.Total;i++) soundRiders[i]=Session.Simulation.Passenger(i);
+                    riders=soundRiders;
+                }
+            }
+            Mixer.Listen(state,fx,slot,commands[0].Brake,focused && (fx.Tower==null || Playing),
+                p,cart,ReturningRider(state),riders);
+            if(before!=null)
+            {
+                var load=fx.Latest(Cue.Load,p.Floor);
+                if(load.Flags!=Cue.None && load.Tick>=FloorSince) seatTick=load.Tick;
+                if(cart.Floor==p.Floor && !cart.Riding && cart.RecoveryCooldown==CartRecovery.CooldownTicks)
+                    recoverTick=state.Tick;
+                if(state.Delivered.Count!=before.Delivered.Count)
+                    bonusTick=PairDelivery(before,state,fx);
+            }
+            bool holding=state.Holders.ContainsKey(slot);
+            touched|=holding;
+            // Stamping or sliding a coworker can free the hand before mouse-up.
+            // A successful grip stays successful for this entire button press.
+            gripped|=gripConfirmed && holding;
+            RetryGrip=gripConfirmed && input.MouseHeld && !Settings.TapMode && !(fx.Tower==null?holding:gripped);
+            if(prompt!=Hints.Prompt) {prompt=Hints.Prompt;promptTick=state.Tick;}
+        }
+
+        private PassengerBody ReturningRider(Snapshot state)
+        {
+            ReturnState motion;
+            string caller=state.Incident.Target;
+            if(caller!=null && state.Returns.TryGetValue(caller,out motion) && motion.Walking)
+                for(int i=0;i<state.Total;++i)
+                {
+                    var rider=Room==null?Session.Simulation.Passenger(i):Room.Frame.Riders[i];
+                    if(rider.Id==caller) return rider;
+                }
+            return default(PassengerBody);
+        }
+
+        private static int PairDelivery(Snapshot before,Snapshot state,OfficeEffects fx)
+        {
+            // Stamped lasts just one tick. A guest may receive several frames
+            // at once, so associate the actual score increase with the retained
+            // delivery pulse, never the tick when its window caught up.
+            int added=state.Delivered.Count-before.Delivered.Count;
+            if(state.Finished || state.Points-before.Points!=100*added+30) return -100;
+            var hit=fx.Latest(Cue.Delivered);
+            if(hit.Tick<=before.Tick || hit.DeliveredCount<2) return -100;
+            if(added-hit.DeliveredCount>=2)
+            {
+                // Two groups could have earned it. Only label the latest
+                // group if both previously seated riders are in that group.
+                int first=state.Delivered.Count-hit.DeliveredCount;
+                if(state.Delivered.IndexOf(before.Seats[0])<first ||
+                    state.Delivered.IndexOf(before.Seats[1])<first) return -100;
+            }
+            return hit.Tick;
+        }
+
+        public void Look(int dx,int dy)
+        {
+            if(Playing && !riding && !AlbumOpen) input.Look(dx,dy,Settings.Sensitivity);
+        }
+
+        public void Key(Keys key,bool held)
+        {
+            if(!focused || Exiting) return;
+            if(!held)
+            {
+                if(key==Keys.Tab) MapOpen=false;
+                if(key==Keys.B) AlbumOpen=false;
+                if(key==Keys.F9 && Room!=null) Room.CancelExit();
+                if(down.Remove(key) && Playing) input.Key(key,false);
+                return;
+            }
+            if(!down.Add(key)) return;
+            if(Page==GamePage.Join && AddressKey(key)) return;
+            // A press on an idle screen cannot veto a proposal that arrives
+            // between this event and the next 20 ms input sample.
+            if(key==Keys.Q && Room!=null) {Room.RequestContinue();return;}
+            if(key==Keys.B && Tower && (Page==GamePage.Door || Page==GamePage.Results ||
+                Page==GamePage.Pause || (Playing && !riding)))
+            {
+                pressed=-1;
+                // Keep the left hand on the chair but drop movement and
+                // queued attacks as soon as the book covers the viewport.
+                if(Playing) input.ClearExceptGrip();
+                MapOpen=false;
+                AlbumOpen=true;
+                return;
+            }
+            if(AlbumOpen)
+            {
+                if(key==Keys.Escape) AlbumOpen=false;
+                return;
+            }
+            if(Playing)
+            {
+                if(key==Keys.Escape) Pause();
+                else if(key==Keys.F9 && Room!=null)
+                {
+                    if(Room.PressExit()) Leave(GamePage.Door);
+                }
+                else if(riding && !(bringingCart && key==Keys.LButton)) return;
+                else if(key==Keys.Tab) MapOpen=Tower;
+                else
+                {
+                    if(key==Keys.LButton)
+                    {
+                        gripped=false;
+                        // This physical press has no network sample yet.
+                        if(Tower && Room!=null && !Room.IsHost) lastGrip=-1;
+                    }
+                    input.Key(key,true);
+                }
+                return;
+            }
+            if(key==Keys.Escape)
+            {
+                switch(Page)
+                {
+                    case GamePage.Door: Exiting=true; break;
+                    case GamePage.Pause: Resume(); break;
+                    case GamePage.Results:
+                    case GamePage.Reopen: Leave(GamePage.Door); break;
+                    case GamePage.Settings: CloseSettings(); break;
+                    case GamePage.Room: Leave(GamePage.Door); break;
+                    case GamePage.Connecting: Leave(GamePage.Join); break;
+                    case GamePage.Host: Switch(GamePage.Lan); break;
+                    case GamePage.Join: Switch(GamePage.Lan,1); break;
+                    case GamePage.Lan: Switch(GamePage.Door,1); break;
+                }
+                return;
+            }
+            int count=MenuLayout.Count(Page,Room!=null && Room.IsHost);
+            if(count==0) return;
+            pressed=-1;
+            dragging=false;
+            if(key==Keys.Enter || key==Keys.Space) Confirm();
+            else if(key==Keys.Home) Select(0);
+            else if(key==Keys.End) Select(count-1);
+            else if(key==Keys.Up) Select((Selection+count-1)%count);
+            else if(key==Keys.Down || key==Keys.Tab) Select((Selection+1)%count);
+            else if(key==Keys.Left || key==Keys.Right)
+            {
+                int sign=key==Keys.Right?1:-1;
+                if(Page==GamePage.Settings && Selection<7) Adjust(sign);
+                else Select((Selection+sign+count)%count);
+            }
+        }
+
+        private void Select(int index)
+        {
+            if(index==Selection) return;
+            Selection=index;
+            Mixer.Select(false);
+        }
+
+        private void Confirm()
+        {
+            switch(Page)
+            {
+                case GamePage.Door:
+                    if(Selection==0) Open();
+                    else if(Selection==1) Switch(GamePage.Lan);
+                    else if(Selection==2) ShowSettings();
+                    else Exiting=true;
+                    break;
+                case GamePage.Pause:
+                    if(Selection==0) Resume();
+                    else if(Selection==1) ShowSettings();
+                    else Leave(GamePage.Door);
+                    break;
+                case GamePage.Settings:
+                    if(Selection==8) CloseSettings();
+                    else if(Selection==7) {Settings.Reset();Changed();}
+                    else Adjust(1);
+                    break;
+                case GamePage.Results:
+                    if(Room!=null && Selection==0) NextRoom();
+                    else Leave(Selection==0?GamePage.Reopen:GamePage.Door);
+                    break;
+                default: RoomAction(); break;
+            }
+        }
+
+        private void ShowSettings()
+        {
+            returnFocus=Selection;
+            Switch(GamePage.Settings);
+            Mixer.Select(true);
+        }
+
+        private void CloseSettings()
+        {
+            Save();
+            Switch(Session.Paused || Room!=null?GamePage.Pause:GamePage.Door,returnFocus);
+            Mixer.Stop();
+        }
+
+        internal void Save()
+        {
+            if(profile.Album.Unsaved && profile.Album.Mask!=0) profile.Album.Save();
+            if(!dirty) return;
+            SaveFailed=!profile.Save(Settings);
+            dirty=SaveFailed;
+        }
+
+        private void Changed()
+        {
+            dirty=true;
+            Mixer.Apply(Settings);
+            Mixer.Select(true);
+        }
+
+        private void Adjust(int direction)
+        {
+            switch(Selection)
+            {
+                case 0:Settings.HorizontalFov+=direction*5;break;
+                case 1:Settings.Sensitivity+=direction*5;break;
+                case 2:Settings.TapMode=!Settings.TapMode;break;
+                case 3:Settings.ReducedMotion=!Settings.ReducedMotion;break;
+                case 4:Settings.Volume+=direction*5;break;
+                case 5:Settings.Muted=!Settings.Muted;break;
+                case 6:Settings.Subtitles=!Settings.Subtitles;break;
+                default:return;
+            }
+            Changed();
+        }
+
+        private void Drag(double x)
+        {
+            double ratio=Math.Max(0,Math.Min(1,(x-MenuLayout.BarX)/MenuLayout.BarWidth));
+            switch(Selection)
+            {
+                case 0:Settings.HorizontalFov=75+(int)Math.Round(30*ratio);break;
+                case 1:Settings.Sensitivity=25+(int)Math.Round(225*ratio);break;
+                case 4:Settings.Volume=(int)Math.Round(100*ratio);break;
+                default:return;
+            }
+            dirty=true;
+            Mixer.Apply(Settings);
+        }
+
+        public void Pointer(int x,int y,int width,int height)
+        {
+            if(!focused || Playing || Exiting || AlbumOpen) return;
+            var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost);
+            if(dragging) {Drag(layout.LocalX(x));return;}
+            int next=layout.Hit(x,y);
+            if(next>=0 && pressed<0) Select(next);
+        }
+
+        public void Click(bool held,int x,int y,int width,int height)
+        {
+            if(!focused || Exiting) return;
+            if(Playing) {Key(Keys.LButton,held);return;}
+            if(!held) down.Remove(Keys.LButton);
+            if(AlbumOpen) return;
+            var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost);
+            int next=layout.Hit(x,y);
+            if(held)
+            {
+                if(!down.Add(Keys.LButton)) return;
+                pressed=next;
+                if(next<0) return;
+                Selection=next;
+                double local=layout.LocalX(x);
+                dragging=Page==GamePage.Settings && (next==0 || next==1 || next==4) &&
+                    local>=MenuLayout.BarX-8 && local<=MenuLayout.BarX+MenuLayout.BarWidth+8;
+                if(dragging) Drag(local);
+                return;
+            }
+            int from=pressed;
+            pressed=-1;
+            if(dragging) {dragging=false; Drag(layout.LocalX(x));Mixer.Select(true);return;}
+            if(next!=from || next<0) return;
+            if(Page==GamePage.Settings && (next==0 || next==1 || next==4))
+                Adjust(layout.LocalX(x)<MenuLayout.BarX?-1:1);
+            else if(Page!=GamePage.Join || next!=0) Confirm();
+        }
+    }
+}

@@ -1,0 +1,7 @@
+key,near,west,east,north,hazard
+M1,A,B,C,D,M
+M2,A,D,E,C,M
+W1,A,B,C,E,W
+W3,A,E,B,C,W
+T1,A,B,C,D,T
+T2,A,E,C,B,T

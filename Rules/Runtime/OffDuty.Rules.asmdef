@@ -1,0 +1,5 @@
+{
+  "name": "OffDuty.Rules",
+  "rootNamespace": "OffDuty.Rules",
+  "noEngineReferences": true
+}

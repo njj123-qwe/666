@@ -1,0 +1,78 @@
+using System;
+using System.Drawing;
+
+namespace OffDuty.Desktop
+{
+    public enum GamePage { Door, Playing, Pause, Settings, Results, Reopen, Lan, Host, Join, Connecting, Room }
+
+    // One source of bounds for painting, pointer hit tests and dragging.
+    internal struct MenuLayout
+    {
+        internal readonly GamePage Page;
+        internal readonly double Scale, X, Y;
+        internal const int BarX=625, BarWidth=191;
+
+        private readonly bool host;
+
+        internal MenuLayout(GamePage page,int width,int height,bool host=false)
+        {
+            this.host=host;
+            Page=page;
+            double minimum=page==GamePage.Door || page==GamePage.Reopen ? 1280 : 860;
+            Scale=Math.Min(Math.Max(1,width)/minimum,Math.Max(1,height)/720.0);
+            X=width*.5/Scale-640;
+            Y=height*.5/Scale-360;
+        }
+
+        internal static int Count(GamePage page,bool host=false)
+        {
+            switch(page)
+            {
+                case GamePage.Door:
+                case GamePage.Host:return 4;
+                case GamePage.Room:return host?3:2;
+                case GamePage.Connecting:return 1;
+                case GamePage.Lan:
+                case GamePage.Join:
+                case GamePage.Pause:return 3;
+                case GamePage.Settings:return 9;
+                case GamePage.Results:return 2;
+                default:return 0;
+            }
+        }
+
+        internal Rectangle Item(int i)
+        {
+            switch(Page)
+            {
+                case GamePage.Door:
+                    return i<2?new Rectangle(145,417+i*79,376,60):new Rectangle(146+(i-2)*195,575,180,54);
+                case GamePage.Lan:
+                    return new Rectangle(450,296+i*83,380,63);
+                case GamePage.Host:
+                    return new Rectangle(340+(i%2)*314,392+(i/2)*83,286,62);
+                case GamePage.Join:
+                    return i==0?new Rectangle(340,307,600,76):new Rectangle(340+(i-1)*314,475,286,62);
+                case GamePage.Connecting:
+                    return new Rectangle(450,435,380,62);
+                case GamePage.Room:
+                    return i==2?new Rectangle(750,478,190,49):new Rectangle(340+i*314,548,286,62);
+                case GamePage.Pause:return new Rectangle(451,297+i*78,378,62);
+                case GamePage.Settings:
+                    return i<7 ? new Rectangle(320,135+i*53,640,50) :
+                        new Rectangle(320+(i-7)*330,544,310,64);
+                case GamePage.Results:return new Rectangle(328+i*328,544,296,64);
+                default:return Rectangle.Empty;
+            }
+        }
+
+        internal double LocalX(int x) { return x/Scale-X; }
+        internal int Hit(int x,int y)
+        {
+            int localX=(int)LocalX(x),localY=(int)(y/Scale-Y);
+            for(int i=0;i<Count(Page,host);++i)
+                if(Item(i).Contains(localX,localY)) return i;
+            return -1;
+        }
+    }
+}

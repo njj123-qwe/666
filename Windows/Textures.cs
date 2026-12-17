@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Text;
+
+namespace OffDuty.Desktop
+{
+    public sealed partial class Canvas3D
+    {
+        public sealed class Texture : IDisposable
+        {
+            private readonly Canvas3D owner;
+            internal uint Id;
+            public readonly int Width, Height;
+
+            internal Texture(Canvas3D owner, uint id, int width, int height)
+            {
+                this.owner = owner;
+                Id = id;
+                Width = width;
+                Height = height;
+            }
+
+            public void Dispose()
+            {
+                if (Id == 0) return;
+                GL.glDeleteTextures(1, ref Id);
+                owner.resources.Remove(this);
+                Id = 0;
+            }
+        }
+
+        // The first row in a bitmap is our texture's v=0. Upload outside Compile().
+        public Texture Upload(Bitmap bitmap)
+        {
+            if (disposed) throw new ObjectDisposedException("Canvas3D");
+            if (compiling) throw new InvalidOperationException("请先在网格编译前上传贴图");
+            uint id;
+            GL.glGenTextures(1, out id);
+            if (id == 0) throw new InvalidOperationException("无法创建贴图");
+            GL.glBindTexture(GL.Texture, id);
+            GL.glTexParameteri(GL.Texture, 0x2801, 0x2601); // LINEAR min/mag
+            GL.glTexParameteri(GL.Texture, 0x2800, 0x2601);
+            GL.glTexParameteri(GL.Texture, 0x2802, 0x812f); // CLAMP_TO_EDGE
+            GL.glTexParameteri(GL.Texture, 0x2803, 0x812f);
+            try
+            {
+                var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height),
+                    ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                try
+                {
+                    bool packed = data.Stride == data.Width * 4;
+                    GL.glTexImage2D(GL.Texture, 0, 0x1908, data.Width, data.Height, 0,
+                        0x80e1, 0x1401, packed ? data.Scan0 : IntPtr.Zero); // BGRA / UNSIGNED_BYTE
+                    // A locked region from a larger bitmap may use padding or bottom-up storage.
+                    if (!packed)
+                        for (int y = 0; y < data.Height; ++y)
+                            GL.glTexSubImage2D(GL.Texture, 0, 0, y, data.Width, 1, 0x80e1, 0x1401,
+                                IntPtr.Add(data.Scan0, data.Stride * y));
+                }
+                finally { bitmap.UnlockBits(data); }
+            }
+            catch { GL.glDeleteTextures(1, ref id); throw; }
+            var texture = new Texture(this, id, bitmap.Width, bitmap.Height);
+            resources.Add(texture);
+            return texture;
+        }
+
+        public void Image(Texture texture, V3 topLeft, V3 topRight, V3 bottomRight, V3 bottomLeft,
+            int tint = 0xffffff, double opacity = 1)
+        {
+            if (texture.Id == 0) throw new ObjectDisposedException("Texture");
+            GL.glDepthMask(0);
+            GL.glEnable(GL.Texture);
+            GL.glBindTexture(GL.Texture, texture.Id);
+            Tint(tint, opacity);
+            GL.glBegin(GL.Quads);
+            GL.glTexCoord2d(0, 0); Vertex(topLeft);
+            GL.glTexCoord2d(1, 0); Vertex(topRight);
+            GL.glTexCoord2d(1, 1); Vertex(bottomRight);
+            GL.glTexCoord2d(0, 1); Vertex(bottomLeft);
+            GL.glEnd();
+            GL.glDisable(GL.Texture);
+            GL.glDepthMask(1);
+        }
+
+        public void Image(Texture texture, double x, double y, double w, double h, int tint = 0xffffff, double opacity = 1)
+        {
+            Image(texture, new V3(x, y, 0), new V3(x + w, y, 0), new V3(x + w, y + h, 0),
+                new V3(x, y + h, 0), tint, opacity);
+        }
+
+        // Permanent signage can be recorded into a display list. Caller may dispose early.
+        public Texture MakeLabel(string text, int pixels, bool bold = false)
+        {
+            using (var font = new Font("Microsoft YaHei UI", pixels, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var style = StringFormat.GenericTypographic)
+            using (var probe = new Bitmap(1, 1))
+            using (var brush = Graphics.FromImage(probe))
+            {
+                brush.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                var size = brush.MeasureString(text, font, PointF.Empty, style);
+                using (var image = new Bitmap((int)Math.Ceiling(size.Width) + 4, (int)Math.Ceiling(size.Height) + 4))
+                using (var draw = Graphics.FromImage(image))
+                {
+                    draw.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    draw.DrawString(text, font, Brushes.White, 2, 2, style);
+                    draw.Flush();
+                    return Upload(image);
+                }
+            }
+        }
+
+        private struct LabelKey : IEquatable<LabelKey>
+        {
+            public string Text;
+            public int Size;
+            public bool Bold;
+            public bool Equals(LabelKey key) { return Size == key.Size && Text == key.Text && Bold == key.Bold; }
+            public override int GetHashCode() { return Text.GetHashCode() ^ (Size * 31) ^ (Bold ? 1 : 0); }
+        }
+
+        private readonly Dictionary<LabelKey, Texture> labels = new Dictionary<LabelKey, Texture>();
+        private readonly Queue<LabelKey> age = new Queue<LabelKey>();
+
+        // Borrow a HUD label for the current frame. The rolling cache caps variable strings and sizes.
+        public Texture Label(string text, int pixels, bool bold = false)
+        {
+            var key = new LabelKey { Text = text, Size = pixels, Bold = bold };
+            Texture value;
+            if (labels.TryGetValue(key, out value)) return value;
+            if (age.Count >= 192)
+            {
+                var oldest = age.Dequeue();
+                labels[oldest].Dispose();
+                labels.Remove(oldest);
+            }
+            value = MakeLabel(text, pixels, bold);
+            labels.Add(key, value);
+            age.Enqueue(key);
+            return value;
+        }
+
+        public void Text(string text, double x, double y, int pixels, int rgb, bool bold = false, double opacity = 1)
+        {
+            var label = Label(text, pixels, bold);
+            Image(label, Math.Round(x), Math.Round(y), label.Width, label.Height, rgb, opacity);
+        }
+    }
+}

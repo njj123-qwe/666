@@ -1,0 +1,40 @@
+using System;
+using OffDuty.Rules;
+
+namespace OffDuty.Play
+{
+    // Geometry is inferred only after a floor opens. Loot is rolled by the host.
+    public sealed class AnnexPlan
+    {
+        public readonly PlanPoint HiddenDoor, Locker, Tool, Armory, Spare, Switch, File;
+        public readonly int Number;
+        public static double Side(int number, int layout)
+        {
+            return ((number % 3 == 0) == (layout == 0)) ? -1 : 1;
+        }
+
+        internal AnnexPlan(TowerFloor floor)
+        {
+            Number = floor.Number;
+            double side = Side(Number, floor.Layout);
+            HiddenDoor = new PlanPoint(12 + side * 18, 28.25);
+            Locker = HiddenDoor + new PlanPoint(0, 4.45);
+            Spare = HiddenDoor + new PlanPoint(-side * 2.45, 2.35);
+            File = HiddenDoor + new PlanPoint(side * 2.39, 2.52);
+            Tool = new PlanPoint(12 + (floor.MainVariant == 0 ? -1.55 : 1.55), 5.42);
+            Armory = new PlanPoint(12 + (floor.SecondVariant == 0 ? -2.02 : 2.02), 15.04);
+            Switch = new PlanPoint(12 + (floor.Layout == 0 ? 2.75 : -2.75), 8.04);
+        }
+
+        public PlanPoint Feature(int tick)
+        {
+            switch (Number)
+            {
+                case 3: return new PlanPoint(12 + 6.75 * Math.Cos(tick * .024), 15.6 + .9 * Math.Sin(tick * .024));
+                case 8: return new PlanPoint(12, 19.05);
+                case 23: return new PlanPoint(12 + 7.3 * Math.Sin(tick * .020), 8.05);
+                default: return Switch;
+            }
+        }
+    }
+}

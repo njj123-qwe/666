@@ -1,0 +1,460 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using OffDuty.Play;
+using OffDuty.Rules;
+
+namespace OffDuty.Net
+{
+    // Only the v4 extension. ViewWire owns the shared clock, score, incident,
+    // ownership and pose format. No shift, ticket, future map or bag is needed.
+    internal sealed class TowerWire
+    {
+        private static readonly string[] Notices = { null, "", LiftRide.Outside, LiftRide.Occupied,
+            LiftRide.Loaded, LiftRide.Recovering, LiftRide.Gripping, LiftRide.Moving, LiftRide.Blocked };
+        private readonly FloorMap[] maps = new FloorMap[4];
+        private readonly int[] headCount = new int[4];
+        private readonly int mask;
+
+        internal static void WriteDirectory(BinaryWriter w, RoomFrame frame)
+        {
+            var tower = frame.Effects.Tower;
+            w.Write((byte)tower.VisitedMask);
+            for (int i = 0; i < 4; ++i) w.Write((byte)tower.Remaining(i));
+            for (int i = 0; i < 4; ++i)
+            {
+                var map = tower.Map(i);
+                if (map == null) continue;
+                w.Write((byte)map.Number);
+                w.Write((byte)map.Layout);
+                w.Write((byte)map.Toys[0].Variant);
+                w.Write((byte)map.Toys[1].Kind);
+                w.Write((byte)map.Toys[1].Variant);
+            }
+            w.Write((byte)frame.Cart.Floor);
+            w.Write(frame.Cart.Riding);
+            w.Write(frame.Cart.RuleSpeed);
+            foreach (var p in frame.People)
+            {
+                w.Write((byte)p.Floor);
+                w.Write((byte)p.RideTicks);
+                w.Write((byte)Array.IndexOf(Notices, p.LiftReason));
+            }
+        }
+
+        private static FloorMap ReadMap(BinaryReader r, FloorMap known)
+        {
+            int number = r.ReadByte();
+            int layout = ViewWire.Byte(r, 1);
+            int main = ViewWire.Byte(r, 1);
+            var kind = (ToyKind)ViewWire.Byte(r, (int)ToyKind.Sofa);
+            int second = ViewWire.Byte(r, 1);
+            ViewWire.Require(TowerFloor.Numbers.Contains(number) && TowerFloor.MainFor(number) != kind);
+            if (known == null)
+                return DepartmentLayout.Build(new TowerFloor(number, layout, main, kind, second));
+            ViewWire.Require(known.Number == number && known.Layout == layout && known.Toys[0].Variant == main &&
+                known.Toys[1].Kind == kind && known.Toys[1].Variant == second);
+            return known;
+        }
+
+        private int Floor(BinaryReader r)
+        {
+            int floor = ViewWire.Byte(r, 3);
+            ViewWire.Require(maps[floor] != null);
+            return floor;
+        }
+
+        internal TowerWire(BinaryReader r, RoomFrame previous, ref CartBody cart, PlayerBody[] people)
+        {
+            var known = previous == null ? null : previous.Effects.Tower;
+            mask = ViewWire.Byte(r, 15);
+            // The ring always opens at 0 and advances one stop at a time.
+            ViewWire.Require((mask == 1 || mask == 3 || mask == 7 || mask == 15) &&
+                (known == null || (mask & known.VisitedMask) == known.VisitedMask));
+            for (int i = 0; i < 4; ++i) headCount[i] = ViewWire.Byte(r, 2);
+            for (int i = 0; i < 4; ++i)
+            {
+                if ((mask & (1 << i)) == 0) continue;
+                maps[i] = ReadMap(r, known == null ? null : known.Map(i));
+                for (int j = 0; j < i; ++j) ViewWire.Require(maps[j].Number != maps[i].Number);
+            }
+            cart.Floor = Floor(r);
+            cart.Riding = ViewWire.Flag(r);
+            cart.RuleSpeed = ViewWire.Number(r, 16);
+            ViewWire.Require(maps[cart.Floor].CanStand(cart.Position, OfficeLayout.CartRadius) &&
+                cart.Velocity.Length <= 16 && Math.Abs(cart.Yaw) <= Math.PI);
+            for (int i = 0; i < people.Length; ++i)
+            {
+                var p = people[i];
+                p.Floor = Floor(r);
+                p.RideTicks = ViewWire.Byte(r, LiftRide.Duration - 1);
+                p.LiftReason = Notices[ViewWire.Byte(r, Notices.Length - 1)];
+                ViewWire.Require(maps[p.Floor].CanStand(p.Position, OfficeLayout.PlayerRadius) &&
+                    p.Velocity.Length <= 16 && Math.Abs(p.Pitch) <= 1.22);
+                if (p.RideTicks > 0) ViewWire.Require(p.RecoveryTicks == 0 && p.LiftReason == "" && p.Velocity.Length == 0);
+                people[i] = p;
+            }
+        }
+
+        internal static void WriteRider(BinaryWriter w, PassengerBody p)
+        {
+            w.Write((byte)p.Floor);
+            w.Write((ushort)p.SlideTick);
+            if (p.OnChair)
+            {
+                w.Write((byte)p.SlideSlot);
+                w.Write(p.SlideMetres);
+            }
+        }
+
+        internal void ReadRider(BinaryReader r, ref PassengerBody p, int index, int players, int tick, RoomFrame previous)
+        {
+            p.Floor = Floor(r);
+            ViewWire.Require(index < 4 ? p.Floor == index && p.Id.Length == 1 : p.Id == "N" + (index - 3));
+            ViewWire.Require(previous == null || previous.Riders[index].Id == null ||
+                previous.Riders[index].Floor == p.Floor);
+            ViewWire.Require(maps[p.Floor].CanStand(p.Position, OfficeLayout.PassengerRadius) &&
+                p.Velocity.Length <= 13 && Math.Abs(p.Yaw) <= Math.PI + .05);
+            p.SlideTick = r.ReadUInt16();
+            if (p.SlideTick == 0) return;
+            ViewWire.Require(p.Active && p.SlideTick <= tick);
+            p.SlideSlot = ViewWire.Byte(r, players - 1);
+            p.SlideMetres = ViewWire.Number(r, .26 * (tick - p.SlideTick));
+            ViewWire.Require(p.SlideMetres >= 0);
+        }
+
+        // Two separate sets. A self-catch changes the pose, but deliberately
+        // does not count as a team highlight. Keep the 40-step feedback tail
+        // intact even when the renderer skips several messages in one pump.
+        internal static void WriteActions(BinaryWriter w, OfficeEffects fx)
+        {
+            w.Write((byte)fx.ChairActions.Count);
+            foreach (var edge in fx.ChairActions)
+            {
+                ViewWire.Id(w, edge.Id);
+                w.Write((byte)edge.Sender);
+                w.Write((byte)(edge.Catcher + 1));
+                w.Write((ushort)edge.SlideTick);
+            }
+            w.Write(checked((byte)fx.Tower.Feedback.Count));
+            foreach (var e in fx.Tower.Feedback)
+            {
+                w.Write((byte)((int)e.Kind << 4 | Array.IndexOf(Wire.Targets, e.Id)));
+                w.Write((byte)(fx.Tick - e.Tick));
+                w.Write((byte)(e.Floor << 2 | (e.Pad + 1)));
+                w.Write((byte)((e.Sender + 1) << 3 | (e.Catcher + 1)));
+                w.Write((ushort)e.SlideTick);
+            }
+        }
+
+        private static PassengerBody Find(PassengerBody[] riders, string id)
+        {
+            foreach (var p in riders) if (p.Id == id && id != null) return p;
+            throw new InvalidDataException("Unknown passenger");
+        }
+
+        private static List<ChairAction> ReadActions(BinaryReader r, Snapshot state, PassengerBody[] riders,
+            PlayerBody[] people)
+        {
+            int count = ViewWire.Byte(r, people.Length);
+            var result = count == 0 ? null : new List<ChairAction>(count);
+            int slots = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                var p = Find(riders, ViewWire.Id(r));
+                int sender = ViewWire.Byte(r, people.Length - 1);
+                int catcher = ViewWire.Byte(r, people.Length) - 1;
+                int start = r.ReadUInt16();
+                int slot = catcher < 0 ? sender : catcher;
+                ViewWire.Require(p.Active && state.Connected.Contains(slot) && (slots & (1 << slot)) == 0 &&
+                    people[slot].Floor == p.Floor && people[slot].RideTicks == 0);
+                slots |= 1 << slot;
+                if (catcher < 0)
+                    ViewWire.Require(p.SlideTick == state.Tick && p.SlideTick > 0 && p.SlideSlot == sender &&
+                        start == state.Tick);
+                else
+                {
+                    ViewWire.Require(!p.OnChair && Reach.Owner(state, p.Id) == catcher && start > 0 && start < state.Tick);
+                    p.SlideSlot = sender;
+                    p.SlideTick = start;
+                }
+                result.Add(new ChairAction(state.Tick, p, catcher));
+            }
+            foreach (var p in riders)
+                if (p.OnChair && p.SlideTick == state.Tick)
+                    ViewWire.Require((slots & (1 << p.SlideSlot)) != 0);
+            return result;
+        }
+
+        // Per step at most four launches/catches. A particular pad cools
+        // down for 50 steps, longer than the history. Leave room for contacts,
+        // relays and stamps as well. The packet budget includes the protocol 5 combat snapshot.
+        private ReadOnlyCollection<ToyFeedback> ReadFeedback(BinaryReader r, Snapshot state,
+            PassengerBody[] riders, int players, List<ChairAction> chairs, RoomFrame previous)
+        {
+            int count = ViewWire.Byte(r, 200);
+            var prior = previous == null ? TowerState.NoFeedback : previous.Effects.Tower.Feedback;
+            int first = 0;
+            while (first < prior.Count && state.Tick - prior[first].Tick >= OfficeEffects.KeepTicks) ++first;
+            int kept = prior.Count - first;
+            ViewWire.Require(count >= kept);
+            if (count == 0)
+            {
+                ViewWire.Require(chairs == null || chairs.TrueForAll(c => c.Sender == c.Catcher));
+                return TowerState.NoFeedback;
+            }
+            var result = new List<ToyFeedback>(count);
+            int lastTick = 0;
+            int actions = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                int code = r.ReadByte();
+                var kind = (ToyCue)(code >> 4);
+                int tag = code & 15;
+                ViewWire.Require(kind <= ToyCue.BounceStamp && tag > 0 && tag < Wire.Targets.Length);
+                string id = Wire.Targets[tag];
+                int tick = state.Tick - ViewWire.Byte(r, OfficeEffects.KeepTicks - 1);
+                int place = ViewWire.Byte(r, 15);
+                int floor = place >> 2, pad = (place & 3) - 1;
+                int slots = r.ReadByte();
+                int sender = (slots >> 3) - 1, catcher = (slots & 7) - 1;
+                int start = r.ReadUInt16();
+                ViewWire.Require(tick > 0 && tick >= lastTick && maps[floor] != null && pad < 2 &&
+                    sender < players && catcher < players && start <= tick && (sender < 0) == (start == 0));
+                if (id == Reach.Handle) ViewWire.Require(start == 0);
+                else ViewWire.Require(Find(riders, id).Floor == floor);
+                bool action = kind == ToyCue.Launch || kind == ToyCue.Catch;
+                ViewWire.Require(action == (pad == -1) && (kind == ToyCue.Catch) == (catcher >= 0));
+                if (action)
+                {
+                    ViewWire.Require(start > 0 && sender != catcher && (kind == ToyCue.Launch) == (start == tick));
+                    if (tick == state.Tick)
+                    {
+                        ViewWire.Require(chairs != null && chairs.Exists(c => c.Id == id && c.Sender == sender &&
+                            c.Catcher == catcher && c.SlideTick == start));
+                        ++actions;
+                    }
+                }
+                else
+                {
+                    var toy = maps[floor].Toys[pad];
+                    if (kind >= ToyCue.Belt && kind <= ToyCue.Sofa)
+                        ViewWire.Require((int)toy.Kind == (int)kind - (int)ToyCue.Belt && toy.Phase(tick) == ToyPhase.Active);
+                    else
+                    {
+                        ViewWire.Require(start > 0 && start < tick);
+                        if (kind != ToyCue.Relay)
+                            ViewWire.Require(state.Delivered.Contains(id) &&
+                                toy.Kind == (kind == ToyCue.WindStamp ? ToyKind.Fan : ToyKind.Sofa));
+                    }
+                }
+                var item = new ToyFeedback(kind, tick, floor, id, pad, start, sender, catcher);
+                if (i < kept) ViewWire.Require(item.Equals(prior[first + i]));
+                else
+                {
+                    ViewWire.Require(previous == null || tick > previous.State.Tick);
+                    for (int j = i - 1; j >= 0 && result[j].Tick == tick; --j)
+                        ViewWire.Require(result[j].Id != id || result[j].Kind != kind);
+                }
+                result.Add(item);
+                lastTick = tick;
+            }
+            if (chairs != null)
+                foreach (var chair in chairs)
+                    if (chair.Sender != chair.Catcher) --actions;
+            ViewWire.Require(actions == 0);
+            return first == 0 && kept == count ? prior : result.AsReadOnly();
+        }
+
+        private static void CheckIncident(Snapshot state)
+        {
+            var incident = state.Incident;
+            bool phone = incident.Hazard == "M", train = incident.Hazard == "T";
+            switch (incident.Phase)
+            {
+                case IncidentPhase.Idle:
+                    ViewWire.Require(incident.Effect == Effect.None);
+                    break;
+                case IncidentPhase.Warning:
+                    ViewWire.Require(!state.Finished && incident.Effect == Effect.None &&
+                        incident.WarningRemaining > 0);
+                    break;
+                case IncidentPhase.Active:
+                    ViewWire.Require(!state.Finished && !phone && incident.Elapsed >= Incident.WarningTicks &&
+                        incident.Elapsed < Incident.WarningTicks + (train ? Incident.TrainTicks : Incident.WaxTicks) &&
+                        incident.Effect == (train ? Effect.Train : Effect.Wax));
+                    break;
+                case IncidentPhase.Cancelled:
+                    ViewWire.Require((phone || train) && (incident.Effect == Effect.Cancelled || incident.Effect == Effect.None));
+                    break;
+                case IncidentPhase.Returned:
+                    ViewWire.Require(phone && incident.Elapsed >= Incident.WarningTicks &&
+                        (incident.Effect == Effect.Return || incident.Effect == Effect.None));
+                    break;
+                case IncidentPhase.Done:
+                    ViewWire.Require((state.Finished || !phone && incident.Elapsed >= Incident.WarningTicks +
+                        (train ? Incident.TrainTicks : Incident.WaxTicks)) &&
+                        (incident.Effect == Effect.None || incident.Effect == Effect.Done));
+                    break;
+            }
+            ViewWire.Require(state.Returns.Count == 0 || !state.Finished && incident.Phase == IncidentPhase.Returned);
+        }
+
+        // Minimum elapsed steps from idle. A floor changes when the doors
+        // start opening, but another trip must wait for the full countdown.
+        // End of round or departure clears any unfinished countdown.
+        private static int FromIdle(int floor, PlayerBody now, bool interrupted)
+        {
+            int stops = (now.Floor - floor + 4) % 4;
+            if (now.RideTicks == 0)
+                return stops * LiftRide.Duration - (interrupted && stops > 0 ? LiftRide.Opening : 0);
+            if (now.RideTicks <= LiftRide.Opening) stops = (stops + 3) % 4;
+            return (stops + 1) * LiftRide.Duration - now.RideTicks;
+        }
+
+        private static bool PossibleRide(RoomFrame previous, int slot, PlayerBody now, int elapsed,
+            bool departed, bool finished)
+        {
+            bool interrupted = finished || departed;
+            if (previous == null) return FromIdle(0, now, interrupted) <= elapsed;
+            var old = previous.People[slot];
+            if (!previous.State.Connected.Contains(slot)) return old.Floor == now.Floor;
+            if (old.RideTicks == 0)
+            {
+                int minimum = FromIdle(old.Floor, now, interrupted);
+                if (minimum == 0 || elapsed > minimum) return true;
+                if (elapsed < minimum) return false;
+                // No spare step to walk to a gate or let go of a passenger.
+                string held;
+                previous.State.Holders.TryGetValue(slot, out held);
+                return (held == null || held == Reach.Handle) && LiftRide.AtGate(old,
+                    previous.Effects.Tower.Map(old.Floor), held == Reach.Handle, previous.Cart);
+            }
+
+            // A departure anywhere in the gap may precede the change of floor.
+            if (departed && old.Floor == now.Floor) return true;
+            int transfer = old.RideTicks - LiftRide.Opening;
+            int destination = transfer > 0 ? (old.Floor + 1) % 4 : old.Floor;
+            if (elapsed < old.RideTicks)
+            {
+                int floor = elapsed < transfer ? old.Floor : destination;
+                if (floor == now.Floor && (interrupted || now.RideTicks == old.RideTicks - elapsed)) return true;
+            }
+            else if (FromIdle(destination, now, interrupted) <= elapsed - old.RideTicks) return true;
+
+            // A blocked berth ends a ride at its origin, exactly on the
+            // transfer step. A later frame may already show a fresh attempt.
+            if (transfer <= 0 || elapsed < transfer) return false;
+            if (elapsed == transfer && now.LiftReason != LiftRide.Blocked) return false;
+            if (!interrupted && now.RideTicks == 0 && elapsed - transfer < LiftRide.NoticeDuration &&
+                string.IsNullOrEmpty(now.LiftReason)) return false;
+            return FromIdle(old.Floor, now, interrupted) <= elapsed - transfer;
+        }
+
+        private void CheckTravel(Snapshot state, PlayerBody[] people, CartBody cart, int driver,
+            RoomFrame previous)
+        {
+            int gap = state.Tick - (previous == null ? 0 : previous.State.Tick);
+            int present = 0;
+            for (int i = 0; i < people.Length; ++i)
+            {
+                var p = people[i];
+                present |= 1 << p.Floor;
+                bool departed = !state.Connected.Contains(i);
+                if (p.RideTicks > 0)
+                    ViewWire.Require(!state.Finished && !departed && (driver == i || !state.Holders.ContainsKey(i)));
+                // Disconnection and host exit happen before motion. Other
+                // endings happen after the final movement has been resolved.
+                int steps = gap - (departed || state.Reason == RoundEnd.HostLeft ? 1 : 0);
+                ViewWire.Require(PossibleRide(previous, i, p, steps, departed, state.Finished));
+            }
+            if (previous == null) return;
+            // In one ride's worth of steps a visitor cannot already have
+            // continued to the next stop. Departed slots keep their floor.
+            if (gap <= LiftRide.Duration)
+                ViewWire.Require((mask & ~(previous.Effects.Tower.VisitedMask | present)) == 0);
+            int oldDriver = Reach.Owner(previous.State, Reach.Handle);
+            if (cart.Riding && gap <= LiftRide.Duration - people[driver].RideTicks)
+                ViewWire.Require(oldDriver == driver);
+            if (cart.Floor == previous.Cart.Floor) return;
+
+            // A cart crosses with a driver. The driver may release it on a
+            // later step, even while the doors are opening. Another player
+            // can then drive it, so do not insist on a single driver in a gap.
+            int first = LiftRide.Duration - LiftRide.Opening;
+            if (previous.Cart.Riding && previous.People[oldDriver].RideTicks > LiftRide.Opening)
+                first = previous.People[oldDriver].RideTicks - LiftRide.Opening;
+            int stops = (cart.Floor - previous.Cart.Floor + 4) % 4;
+            ViewWire.Require(gap >= first + (stops - 1) * (LiftRide.Duration - LiftRide.Opening));
+            if (gap <= LiftRide.Duration - LiftRide.Opening)
+                ViewWire.Require(oldDriver >= 0 && people[oldDriver].Floor == cart.Floor);
+            if (gap == first && !state.Finished) ViewWire.Require(driver == oldDriver && cart.Riding);
+        }
+
+        internal TowerState Finish(BinaryReader r, Snapshot state, PlayerBody[] people, PassengerBody[] riders,
+            CartBody cart, RoomFrame previous, out List<ChairAction> chairs, out ShowdownFrame showdown)
+        {
+            CheckIncident(state);
+            var slip = state.Slip;
+            if (slip.DroppedId != null)
+                ViewWire.Require(slip.Warn && slip.SavedId == null && !state.Seats.Contains(slip.DroppedId) &&
+                    Find(riders, slip.DroppedId).Floor == cart.Floor);
+            if (slip.SavedId != null)
+                ViewWire.Require(slip.Warn && state.Seats.Contains(slip.SavedId) &&
+                    slip.SavedId != "E" && state.Seats.Contains("E"));
+            if (slip.Warn) ViewWire.Require(slip.DroppedId != null ||
+                state.Seats[0] != null || state.Seats[1] != null);
+            ViewWire.Require(state.Tick > 0 || mask == 1 && state.Holders.Count == 0 && state.Delivered.Count == 0 &&
+                state.Seats[0] == null && state.Seats[1] == null);
+            ViewWire.Require(state.Finished ? state.HoldTicks == 0 && state.CooldownRemaining == 0 &&
+                state.VoteRemaining == 0 && !state.MustRelease : state.Remaining > 0);
+            ViewWire.Require(state.Passed || state.Reason != RoundEnd.ClockOut &&
+                state.VoteRemaining == 0 && state.CooldownRemaining == 0 && state.HoldTicks == 0);
+            int bonus = state.Points - state.Delivered.Count * 100 - (state.Reason == RoundEnd.AllHome ? 100 : 0);
+            ViewWire.Require(bonus >= 0 && bonus % 30 == 0 && bonus / 30 <= state.Delivered.Count / 2);
+            int driver = Reach.Owner(state, Reach.Handle);
+            ViewWire.Require(cart.Riding == (driver >= 0 && people[driver].RideTicks > 0));
+            if (driver >= 0) ViewWire.Require(people[driver].Floor == cart.Floor);
+            if (cart.Riding) ViewWire.Require(state.Seats[0] == null && state.Seats[1] == null &&
+                cart.Speed == 0 && cart.Velocity.Length == 0 && cart.Position.DistanceTo(
+                    people[driver].Position + PlanPoint.Forward(cart.Yaw) * CartBody.TrailOffset) <= .011);
+            CheckTravel(state, people, cart, driver, previous);
+            int[] visible = new int[4], active = new int[4];
+            for (int i = 0; i < riders.Length; ++i)
+            {
+                var p = riders[i];
+                if (i < 4) ViewWire.Require((p.Id != null) == (maps[i] != null));
+                if (p.Id == null) continue;
+                ++visible[p.Floor];
+                if (p.Active) ++active[p.Floor];
+                int owner = Reach.Owner(state, p.Id);
+                bool seated = state.Seats.Contains(p.Id);
+                bool returning = state.Returns.ContainsKey(p.Id);
+                if (owner >= 0) ViewWire.Require(people[owner].Floor == p.Floor);
+                if (seated) ViewWire.Require(cart.Floor == p.Floor);
+                if (returning) ViewWire.Require(owner < 0 && !seated && p.Active);
+                if (p.OnChair) ViewWire.Require(owner < 0 && !seated && !returning);
+            }
+            int total = state.Delivered.Count;
+            for (int i = 0; i < 4; ++i)
+            {
+                total += headCount[i];
+                if (maps[i] == null) ViewWire.Require(headCount[i] > 0);
+                else ViewWire.Require(active[i] == headCount[i] && visible[i] <= 2 &&
+                    state.Tick >= i * LiftRide.Duration - LiftRide.Opening);
+                if (previous != null)
+                {
+                    int before = previous.Effects.Tower.Remaining(i);
+                    foreach (var id in state.Stamped) if (Find(riders, id).Floor == i) --before;
+                    ViewWire.Require(headCount[i] == before);
+                }
+            }
+            ViewWire.Require(total == riders.Length);
+            showdown = ShowdownWire.Read(r, maps, people.Length, state.Tick, previous);
+            chairs = ReadActions(r, state, riders, people);
+            var history = ReadFeedback(r, state, riders, people.Length, chairs, previous);
+            return new TowerState(maps, mask, headCount, riders, state.Incident.Target, history);
+        }
+    }
+}

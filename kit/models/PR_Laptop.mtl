@@ -1,0 +1,48 @@
+newmtl Graphite
+Kd 0.254902 0.298039 0.380392
+Ks 0.06 0.06 0.06
+Ns 20
+d 1.0
+illum 2
+
+newmtl Ice
+Kd 0.866667 0.929412 0.921569
+Ks 0.06 0.06 0.06
+Ns 20
+d 1.0
+illum 2
+
+newmtl Ink
+Kd 0.078431 0.149020 0.207843
+Ks 0.06 0.06 0.06
+Ns 20
+d 1.0
+illum 2
+
+newmtl Milk
+Kd 1.000000 0.945098 0.811765
+Ks 0.06 0.06 0.06
+Ns 20
+d 1.0
+illum 2
+
+newmtl Orange
+Kd 1.000000 0.454902 0.168627
+Ks 0.06 0.06 0.06
+Ns 20
+d 1.0
+illum 2
+
+newmtl Steel
+Kd 0.600000 0.686275 0.733333
+Ks 0.06 0.06 0.06
+Ns 20
+d 1.0
+illum 2
+
+newmtl Teal
+Kd 0.058824 0.533333 0.525490
+Ks 0.06 0.06 0.06
+Ns 20
+d 1.0
+illum 2

@@ -1,0 +1,198 @@
+using System;
+using System.IO;
+using OffDuty.Play;
+
+namespace OffDuty.Net
+{
+    // Protocol 5. Values are full confirmed poses. Quantization is display-only:
+    // cm for coordinates and 1/10000 rad for headings. Never feed these back
+    // into the host. Unknown floors do not occupy a record in the stream.
+    internal static class ShowdownWire
+    {
+        private static void Put(BinaryWriter w, PlanPoint p)
+        {
+            w.Write((short)Math.Round(p.X * 100));
+            w.Write((short)Math.Round(p.Y * 100));
+        }
+        private static PlanPoint Point(BinaryReader r)
+        {
+            var p = new PlanPoint(r.ReadInt16() * .01, r.ReadInt16() * .01);
+            ViewWire.Require(p.X >= DepartmentLayout.West && p.X <= DepartmentLayout.East &&
+                p.Y >= 0 && p.Y <= DepartmentLayout.South);
+            return p;
+        }
+        private static double Angle(BinaryReader r)
+        {
+            int yaw = r.ReadInt16();
+            ViewWire.Require(Math.Abs(yaw) <= 31416);
+            return yaw * .0001;
+        }
+        private static int Time(BinaryReader r, int limit)
+        {
+            int tick = r.ReadUInt16();
+            ViewWire.Require(tick <= limit);
+            return tick;
+        }
+        private static int Floor(BinaryReader r, FloorMap[] maps)
+        {
+            int f = ViewWire.Byte(r, 3);
+            ViewWire.Require(maps[f] != null);
+            return f;
+        }
+        private static void ManagerPose(BinaryWriter w, Manager b)
+        {
+            w.Write((byte)b.Maximum);
+            if (b.Maximum == 0) return;
+            w.Write((byte)b.Health);
+            w.Write((byte)b.Attack);
+            w.Write(b.Walking);
+            w.Write((ushort)b.Wakes);
+            w.Write((ushort)b.WindUp);
+            w.Write((ushort)b.Stunned);
+            w.Write((ushort)b.Ready);
+            w.Write((ushort)b.HitAt);
+            w.Write((ushort)b.OutAt);
+            w.Write((ushort)b.Impact);
+            Put(w, b.Position);
+            Put(w, b.Aim);
+            w.Write((short)Math.Round(b.Yaw * 10000));
+        }
+        private static Manager ManagerPose(BinaryReader r, int tick, bool chief, int n, FloorMap map)
+        {
+            var b = new Manager { Maximum = ViewWire.Byte(r, 12) };
+            if (b.Maximum == 0) return b;
+            ViewWire.Require(b.Maximum == (chief ? 6 + (n - 1) * 2 : 2 + n / 3));
+            b.Health = ViewWire.Byte(r, b.Maximum);
+            b.Attack = (Strike)ViewWire.Byte(r, (int)Strike.Seal);
+            b.Walking = ViewWire.Flag(r);
+            b.Wakes = Time(r, tick + 138);
+            b.WindUp = Time(r, tick);
+            b.Stunned = Time(r, tick + 310);
+            b.Ready = Time(r, tick + 325);
+            b.HitAt = Time(r, tick);
+            b.OutAt = Time(r, tick);
+            b.Impact = Time(r, tick);
+            b.Position = Point(r);
+            b.Aim = Point(r);
+            b.Yaw = Angle(r);
+            ViewWire.Require(map.CanStand(b.Position,.30) && b.Alive == (b.OutAt == 0) &&
+                (b.Attack == Strike.Waiting || b.Active(tick) && b.Stunned <= tick && b.WindUp > 0 &&
+                 b.ImpactAt > tick && (chief != (b.Attack == Strike.Report))));
+            return b;
+        }
+
+        internal static void Write(BinaryWriter w, OfficeEffects fx)
+        {
+            var a = fx.Showdown;
+            for (int i = 0; i < a.Count; ++i)
+            {
+                var kit = a.Kit(i);
+                w.Write((byte)kit.Weapon); w.Write((byte)kit.Wear); w.Write((byte)kit.Item);
+                w.Write(kit.Album);
+                w.Write((ushort)kit.FiredAt); w.Write((ushort)kit.ReadyAt); w.Write((ushort)kit.HurtAt);
+                w.Write((ushort)kit.GuardUntil); w.Write((ushort)kit.RushUntil);
+                w.Write((ushort)kit.SlowUntil); w.Write((ushort)kit.ArmorReady);
+                w.Write((ushort)kit.StoryAt); w.Write((ushort)kit.HitAt);
+                w.Write((ushort)kit.FoundAt); w.Write((byte)kit.Story);
+                var strip = a.Strip(i);
+                bool present = strip.Until > fx.Tick;
+                w.Write(present);
+                if (!present) continue;
+                Put(w, strip.Center);
+                w.Write((ushort)strip.Until);
+                w.Write((byte)strip.Floor);
+                w.Write((short)Math.Round(10000 * strip.Yaw));
+            }
+            for (int f = 0; f < 4; ++f)
+            {
+                if (!fx.Tower.Visited(f)) continue;
+                var d = a.Floor(f);
+                w.Write((byte)d.Weapon); w.Write((byte)d.Item);
+                w.Write((ushort)d.DoorTick); w.Write((ushort)d.FeatureAt);
+                w.Write((byte)d.ItemMask); w.Write((byte)d.WeaponMask);
+                if (d.Found)
+                {
+                    w.Write((byte)d.Wear); w.Write((byte)d.Spare);
+                    w.Write((byte)d.LockerMask); w.Write((byte)d.SpareMask);
+                }
+                w.Write((ushort)d.EffectAt); Put(w, d.Effect);
+                w.Write((ushort)d.ImpactAt); Put(w, d.Impact);
+                ManagerPose(w, d.Snitch);
+                ManagerPose(w, d.Boss);
+            }
+            w.Write((byte)a.ShotCount);
+            for (int i = 0; i < a.ShotCount; ++i)
+            {
+                var p = a.Shot(i);
+                w.Write((byte)p.Floor); w.Write((byte)p.Owner); w.Write((byte)p.Weapon);
+                w.Write(p.Pie); w.Write((ushort)p.Born); Put(w, p.Position);
+                w.Write((short)Math.Round(10000 * p.Yaw));
+            }
+        }
+
+        internal static ShowdownFrame Read(BinaryReader r, FloorMap[] maps, int n, int tick, RoomFrame previous)
+        {
+            var before = previous == null ? null : previous.Effects.Showdown;
+            var kits = new StaffKit[n];
+            var strips = new TapeStrip[n];
+            for (int i = 0; i < n; ++i)
+            {
+                var k = new StaffKit { Weapon = (Weapon)ViewWire.Byte(r, (int)Weapon.Pan), Wear = (Workwear)ViewWire.Byte(r, 3),
+                    Item = (Supply)ViewWire.Byte(r, 4), Album = r.ReadInt32(), FiredAt = Time(r, tick),
+                    ReadyAt = Time(r, tick + 56), HurtAt = Time(r, tick), GuardUntil = Time(r, tick + 400),
+                    RushUntil = Time(r, tick + 400), SlowUntil = Time(r, tick + 98), ArmorReady = Time(r, tick + 510),
+                    StoryAt = Time(r, tick), HitAt = Time(r, tick), FoundAt = Time(r, tick),
+                    Story = (Bulletin)ViewWire.Byte(r, (int)Bulletin.Jackpot) };
+                int old = before == null ? 0 : before.Kit(i).Album;
+                ViewWire.Require((k.Album & ~StampBook.Valid) == 0 && (k.Album & old) == old &&
+                    (k.Weapon == Weapon.Paper || k.Has(StampBook.Gun(k.Weapon))) &&
+                    (k.Wear == Workwear.None || k.Has(3 + (int)k.Wear)) &&
+                    (k.Item == Supply.None || k.Has(6 + (int)k.Item)));
+                kits[i] = k;
+                if (!ViewWire.Flag(r)) continue;
+                strips[i] = new TapeStrip { Center = Point(r), Until = Time(r, tick + 700),
+                    Floor = Floor(r, maps), Yaw = Angle(r) };
+                ViewWire.Require(strips[i].Until > tick);
+            }
+            var rooms = new DepartmentState[4];
+            int mask = (1 << n) - 1;
+            for (int f = 0; f < 4; ++f)
+            {
+                if (maps[f] == null) continue;
+                var d = new DepartmentState { Number = maps[f].Number, Weapon = (Weapon)ViewWire.Byte(r, 3),
+                    Item = (Supply)ViewWire.Byte(r, 4), DoorTick = Time(r, tick), FeatureAt = Time(r, tick),
+                    ItemMask = ViewWire.Byte(r, mask), WeaponMask = ViewWire.Byte(r, mask) };
+                ViewWire.Require(d.Weapon != Weapon.Paper && d.Item != Supply.None);
+                if (d.Found)
+                {
+                    d.Wear = (Workwear)ViewWire.Byte(r, 3); d.Spare = (Supply)ViewWire.Byte(r, 4);
+                    d.LockerMask = ViewWire.Byte(r, mask); d.SpareMask = ViewWire.Byte(r, mask);
+                    ViewWire.Require(d.Wear != Workwear.None && d.Spare != Supply.None && d.Item != d.Spare);
+                }
+                if (before != null && before.Floor(f).Number != 0)
+                {
+                    var p = before.Floor(f);
+                    ViewWire.Require(d.Weapon == p.Weapon && d.Item == p.Item &&
+                        (!p.Found || d.DoorTick == p.DoorTick && d.Wear == p.Wear && d.Spare == p.Spare) &&
+                        (p.LockerMask & ~d.LockerMask) == 0 && (p.SpareMask & ~d.SpareMask) == 0 &&
+                        (p.ItemMask & ~d.ItemMask) == 0 && (p.WeaponMask & ~d.WeaponMask) == 0);
+                }
+                d.EffectAt = Time(r, tick); d.Effect = Point(r);
+                d.ImpactAt = Time(r, tick); d.Impact = Point(r);
+                d.Snitch = ManagerPose(r, tick, false, n, maps[f]);
+                d.Boss = ManagerPose(r, tick, true, n, maps[f]);
+                rooms[f] = d;
+            }
+            var shots = new PaperShot[ViewWire.Byte(r, ShowdownFrame.Limit)];
+            for (int i = 0; i < shots.Length; ++i)
+            {
+                var p = new PaperShot { Floor = Floor(r, maps), Owner = ViewWire.Byte(r, n - 1),
+                    Weapon = (Weapon)ViewWire.Byte(r, (int)Weapon.Pan), Pie = ViewWire.Flag(r), Born = Time(r, tick),
+                    Position = Point(r), Yaw = Angle(r) };
+                ViewWire.Require(p.Born > 0 && tick - p.Born < p.Life && (!p.Pie || p.Weapon == Weapon.Paper));
+                shots[i] = p;
+            }
+            return new ShowdownFrame(kits, rooms, strips, shots, shots.Length, false);
+        }
+    }
+}

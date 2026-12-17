@@ -1,0 +1,6 @@
+{
+  "name": "OffDuty.Editor",
+  "rootNamespace": "OffDuty.Editor",
+  "includePlatforms": ["Editor"],
+  "references": ["OffDuty.Game", "OffDuty.Rules", "Unity.InputSystem"]
+}

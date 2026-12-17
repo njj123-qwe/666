@@ -1,0 +1,7 @@
+{
+  "name": "com.offduty.rules",
+  "displayName": "Off Duty Rules",
+  "version": "0.2.0",
+  "unity": "6000.3",
+  "description": "Portable round rules and the shift roster for Floor 16."
+}
