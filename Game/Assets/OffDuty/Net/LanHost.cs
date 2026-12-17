@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using OffDuty.Play;
@@ -14,6 +15,7 @@ namespace OffDuty.Net
         private readonly List<TcpPeer> peers = new List<TcpPeer>();
         private readonly int[] acknowledged = new int[4];
         private readonly InputStream[] inputs = new InputStream[4];
+        private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly LocalSession localGame;
         private bool hostReady = true;
         private long lastRound;
@@ -58,18 +60,50 @@ namespace OffDuty.Net
             return new LanHost(session, local, port);
         }
 
+        internal const int MaxPendingConnections = 8;
+        internal const int MaxPendingPerIp = 2;
+        internal const int MaxPendingLoopback = 4;
+
+        internal static bool CanAcceptPending(IPAddress remote, int totalPending, int ipPending)
+        {
+            if (!TcpPeer.Allowed(remote) || totalPending >= MaxPendingConnections) return false;
+            int perIp = IPAddress.IsLoopback(remote) ? MaxPendingLoopback : MaxPendingPerIp;
+            return ipPending < perIp;
+        }
+
+        private int CountPending(IPAddress remote)
+        {
+            int count = 0;
+            foreach (var peer in peers)
+            {
+                if (peer.Slot != 0 || peer.Closed) continue;
+                if (remote == null || (peer.RemoteAddress != null && peer.RemoteAddress.Equals(remote))) ++count;
+            }
+            return count;
+        }
+
         private void Accept()
         {
-            // Bound pending handshakes independently from the four admitted players.
-            for (int i = 0; i < 4 && peers.Count < 8; ++i)
+            // Bound pending handshakes independently from admitted players and
+            // cap pending connections per remote IP to prevent slot exhaustion.
+            int totalPending = CountPending(null);
+            for (int i = 0; i < 4 && totalPending < MaxPendingConnections; ++i)
             {
                 Socket socket = null;
                 try
                 {
                     if (!listener.Poll(0, SelectMode.SelectRead)) break;
                     socket = listener.Accept();
-                    if (!TcpPeer.Allowed(((IPEndPoint)socket.RemoteEndPoint).Address)) socket.Close();
-                    else peers.Add(new TcpPeer(socket));
+                    var remote = ((IPEndPoint)socket.RemoteEndPoint).Address;
+                    if (!CanAcceptPending(remote, totalPending, CountPending(remote)))
+                    {
+                        socket.Close();
+                    }
+                    else
+                    {
+                        peers.Add(new TcpPeer(socket));
+                        ++totalPending;
+                    }
                 }
                 catch (SocketException) { if (socket != null) socket.Close(); break; }
             }
@@ -82,7 +116,7 @@ namespace OffDuty.Net
                 if (!Wire.Admit(lobby, body))
                 {
                     var why = lobby.Started ? Refusal.InProgress : Count >= 4 ? Refusal.Full : Refusal.Version;
-                    peer.Queue(new byte[] { 2, Wire.Refused, (byte)why });
+                    peer.Queue(new byte[] { Wire.RefusedBodyBytes, Wire.Refused, (byte)why });
                     peer.Flush();
                     return false;
                 }
@@ -90,10 +124,10 @@ namespace OffDuty.Net
                 roomChanged = true;
                 return true;
             }
-            if (body.Length == 1 && body[0] == Wire.Pulse) return true;
+            if (body.Length == Wire.PulseBodyBytes && body[0] == Wire.Pulse) return true;
             if (body[0] == (lobby.IsTower ? Wire.TowerReady : Wire.Ready))
             {
-                if (body.Length != 2 || body[1] > 1) return false;
+                if (body.Length != Wire.ReadyBodyBytes || body[1] > 1) return false;
                 // This was a valid lobby click while the opening packet was
                 // in flight. Once locked it can neither change nor evict a slot.
                 if (lobby.Started) return true;
@@ -143,6 +177,9 @@ namespace OffDuty.Net
         {
             if (closed) return;
             Accept();
+            long now = clock.ElapsedMilliseconds;
+            for (int i = 1; i < inputs.Length; ++i)
+                if (inputs[i] != null) inputs[i].BeginPump(now);
             for (int i = 0; i < peers.Count;)
             {
                 var peer = peers[i];
@@ -157,7 +194,7 @@ namespace OffDuty.Net
             foreach (var peer in peers)
             {
                 if (peer.Slot == 0) continue;
-                peer.Queue(new byte[] { 4, lobby.IsTower ? Wire.TowerRoom : Wire.Room, (byte)peer.Slot, (byte)Count, (byte)mask });
+                peer.Queue(new byte[] { Wire.RoomBodyBytes, lobby.IsTower ? Wire.TowerRoom : Wire.Room, (byte)peer.Slot, (byte)Count, (byte)mask });
                 peer.Flush();
             }
         }
@@ -189,9 +226,10 @@ namespace OffDuty.Net
         private void BeginStreams()
         {
             Array.Clear(acknowledged, 0, acknowledged.Length);
+            long now = clock.ElapsedMilliseconds;
             for (int i = 1; i < Count; ++i)
             {
-                if (lobby.IsTower || localGame != null) inputs[i] = new InputStream();
+                if (lobby.IsTower || localGame != null) inputs[i] = new InputStream(now);
                 // Zero is a valid first sequence. v4 reserves -1 for no
                 // receipt so delayed first movement stays predicted.
                 if (lobby.IsTower) acknowledged[i] = -1;
@@ -252,7 +290,11 @@ namespace OffDuty.Net
             Pump();
             if (Bridge.Simulation.Current.Finished) return Bridge.Simulation.Current;
             for (int i = 1; i < inputs.Length; ++i)
-                if (inputs[i] != null) inputs[i].Apply(Bridge, i, ref acknowledged[i]);
+                if (inputs[i] != null)
+                {
+                    inputs[i].OnHostTick();
+                    inputs[i].Apply(Bridge, i, ref acknowledged[i]);
+                }
             if (local.HasValue) Bridge.Submit(0, local.Value.Sequence, local.Value);
             var state = Bridge.Tick(inputs);
             Publish(state);
@@ -264,13 +306,13 @@ namespace OffDuty.Net
             if (closed) return;
             closed = true;
             listener.Close();
-            foreach (var peer in peers) peer.Leave();
-            peers.Clear();
             if (Bridge != null && !Bridge.Simulation.Current.Finished)
             {
                 Bridge.Disconnect(0);
-                Bridge.Tick();
+                Publish(Bridge.Tick());
             }
+            foreach (var peer in peers) peer.Leave();
+            peers.Clear();
         }
     }
 }

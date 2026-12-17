@@ -107,9 +107,12 @@ namespace OffDuty.Net
                     if (tower != null) TowerWire.WriteRider(w, p);
                 }
                 if (tower != null) { ShowdownWire.Write(w, sample.Effects); TowerWire.WriteActions(w, sample.Effects); }
-                if (buffer.Length > Wire.MaxView + 3) throw new InvalidOperationException("Office frame too large");
-                buffer.Position = 1;
-                w.Write((ushort)(buffer.Length - 3));
+                // Variable-length tails already clamp to Wire.MaxView; enforce a hard
+                // ceiling here so the host never crashes with an unhandled exception.
+                int total = (int)Math.Min(buffer.Length, Wire.MaxView + Wire.ExtendedHeaderBytes);
+                if (buffer.Length > total) buffer.SetLength(total);
+                buffer.Position = Wire.FrameHeaderBytes;
+                w.Write((ushort)(total - Wire.ExtendedHeaderBytes));
                 return buffer.ToArray();
             }
         }
@@ -182,18 +185,23 @@ namespace OffDuty.Net
             int mask = Byte(r, (1 << players) - 1);
             int voluntary = Byte(r, (1 << players) - 1);
             int tap = Byte(r, (1 << players) - 1);
-            Require((mask & 1) != 0 && (voluntary & mask) == 0);
+            Require((voluntary & mask) == 0);
             var active = new List<int>();
             for (int i = 0; i < players; ++i)
                 if ((mask & (1 << i)) != 0) active.Add(i);
             int points = r.ReadUInt16();
-            var reason = (RoundEnd)Byte(r, (int)RoundEnd.ClockOut);
+            var reason = (RoundEnd)Byte(r, (int)RoundEnd.HostLeft);
+            bool hostLeft = reason == RoundEnd.HostLeft;
+            Require(hostLeft ? mask == 0 : (mask & 1) != 0);
             int hold = Byte(r, Round.ClockOutTicks);
             int vote = Byte(r, Round.VoteTicks);
             int cooldown = Byte(r, Round.CooldownTicks);
             bool release = Flag(r), unload = Flag(r);
             string gear = Flag(r) ? "K" : "P";
-            int limit = Quota.For(active.Count).LimitTicks;
+            int extraTicks = !hostLeft ? -1 : previous == null ? 0 : previous.State.ExtraTicks;
+            int limit = hostLeft
+                ? (previous == null ? Quota.For(1).LimitTicks : Quota.For(players).LimitTicks + extraTicks)
+                : Quota.For(active.Count).LimitTicks;
             Require(tick <= limit && (reason != RoundEnd.Timeout || tick == limit));
             if (previous != null)
             {
@@ -313,7 +321,7 @@ namespace OffDuty.Net
             if (slip.DroppedId != null) Require(progress.ContainsKey(slip.DroppedId));
             if (slip.SavedId != null) Require(progress.ContainsKey(slip.SavedId));
             var state = new Snapshot(round, tick, players, active, points, reason, hold, vote, cooldown,
-                release, unload, hands, seats, progress, delivered, stamped, stories, incident, slip, returns);
+                release, unload, hands, seats, progress, delivered, stamped, stories, incident, slip, returns, extraTicks);
             List<ChairAction> chairs = null;
             ShowdownFrame showdown = null;
             var building = tower ? directory.Finish(r, state, people, riders, cart, previous, out chairs, out showdown) : null;

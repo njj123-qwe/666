@@ -32,10 +32,22 @@ namespace OffDuty.Play
                 shift.Revision, shift.Key, shift.Gear, shift.Players);
         }
 
+        private static string ParseTrip(string ticket)
+        {
+            if (ticket == null) return null;
+            try { return TowerTicket.Read(ticket).Ticket; }
+            catch (FormatException) { return null; }
+        }
+
         // The results screen owns the timing of this separate local replay save.
         public bool WriteTrip(Shift shift)
         {
-            return shift != null && shift.Tower != null && !shift.Practice && files.Write(TripFile, shift.Ticket);
+            if (shift == null || shift.Tower == null || shift.Practice) return false;
+            FileRead status;
+            string text = files.Read(TripFile, out status);
+            if (status == FileRead.Damaged || (status == FileRead.Valid && ParseTrip(text) == null))
+                files.Quarantine(TripFile);
+            return files.Write(TripFile, shift.Ticket);
         }
 
         public string ReadTrip()
@@ -47,9 +59,19 @@ namespace OffDuty.Play
         internal string ReadTrip(out FileRead result)
         {
             string ticket = files.Read(TripFile, out result);
-            if (ticket == null) return null;
-            try { return TowerTicket.Read(ticket).Ticket; }
-            catch (FormatException) { result = FileRead.Damaged; return null; }
+            if (result == FileRead.Valid)
+            {
+                string parsed = ParseTrip(ticket);
+                if (parsed != null) return parsed;
+                result = FileRead.Damaged;
+            }
+            if (result == FileRead.Damaged || result == FileRead.Missing)
+            {
+                FileRead bakStatus;
+                string bak = ParseTrip(files.ReadBackup(TripFile, out bakStatus));
+                if (bakStatus == FileRead.Valid && bak != null) return bak;
+            }
+            return null;
         }
 
         // A revision is data, never a path. A fixed-size digest also preserves
@@ -59,6 +81,24 @@ namespace OffDuty.Play
             using (var hash = SHA256.Create())
                 return "best-" + BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(category)))
                     .Replace("-", "") + ".txt";
+        }
+
+        private static BestRun ParseBest(Shift shift, string key, string text)
+        {
+            if (text == null || !text.StartsWith(key, StringComparison.Ordinal)) return null;
+            var fields = text.Substring(key.Length).Split('|');
+            // Detect accidental edits to a score or time that still parse as valid integers.
+            if (shift.Tower != null)
+            {
+                if (fields.Length != 3 || fields[2] != TowerTicket.Checksum(key + fields[0] + "|" + fields[1]))
+                    return null;
+            }
+            else if (fields.Length != 2) return null;
+            int ticks, points;
+            if (!int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out ticks) ||
+                !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out points) ||
+                ticks < Round.DeliveryTicks || ticks > Quota.For(shift.Players).LimitTicks || points <= 0) return null;
+            return new BestRun(ticks, points);
         }
 
         public BestRun Read(Shift shift)
@@ -72,37 +112,37 @@ namespace OffDuty.Play
             result = FileRead.Missing;
             if (shift == null || !shift.Recordable) return null;
             string key = Category(shift);
-            string text = files.Read(Leaf(key), out result);
-            if (text == null) return null;
-            result = FileRead.Damaged;
-            if (!text.StartsWith(key, StringComparison.Ordinal)) return null;
-            var fields = text.Substring(key.Length).Split('|');
-            // Detect accidental edits to a score or time that still parse as valid integers.
-            if (shift.Tower != null)
+            string leaf = Leaf(key);
+            string text = files.Read(leaf, out result);
+            if (result == FileRead.Valid)
             {
-                if (fields.Length != 3 || fields[2] != TowerTicket.Checksum(key + fields[0] + "|" + fields[1]))
-                    return null;
+                var parsed = ParseBest(shift, key, text);
+                if (parsed != null) return parsed;
+                result = FileRead.Damaged;
             }
-            else if (fields.Length != 2) return null;
-            int ticks, points;
-            if (!int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out ticks) ||
-                !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out points) ||
-                ticks < Round.DeliveryTicks || ticks > Quota.For(shift.Players).LimitTicks || points <= 0) return null;
-            result = FileRead.Valid;
-            return new BestRun(ticks, points);
+            if (result == FileRead.Damaged || result == FileRead.Missing)
+            {
+                FileRead bakStatus;
+                var bak = ParseBest(shift, key, files.ReadBackup(leaf, out bakStatus));
+                if (bakStatus == FileRead.Valid && bak != null) return bak;
+            }
+            return null;
         }
 
         public bool Write(Shift shift, Snapshot state)
         {
             if (state == null || !state.Matches(shift)) return false;
-            var old = Read(shift);
+            FileRead status;
+            var old = Read(shift, out status);
             int ticks = old == null ? state.Tick : Math.Min(old.FastestTicks, state.Tick);
             int points = old == null ? state.Points : Math.Max(old.HighScore, state.Points);
-            if (old != null && old.FastestTicks == ticks && old.HighScore == points) return true;
+            if (status == FileRead.Valid && old != null && old.FastestTicks == ticks && old.HighScore == points) return true;
             string key = Category(shift);
+            string leaf = Leaf(key);
+            if (status == FileRead.Damaged) files.Quarantine(leaf);
             string text = key + string.Format(CultureInfo.InvariantCulture, "{0}|{1}", ticks, points);
             if (shift.Tower != null) text += "|" + TowerTicket.Checksum(text);
-            return files.Write(Leaf(key), text);
+            return files.Write(leaf, text);
         }
     }
 }

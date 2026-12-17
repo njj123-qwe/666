@@ -172,6 +172,13 @@ namespace OffDuty.Desktop
             if (gripConfirmed) grabPending = false;
             if (!observed.Finished) return;
             if (Page == GamePage.Settings) Save();
+            if (Room.Summary == null)
+            {
+                var message = Room.Error;
+                Leave(GamePage.Door);
+                Notice = message;
+                return;
+            }
             if (Room.IsHost) SaveResult(observed);
             Switch(GamePage.Results);
         }
@@ -205,8 +212,9 @@ namespace OffDuty.Desktop
             }
             if (Room.Frame == null || Page == GamePage.Results) return;
             ObserveRoom();
+            if (Room == null) return;
             int steps = roomClock.Advance(elapsed);
-            for (int i = 0; i < steps && Page != GamePage.Results && !Room.Closed; ++i)
+            for (int i = 0; i < steps && Page != GamePage.Results && Room != null && !Room.Closed; ++i)
             {
                 int slot = Room.Slot;
                 long round = Room.Frame.State.RoundId;
@@ -225,9 +233,10 @@ namespace OffDuty.Desktop
                 if (Tower && command.SlidePressed) pendingSlide = sequence;
                 Room.Step(command);
                 ObserveRoom();
+                if (Room == null) return;
                 if (Room.ExitTicks >= Round.TicksPerSecond) { Leave(GamePage.Door); return; }
             }
-            if (!Room.IsHost && steps > 0)
+            if (Room != null && !Room.IsHost && steps > 0)
             {
                 Room.Pump();
                 ObserveRoom();

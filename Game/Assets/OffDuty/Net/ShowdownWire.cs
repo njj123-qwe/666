@@ -9,6 +9,8 @@ namespace OffDuty.Net
     // into the host. Unknown floors do not occupy a record in the stream.
     internal static class ShowdownWire
     {
+        internal const int ShotEntryBytes = 12;
+
         private static void Put(BinaryWriter w, PlanPoint p)
         {
             w.Write((short)Math.Round(p.X * 100));
@@ -57,11 +59,16 @@ namespace OffDuty.Net
             Put(w, b.Aim);
             w.Write((short)Math.Round(b.Yaw * 10000));
         }
-        private static Manager ManagerPose(BinaryReader r, int tick, bool chief, int n, FloorMap map, bool deputy = false)
+        private static Manager ManagerPose(BinaryReader r, int tick, bool chief, int n, FloorMap map, bool deputy = false, bool hostLeft = false)
         {
             var b = new Manager { Maximum = ViewWire.Byte(r, 12) };
             if (b.Maximum == 0) return b;
-            ViewWire.Require(b.Maximum == (deputy ? 3 + n / 3 : chief ? 6 + (n - 1) * 2 : 2 + n / 3));
+            // Enemies scale Maximum HP by connected player count k in 1..n at spawn/hire time.
+            ViewWire.Require(deputy
+                ? b.Maximum >= 3 && b.Maximum <= 3 + n / 3
+                : chief
+                    ? b.Maximum >= 6 && b.Maximum <= 6 + (n - 1) * 2 && (b.Maximum - 6) % 2 == 0
+                    : b.Maximum >= 2 && b.Maximum <= 2 + n / 3);
             b.Health = ViewWire.Byte(r, b.Maximum);
             b.Attack = (Strike)ViewWire.Byte(r, (int)Strike.Trick);
             b.Walking = ViewWire.Flag(r);
@@ -77,7 +84,7 @@ namespace OffDuty.Net
             b.Yaw = Angle(r);
             ViewWire.Require(map.CanStand(b.Position,.30) && b.Alive == (b.OutAt == 0) &&
                 (b.Attack == Strike.Waiting || b.Active(tick) && b.Stunned <= tick && b.WindUp > 0 &&
-                 b.ImpactAt > tick && (deputy ? b.Attack == Strike.Trick : chief ?
+                 (hostLeft ? b.ImpactAt >= tick : b.ImpactAt > tick) && (deputy ? b.Attack == Strike.Trick : chief ?
                  b.Attack == Strike.Pie || b.Attack == Strike.Seal : b.Attack == Strike.Report)));
             return b;
         }
@@ -89,10 +96,10 @@ namespace OffDuty.Net
             ManagerPose(w, a.Body);
         }
 
-        private static Deputy Assistant(BinaryReader r, int tick, int n, FloorMap map)
+        private static Deputy Assistant(BinaryReader r, int tick, int n, FloorMap map, bool hostLeft = false)
         {
             var a = new Deputy { Role = (Role)ViewWire.Byte(r, (int)Role.Overtime),
-                Until = Time(r, tick + 275), Body = ManagerPose(r, tick, false, n, map, true) };
+                Until = Time(r, tick + 275), Body = ManagerPose(r, tick, false, n, map, true, hostLeft) };
             ViewWire.Require(a.Role != Role.None && a.Body.Maximum > 0);
             return a;
         }
@@ -146,8 +153,12 @@ namespace OffDuty.Net
                 w.Write((byte)d.Victim);
                 Put(w, d.ClashHere);
             }
-            w.Write((byte)a.ShotCount);
-            for (int i = 0; i < a.ShotCount; ++i)
+            // Reserve 3 bytes for shotCount + TowerWire chairCount + feedbackCount.
+            long spare = Wire.MaxView + Wire.ExtendedHeaderBytes - w.BaseStream.Position - 3;
+            int maxByBytes = spare <= 0 ? 0 : (int)Math.Min(ShowdownFrame.Limit, spare / ShotEntryBytes);
+            int shotCount = Math.Min(a.ShotCount, Math.Min(ShowdownFrame.Limit, maxByBytes));
+            w.Write((byte)shotCount);
+            for (int i = 0; i < shotCount; ++i)
             {
                 var p = a.Shot(i);
                 w.Write((byte)p.Floor); w.Write((byte)p.Owner); w.Write((byte)p.Weapon);
@@ -156,13 +167,16 @@ namespace OffDuty.Net
             }
         }
 
-        internal static ShowdownFrame Read(BinaryReader r, FloorMap[] maps, int n, int tick, RoomFrame previous)
+        internal static ShowdownFrame Read(BinaryReader r, FloorMap[] maps, int n, int tick, RoomFrame previous, bool hostLeft = false)
         {
             var before = previous == null ? null : previous.Effects.Showdown;
             var kits = new StaffKit[n];
             var strips = new TapeStrip[n];
             for (int i = 0; i < n; ++i)
             {
+                // Trusted-LAN assumption: the host is authoritative for each
+                // player's showdown album bitmask. Guests persist earned bits
+                // locally after validating against StampBook.Valid below.
                 var k = new StaffKit { Weapon = (Weapon)ViewWire.Byte(r, (int)Weapon.Pan), Wear = (Workwear)ViewWire.Byte(r, 3),
                     Item = (Supply)ViewWire.Byte(r, 4), Album = r.ReadInt32(), FiredAt = Time(r, tick),
                     ReadyAt = Time(r, tick + 56), HurtAt = Time(r, tick), GuardUntil = Time(r, tick + 400),
@@ -205,10 +219,10 @@ namespace OffDuty.Net
                 }
                 d.EffectAt = Time(r, tick); d.Effect = Point(r);
                 d.ImpactAt = Time(r, tick); d.Impact = Point(r);
-                d.Snitch = ManagerPose(r, tick, false, n, maps[f]);
-                d.Boss = ManagerPose(r, tick, true, n, maps[f]);
-                d.Left = Assistant(r, tick, n, maps[f]);
-                d.Right = Assistant(r, tick, n, maps[f]);
+                d.Snitch = ManagerPose(r, tick, false, n, maps[f], false, hostLeft);
+                d.Boss = ManagerPose(r, tick, true, n, maps[f], false, hostLeft);
+                d.Left = Assistant(r, tick, n, maps[f], hostLeft);
+                d.Right = Assistant(r, tick, n, maps[f], hostLeft);
                 d.SignedAt = Time(r, tick);
                 d.Forged = ViewWire.Flag(r);
                 d.ClashAt = Time(r, tick);
@@ -233,7 +247,7 @@ namespace OffDuty.Net
                 var p = new PaperShot { Floor = Floor(r, maps), Owner = ViewWire.Byte(r, n - 1),
                     Weapon = (Weapon)ViewWire.Byte(r, (int)Weapon.Pan), Pie = ViewWire.Flag(r), Born = Time(r, tick),
                     Position = Point(r), Yaw = Angle(r) };
-                ViewWire.Require(p.Born > 0 && tick - p.Born < p.Life && (!p.Pie || p.Weapon == Weapon.Paper));
+                ViewWire.Require(p.Born > 0 && (hostLeft ? tick - p.Born <= p.Life : tick - p.Born < p.Life) && (!p.Pie || p.Weapon == Weapon.Paper));
                 shots[i] = p;
             }
             return new ShowdownFrame(kits, rooms, strips, shots, shots.Length, false);

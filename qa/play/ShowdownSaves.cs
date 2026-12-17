@@ -32,15 +32,45 @@ namespace OffDuty.Play.Tests
             read.Album.Add(-1);
             Check.Eq(StampBook.Valid,new PlayerProfile(root).Album.Mask);
             Check.Eq(StampBook.Count,StampBook.Size(-1));
-            Check.Eq(1,Directory.GetFiles(root).Length);
-            string file=Directory.GetFiles(root)[0];
+            Check.Eq(0,Directory.GetFiles(root,"*.tmp").Length,"no temporary files");
+            string file=Directory.GetFiles(root).Single(f=>!f.EndsWith(".bak",StringComparison.OrdinalIgnoreCase));
+            string bak=file+".bak";
+            Check.Eq(true,File.Exists(bak),"replace must retain .bak");
+            // 1. Primary corrupt, .bak valid: recover from .bak and preserve corrupt primary via quarantine on save.
             File.WriteAllText(file,"OD1-FAKE");
+            var recovered=new PlayerProfile(root);
+            Check.Eq(false,recovered.Album.Unsaved,"valid .bak should recover album");
+            Check.Eq(3|(1<<29),recovered.Album.Mask,"recovered previous backup mask");
+            Check.Eq("OD1-FAKE",File.ReadAllText(file),"read alone must not overwrite primary");
+            Check.Eq(true,recovered.Album.Save(),"saving recovered album should quarantine corrupt primary");
+            Check.Eq(3|(1<<29),new PlayerProfile(root).Album.Mask,"repaired primary reloads cleanly");
+            var quarantined=Directory.GetFiles(root,"*.damaged-*");
+            Check.Eq(1,quarantined.Length,"corrupt primary quarantined");
+            Check.Eq("OD1-FAKE",File.ReadAllText(quarantined[0]),"quarantined copy preserves original corrupt content");
+            // 2. Both primary and .bak corrupt: starts Unsaved, Add(16) quarantines primary and persists new stamps!
+            File.WriteAllText(file,"OD1-FAKE-2");
+            File.WriteAllText(bak,"OD1-BAD-BAK");
             var broken=new PlayerProfile(root);
             Check.Eq(true,broken.Album.Unsaved);
+            Check.Eq(0,broken.Album.Mask);
             broken.Album.Add(16);
+            Check.Eq(false,broken.Album.Unsaved,"quarantine allows saving new stamps after double corruption");
             Check.Eq(16,broken.Album.Mask);
-            Check.Eq("OD1-FAKE",File.ReadAllText(file),"don't overwrite a damaged album");
-            Check.Eq(0,new PlayerProfile(root).Album.Mask);
+            Check.Eq(16,new PlayerProfile(root).Album.Mask,"new stamps persist after quarantine");
+            Check.Eq(true,Directory.GetFiles(root,"*.damaged-*").Any(f=>File.ReadAllText(f)=="OD1-FAKE-2"),
+                "second corrupt primary preserved in quarantine");
+            // 3. Locked corrupt file cannot be quarantined or overwritten: stays Unsaved with in-memory stamps.
+            File.WriteAllText(file,"OD1-LOCKED");
+            File.WriteAllText(bak,"OD1-BAD-BAK");
+            using(File.Open(file,FileMode.Open,FileAccess.Read,FileShare.None))
+            {
+                var locked=new PlayerProfile(root);
+                Check.Eq(true,locked.Album.Unsaved);
+                locked.Album.Add(32);
+                Check.Eq(true,locked.Album.Unsaved);
+                Check.Eq(32,locked.Album.Mask);
+            }
+            Check.Eq("OD1-LOCKED",File.ReadAllText(file),"locked file untouched");
             var legacy=Path.Combine(root,"last-tower-trip.txt");
             File.WriteAllText(legacy,"0.3 ticket");
             Check.Eq(true,broken.History.WriteTrip(Deck.ForTower(Shifts,13).Draw(1)));
@@ -49,7 +79,16 @@ namespace OffDuty.Play.Tests
             offline.Album.Add(1024);
             Check.Eq(true,offline.Album.Unsaved);
             Check.Eq(1024,offline.Album.Mask);
-            Console.WriteLine("OK album reload, merge, mask, unavailable and damaged storage");
+            // 4. Deferred Record() defers disk I/O until Save() flushes it.
+            string deferDir=Path.GetFullPath("collect-defer-"+Guid.NewGuid().ToString("N"));
+            var deferred=new PlayerProfile(deferDir);
+            deferred.Album.Record(4);
+            Check.Eq(true,deferred.Album.Dirty);
+            Check.Eq(false,Directory.Exists(deferDir),"Record must not perform synchronous disk I/O");
+            Check.Eq(true,deferred.Album.Save());
+            Check.Eq(false,deferred.Album.Dirty);
+            Check.Eq(4,new PlayerProfile(deferDir).Album.Mask,"Save flushes deferred stamps");
+            Console.WriteLine("OK album reload, merge, mask, backup, quarantine, deferred flush and locked/unavailable storage");
         }
 
         private static void RunWire()

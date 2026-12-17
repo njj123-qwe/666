@@ -93,7 +93,16 @@ namespace OffDuty.Play.Tests
             Defaults(profile.Load());
             Check.Eq(true, profile.Save(new PlaySettings { Volume = 56 }));
             Check.Eq(56, profile.Load().Volume);
-            Check.Eq(1, Directory.GetFiles(folder).Length, "no temporary files after replacement");
+            Check.Eq(0, Directory.GetFiles(folder, "*.tmp").Length, "no temporary files after replacement");
+            Check.Eq(1, Directory.GetFiles(folder, "*.damaged-*").Length, "corrupt settings quarantined on save");
+            // Second clean save creates .bak; corrupting primary recovers from .bak.
+            Check.Eq(true, profile.Save(new PlaySettings { Volume = 72 }));
+            Check.Eq(true, File.Exists(filename + ".bak"), "backup created on replace");
+            File.WriteAllText(filename, "corrupt-settings");
+            Check.Eq(56, profile.Load().Volume, "settings recovered from .bak");
+            File.WriteAllText(filename + ".bak", "corrupt-bak");
+            Defaults(profile.Load());
+            Check.Eq(0, Directory.GetFiles(folder, "*.tmp").Length, "no temporary files after recovery");
         }
 
         private static void InvalidAndBusyPathsNeverFallBackToAnotherFolder(string scratch)
@@ -177,13 +186,17 @@ namespace OffDuty.Play.Tests
             Check.Eq(true, history.Write(again, AllHome(again, 1000)));
             Check.Eq(1050, history.Read(shift).FastestTicks);
             Check.Eq(500, history.Read(shift).HighScore);
-            var file = Directory.GetFiles(folder).Single();
+            var file = Directory.GetFiles(folder).Single(f => !f.EndsWith(".bak", StringComparison.OrdinalIgnoreCase));
             Check.Eq(false, File.ReadAllText(file).Contains(shift.Ticket));
+            Check.Eq(true, File.Exists(file + ".bak"), "best-run backup exists after overwrite");
             File.WriteAllText(file, "corrupt");
+            Check.Eq(500, history.Read(shift).HighScore, "corrupt primary best recovers from .bak");
+            File.WriteAllText(file + ".bak", "corrupt-bak");
             Check.Eq(null, history.Read(shift));
             Check.Eq(true, history.Write(shift, AllHome(shift)));
             Check.Eq(50, history.Read(shift).FastestTicks);
-            Console.WriteLine("Independent bests: {0} ticks and 500 points, then 1050 ticks. Corruption recovered.", fastest);
+            Check.Eq(0, Directory.GetFiles(folder, "*.tmp").Length, "no temporary files left");
+            Console.WriteLine("Independent bests: {0} ticks and 500 points, then 1050 ticks. Backup and double-corruption recovered.", fastest);
         }
 
         private static void ScoresCannotBeRelabelledAsAnotherShift(string folder)
