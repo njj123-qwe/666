@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Threading;
 using OffDuty.Rules;
 
 namespace OffDuty.Play
@@ -24,6 +25,15 @@ namespace OffDuty.Play
             WaxLane.West, WaxLane.North, WaxLane.East, WaxLane.South, 0);
         public readonly PlanPoint TrainStart = new PlanPoint(TrainCourse.StartX, TrainCourse.LaneY);
         public readonly PlanPoint TrainEnd = new PlanPoint(TrainCourse.EndX, TrainCourse.LaneY);
+        private WalkGraph walkGraph;
+
+        internal WalkGraph GetWalkGraph()
+        {
+            var cached = Volatile.Read(ref walkGraph);
+            if (cached != null) return cached;
+            var built = WalkGraph.Build(this);
+            return Interlocked.CompareExchange(ref walkGraph, built, null) ?? built;
+        }
 
         internal FloorMap(ReadOnlyCollection<FloorBlock> classic)
         {
