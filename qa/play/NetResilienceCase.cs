@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Threading;
 using OffDuty.Net;
 using OffDuty.Rules;
@@ -20,6 +21,7 @@ namespace OffDuty.Play.Tests
             HostThreeSecondTcpStallKeepsPeersAndEdges();
             HostLeftDeliversFinalFrameAcrossClassicAndTower();
             WorstCaseViewFrameFitsWithHeadroomAndDegradesGracefully();
+            PendingSlotCapAndPerIpLimits();
         }
 
         private static Route OpenVoteForTwo()
@@ -487,6 +489,93 @@ namespace OffDuty.Play.Tests
             Check.Eq(4, clampedDecoded.Effects.ChairActions.Count);
             Console.WriteLine("OK worst-case 4p/7-rider/4-floor/32-shot/200-feedback frame: {0} bytes ({1} bytes headroom); 270-feedback overflow degraded cleanly",
                 bodyLength, headroom);
+        }
+
+        private static void PendingSlotCapAndPerIpLimits()
+        {
+            var lanA = IPAddress.Parse("192.168.1.10");
+            var lanB = IPAddress.Parse("192.168.1.11");
+            var pub = IPAddress.Parse("8.8.8.8");
+            Check.Eq(false, LanHost.CanAcceptPending(pub, 0, 0), "public IP blocked");
+            Check.Eq(true, LanHost.CanAcceptPending(lanA, 0, 0));
+            Check.Eq(true, LanHost.CanAcceptPending(lanA, 1, 1));
+            Check.Eq(false, LanHost.CanAcceptPending(lanA, 2, LanHost.MaxPendingPerIp), "non-loopback per-IP cap");
+            Check.Eq(true, LanHost.CanAcceptPending(lanB, 2, 0), "second LAN IP still admitted");
+            Check.Eq(false, LanHost.CanAcceptPending(lanB, LanHost.MaxPendingConnections, 0), "global pending cap");
+            for (int i = 0; i < LanHost.MaxPendingLoopback; ++i)
+                Check.Eq(true, LanHost.CanAcceptPending(IPAddress.Loopback, i, i), "loopback pending " + i);
+            Check.Eq(false, LanHost.CanAcceptPending(IPAddress.Loopback, LanHost.MaxPendingLoopback, LanHost.MaxPendingLoopback),
+                "loopback per-IP cap");
+
+            // Live TCP test: 4 silent pending sockets from 127.0.0.1 throttle a 5th
+            // from 127.0.0.1 without blocking a legitimate join from another IP (127.0.0.2).
+            var content = new Session(Csv);
+            using (var host = LanHost.Listen(content, IPAddress.Loopback, 0))
+            {
+                var silent = new List<TcpClient>();
+                try
+                {
+                    for (int i = 0; i < LanHost.MaxPendingLoopback; ++i)
+                    {
+                        var s = new TcpClient();
+                        s.Connect(IPAddress.Loopback, host.Port);
+                        silent.Add(s);
+                    }
+                    // Pump so host accepts all 4 silent pending connections.
+                    for (int i = 0; i < 4; ++i) { host.Pump(); Thread.Sleep(5); }
+
+                    // 5th connection from 127.0.0.1 must be closed by host per-IP cap.
+                    using (var excess = LanClient.Connect(content, IPAddress.Loopback, host.Port))
+                    {
+                        var t = Stopwatch.StartNew();
+                        while (!excess.Closed)
+                        {
+                            excess.Pump();
+                            host.Pump();
+                            if (t.ElapsedMilliseconds > 2000) throw new Exception("excess loopback connection not throttled");
+                        }
+                        Check.Eq(false, excess.Joined, "excess pending connection must not join");
+                        Check.Eq(1, host.Count);
+                    }
+
+                    // Another IP (127.0.0.2) is unaffected and joins cleanly.
+                    using (var other = new TcpClient(new IPEndPoint(IPAddress.Parse("127.0.0.2"), 0)))
+                    {
+                        other.NoDelay = true;
+                        other.Connect(IPAddress.Loopback, host.Port);
+                        other.Client.Send(Wire.Greeting(content));
+                        var t = Stopwatch.StartNew();
+                        while (host.Count < 2)
+                        {
+                            host.Pump();
+                            if (t.ElapsedMilliseconds > 2000) throw new Exception("second IP blocked by first IP pending sockets");
+                        }
+                        Check.Eq(2, host.Count, "distinct IP admitted despite 127.0.0.1 pending cap");
+                    }
+
+                    // Once one silent socket closes, 127.0.0.1 can join again.
+                    silent[0].Close();
+                    silent.RemoveAt(0);
+                    for (int i = 0; i < 4; ++i) { host.Pump(); Thread.Sleep(5); }
+                    using (var legit = LanClient.Connect(content, IPAddress.Loopback, host.Port))
+                    {
+                        var t = Stopwatch.StartNew();
+                        while (!legit.Joined)
+                        {
+                            legit.Pump();
+                            host.Pump();
+                            if (t.ElapsedMilliseconds > 2000) throw new Exception("legit client failed after pending slot freed");
+                        }
+                        Check.Eq(true, legit.Joined);
+                    }
+                }
+                finally
+                {
+                    foreach (var s in silent) s.Close();
+                }
+            }
+            Console.WriteLine("OK pending connection cap (global {0}, per-IP {1}, loopback {2}) throttles excess without blocking other IPs",
+                LanHost.MaxPendingConnections, LanHost.MaxPendingPerIp, LanHost.MaxPendingLoopback);
         }
     }
 }

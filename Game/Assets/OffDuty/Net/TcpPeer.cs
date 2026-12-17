@@ -20,6 +20,7 @@ namespace OffDuty.Net
         private bool connected;
         internal bool Closed { get; private set; }
         internal bool SaidGoodbye { get; private set; }
+        internal readonly IPAddress RemoteAddress;
         internal int Slot;
         internal bool Ready;
 
@@ -40,6 +41,12 @@ namespace OffDuty.Net
             this.socket = socket;
             client = target != null;
             incoming = new byte[client ? 3 + Wire.MaxView : 1 + Wire.MaxBody];
+            if (target != null) RemoteAddress = target.Address;
+            else
+            {
+                try { RemoteAddress = ((IPEndPoint)socket.RemoteEndPoint).Address; }
+                catch (SocketException) { }
+            }
             try
             {
                 socket.Blocking = false;

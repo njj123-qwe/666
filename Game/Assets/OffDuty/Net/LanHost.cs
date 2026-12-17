@@ -60,18 +60,50 @@ namespace OffDuty.Net
             return new LanHost(session, local, port);
         }
 
+        internal const int MaxPendingConnections = 8;
+        internal const int MaxPendingPerIp = 2;
+        internal const int MaxPendingLoopback = 4;
+
+        internal static bool CanAcceptPending(IPAddress remote, int totalPending, int ipPending)
+        {
+            if (!TcpPeer.Allowed(remote) || totalPending >= MaxPendingConnections) return false;
+            int perIp = IPAddress.IsLoopback(remote) ? MaxPendingLoopback : MaxPendingPerIp;
+            return ipPending < perIp;
+        }
+
+        private int CountPending(IPAddress remote)
+        {
+            int count = 0;
+            foreach (var peer in peers)
+            {
+                if (peer.Slot != 0 || peer.Closed) continue;
+                if (remote == null || (peer.RemoteAddress != null && peer.RemoteAddress.Equals(remote))) ++count;
+            }
+            return count;
+        }
+
         private void Accept()
         {
-            // Bound pending handshakes independently from the four admitted players.
-            for (int i = 0; i < 4 && peers.Count < 8; ++i)
+            // Bound pending handshakes independently from admitted players and
+            // cap pending connections per remote IP to prevent slot exhaustion.
+            int totalPending = CountPending(null);
+            for (int i = 0; i < 4 && totalPending < MaxPendingConnections; ++i)
             {
                 Socket socket = null;
                 try
                 {
                     if (!listener.Poll(0, SelectMode.SelectRead)) break;
                     socket = listener.Accept();
-                    if (!TcpPeer.Allowed(((IPEndPoint)socket.RemoteEndPoint).Address)) socket.Close();
-                    else peers.Add(new TcpPeer(socket));
+                    var remote = ((IPEndPoint)socket.RemoteEndPoint).Address;
+                    if (!CanAcceptPending(remote, totalPending, CountPending(remote)))
+                    {
+                        socket.Close();
+                    }
+                    else
+                    {
+                        peers.Add(new TcpPeer(socket));
+                        ++totalPending;
+                    }
                 }
                 catch (SocketException) { if (socket != null) socket.Close(); break; }
             }
