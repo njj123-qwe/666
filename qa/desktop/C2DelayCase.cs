@@ -186,10 +186,12 @@ namespace OffDuty.Desktop.Tests
 
             private void Proposal()
             {
+                bool solo = State.Connected.Count <= 1;
                 Game.Key(Keys.E, true);
                 Rest(50);
                 Game.Key(Keys.E, false);
-                Check.That(State.VoteRemaining == 150, "missing vote");
+                if (solo) Check.That(State.Reason == RoundEnd.ClockOut && State.VoteRemaining == 0, "solo-after-disconnect should finish without vote");
+                else Check.That(State.VoteRemaining == 150, "missing vote");
             }
 
             private void VerifyEnd()
@@ -235,7 +237,7 @@ namespace OffDuty.Desktop.Tests
                     Rest(250);
                 }
                 int lastTrip = 0;
-                if (goal == RoundEnd.ClockOut) { Proposal(); Rest(150); }
+                if (goal == RoundEnd.ClockOut) { Proposal(); if (State.VoteRemaining > 0) Rest(150); }
                 else if (goal == RoundEnd.Timeout) Rest(State.Remaining);
                 else
                 {

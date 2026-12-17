@@ -214,14 +214,17 @@ namespace OffDuty.Desktop.Tests
                     Console.WriteLine("Rebuilt-file notice changed pixels "+changed);
                     Check.That(changed>200,"Damaged files silently replaced with a first-run message");
                 }
+                var beforeLock=Directory.GetFiles(path).OrderBy(n=>n,StringComparer.Ordinal).ToArray();
                 using(File.Open(ticket,FileMode.Open,FileAccess.Read,FileShare.None))
                 using(File.Open(score,FileMode.Open,FileAccess.Read,FileShare.None))
                 using(var blocked=TowerKeysCase.Make(assets,19,path))
                 using(var locked=FinishSolo(window,screen,blocked,"locked"))
                     Check.That(blocked.SaveFailed && blocked.TicketFailed && blocked.ScoreFailed,
                         "A locked folder was described as a new record");
+                var afterLock=Directory.GetFiles(path).OrderBy(n=>n,StringComparer.Ordinal).ToArray();
                 Check.That(File.ReadAllText(ticket)==b && File.ReadAllText(score)==a &&
-                    Directory.GetFiles(path).Length==(fresh.AlbumMask==0?2:3) &&
+                    Directory.GetFiles(path,"*.tmp").Length==0 &&
+                    afterLock.SequenceEqual(beforeLock) &&
                     new PlayerProfile(path).Album.Mask==fresh.AlbumMask,"A locked result left damage or pending writes");
             }
         }
