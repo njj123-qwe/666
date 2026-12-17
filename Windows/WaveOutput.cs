@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
@@ -7,9 +8,10 @@ namespace OffDuty.Desktop
 {
     // Private waveOut stream. The device volume and all system preferences stay untouched.
     // CALLBACK_EVENT signals completions to one background thread, never the UI thread.
+    // Automatically closes and reopens the default output device with backoff on error.
     internal sealed class WaveOutput : IDisposable
     {
-        private const int Frames=480, Blocks=3;
+        private const int Frames=960, Blocks=5;
         private const uint CallbackEvent=0x50000;
         private readonly GameMixer mix;
         private readonly Thread worker;
@@ -50,7 +52,7 @@ namespace OffDuty.Desktop
         internal WaveOutput(GameMixer mixer)
         {
             mix=mixer;
-            worker=new Thread(Run) { IsBackground=true,Name="OffDuty audio" };
+            worker=new Thread(Run) { IsBackground=true, Name="OffDuty audio", Priority=ThreadPriority.AboveNormal };
             worker.Start();
         }
 
@@ -70,9 +72,10 @@ namespace OffDuty.Desktop
 
         private bool Open()
         {
-            // Same 10 ms queue and playback rate on mono-only devices.
+            // 20 ms x 5 blocks (~100 ms total buffer) on stereo or mono-only devices.
             if(!OpenFormat(2) && !OpenFormat(1)) return false;
             int bytes=data.Length*2;
+            prepared=0;
             for(int i=0;i<Blocks;++i)
             {
                 var h=headers[i]=Marshal.AllocHGlobal(headerBytes+bytes);
@@ -84,41 +87,100 @@ namespace OffDuty.Desktop
             return true;
         }
 
+        private void CloseDevice()
+        {
+            if(output!=IntPtr.Zero)
+            {
+                waveOutReset(output);
+                for(int i=0;i<headers.Length;++i)
+                {
+                    if(headers[i]==IntPtr.Zero) continue;
+                    if(i>=prepared || waveOutUnprepareHeader(output,headers[i],headerBytes)==0)
+                    {
+                        Marshal.FreeHGlobal(headers[i]);
+                        headers[i]=IntPtr.Zero;
+                    }
+                }
+                if(waveOutClose(output)==0) output=IntPtr.Zero;
+            }
+            else
+            {
+                for(int i=0;i<headers.Length;++i)
+                {
+                    if(headers[i]==IntPtr.Zero) continue;
+                    Marshal.FreeHGlobal(headers[i]);
+                    headers[i]=IntPtr.Zero;
+                }
+            }
+            prepared=0;
+        }
+
+        private void WaitBackoff(int ms)
+        {
+            var watch=Stopwatch.StartNew();
+            while(!stopping)
+            {
+                int left=ms-(int)watch.ElapsedMilliseconds;
+                if(left<=0) return;
+                ready.WaitOne(left);
+            }
+        }
+
         private void Wake() { ready.Set(); }
 
         private void Run()
         {
+            mix.Flushed+=Wake;
+            int backoff=500;
+            int flags=Marshal.OffsetOf(typeof(Header),"Flags").ToInt32();
             try
             {
-                if(!Open()) return;
-                mix.Flushed+=Wake;
-                int next=0,flush=mix.Flush;
-                int flags=Marshal.OffsetOf(typeof(Header),"Flags").ToInt32();
                 while(!stopping)
                 {
-                    if(flush!=mix.Flush)
+                    if(!Open())
                     {
-                        if(waveOutReset(output)!=0) return;
-                        next=0;
-                        flush=mix.Flush;
-                    }
-                    var h=headers[next];
-                    if((Marshal.ReadInt32(h,flags)&16)!=0) // WHDR_INQUEUE
-                    {
-                        ready.WaitOne(35);
+                        CloseDevice();
+                        ClientLog.WarnOnce("WaveOutput.Open","Audio device open failed; retrying with backoff.");
+                        WaitBackoff(backoff);
+                        backoff=Math.Min(2000,backoff*2);
                         continue;
                     }
-                    int epoch=mix.Fill(data,data.Length==2*Frames);
-                    if(epoch!=flush)
+                    backoff=500;
+                    int next=0, flush=mix.Flush;
+                    bool deviceFailed=false;
+                    while(!stopping)
                     {
-                        if(waveOutReset(output)!=0) return;
-                        next=0;
-                        h=headers[0];
-                        flush=epoch;
+                        if(flush!=mix.Flush)
+                        {
+                            if(waveOutReset(output)!=0) { deviceFailed=true; break; }
+                            next=0;
+                            flush=mix.Flush;
+                        }
+                        var h=headers[next];
+                        if((Marshal.ReadInt32(h,flags)&16)!=0) // WHDR_INQUEUE
+                        {
+                            ready.WaitOne(25);
+                            continue;
+                        }
+                        int epoch=mix.Fill(data,data.Length==2*Frames);
+                        if(epoch!=flush)
+                        {
+                            if(waveOutReset(output)!=0) { deviceFailed=true; break; }
+                            next=0;
+                            h=headers[0];
+                            flush=epoch;
+                        }
+                        Marshal.Copy(data,0,IntPtr.Add(h,headerBytes),data.Length);
+                        if(waveOutWrite(output,h,headerBytes)!=0) { deviceFailed=true; break; }
+                        next=(next+1)%Blocks;
                     }
-                    Marshal.Copy(data,0,IntPtr.Add(h,headerBytes),data.Length);
-                    if(waveOutWrite(output,h,headerBytes)!=0) return;
-                    next=(next+1)%Blocks;
+                    CloseDevice();
+                    if(deviceFailed && !stopping)
+                    {
+                        ClientLog.WarnOnce("WaveOutput.DeviceLost","Audio output device error; attempting to reopen.");
+                        WaitBackoff(backoff);
+                        backoff=Math.Min(2000,backoff*2);
+                    }
                 }
             }
             catch(DllNotFoundException) {}
@@ -126,20 +188,7 @@ namespace OffDuty.Desktop
             finally
             {
                 mix.Flushed-=Wake;
-                if(output!=IntPtr.Zero)
-                {
-                    waveOutReset(output);
-                    for(int i=0;i<headers.Length;++i)
-                    {
-                        if(headers[i]==IntPtr.Zero) continue;
-                        if(i>=prepared || waveOutUnprepareHeader(output,headers[i],headerBytes)==0)
-                        {
-                            Marshal.FreeHGlobal(headers[i]);
-                            headers[i]=IntPtr.Zero;
-                        }
-                    }
-                    if(waveOutClose(output)==0) output=IntPtr.Zero;
-                }
+                CloseDevice();
             }
         }
 

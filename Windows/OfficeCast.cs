@@ -95,7 +95,11 @@ namespace OffDuty.Desktop
         {
             if (disposed) throw new ObjectDisposedException("OfficeCast");
             if (state.RoundId!=effects.RoundId || state.Tick!=effects.Tick)
-                throw new ArgumentException("画面状态与演出时间不一致");
+            {
+                if (ClientLog.StrictAssertions) throw new ArgumentException("画面状态与演出时间不一致");
+                ClientLog.WarnOnce("OfficeCast.Mismatch", "Skipped OfficeCast draw due to round/tick mismatch");
+                return;
+            }
             if (!state.Connected.Contains(viewer)) viewer=-1;
             var camera=viewer<0 ? g.Camera : g.Camera.OnFloorOf(players[viewer]);
             int floor=effects.Tower==null ? 0 : camera.Floor;

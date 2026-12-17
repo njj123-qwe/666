@@ -88,7 +88,12 @@ namespace OffDuty.Desktop
         {
             int floor=camera.Floor;
             var map=fx.Tower.Map(floor);
-            if (map==null) throw new ArgumentException("观察者尚未到过这一层");
+            if (map==null)
+            {
+                if (ClientLog.StrictAssertions) throw new ArgumentException("观察者尚未到过这一层");
+                ClientLog.WarnOnce("TowerScene.UnvisitedFloor." + floor, "Skipped drawing unvisited floor " + floor);
+                return default(CartPose);
+            }
             var room=RoomFor(map);
             var frustum=new OfficeFrustum(camera,width/(double)height);
             var pose=new CartPose(cart,state,fx,camera,viewer,width/(double)height);

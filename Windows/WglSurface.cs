@@ -41,6 +41,7 @@ namespace OffDuty.Desktop
         [DllImport("opengl32", CharSet = CharSet.Ansi, ExactSpelling = true)]
         private static extern IntPtr wglGetProcAddress(string name);
         [DllImport("opengl32")] private static extern void glGetIntegerv(uint name, out int value);
+        [DllImport("opengl32")] private static extern IntPtr glGetString(uint name);
 
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         private delegate bool ChooseFormat(IntPtr dc, int[] attributes, IntPtr floatAttributes,
@@ -123,6 +124,10 @@ namespace OffDuty.Desktop
                 context = wglCreateContext(dc);
                 if (context == IntPtr.Zero) throw new Win32Exception();
                 Activate();
+                IntPtr renderer = glGetString(0x1f01), version = glGetString(0x1f02);
+                if (renderer != IntPtr.Zero || version != IntPtr.Zero)
+                    ClientLog.LastGpuInfo = (renderer == IntPtr.Zero ? "?" : Marshal.PtrToStringAnsi(renderer))
+                        + " / GL " + (version == IntPtr.Zero ? "?" : Marshal.PtrToStringAnsi(version));
                 if (candidate!=0)
                 {
                     glGetIntegerv(0x80a9,out Samples); // GL_SAMPLES
@@ -148,7 +153,11 @@ namespace OffDuty.Desktop
         public void Present()
         {
             Activate();
-            if (!SwapBuffers(dc)) throw new Win32Exception();
+            if (!SwapBuffers(dc))
+            {
+                int err = Marshal.GetLastWin32Error();
+                ClientLog.WarnOnce("SwapBuffers", "SwapBuffers failed (Win32 error " + err + "); skipping frame.");
+            }
         }
 
         public void Dispose()
