@@ -125,6 +125,16 @@ namespace OffDuty.Play
             kits[slot].Album |= 1 << stamp;
         }
 
+        // End an active slow while starting the 0.8 s recovery protection window now.
+        // Keeping SlowUntil > 0 preserves Recovering() even if now == 0.
+        private void ClearSlow(int slot, int rescuer)
+        {
+            if (slot < 0 || slot >= kits.Length || kits[slot].SlowUntil <= now) return;
+            if (rescuer >= 0 && rescuer < kits.Length && rescuer != slot)
+                Gain(rescuer, StampBook.Rescue);
+            kits[slot].SlowUntil = Math.Max(1, Math.Min(kits[slot].SlowUntil, now));
+        }
+
         internal void Complete(Snapshot next, List<ChairAction> chairs)
         {
             FinishJokes(next);
@@ -275,8 +285,7 @@ namespace OffDuty.Play
                     for (int i = 0; i < kits.Length; ++i)
                     {
                         if (!On(i, floor)) continue;
-                        if (i != slot && kits[i].SlowUntil > now) Gain(slot, StampBook.Rescue);
-                        kits[i].SlowUntil = 0;
+                        ClearSlow(i, slot);
                         kits[i].GuardUntil = now + 400;
                         Tell(i, Bulletin.Guard);
                     }
@@ -289,9 +298,8 @@ namespace OffDuty.Play
                     for (int i = 0; i < kits.Length; ++i)
                     {
                         if (!On(i, floor)) continue;
-                        if (i != slot && kits[i].SlowUntil > now) Gain(slot, StampBook.Rescue);
+                        ClearSlow(i, slot);
                         kits[i].RushUntil = now + 400;
-                        kits[i].SlowUntil = 0;
                         Tell(i, Bulletin.Rush);
                     }
                     break;

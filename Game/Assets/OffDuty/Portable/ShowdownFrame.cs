@@ -28,7 +28,7 @@ namespace OffDuty.Play
         public Bulletin Story;
         public bool Has(int bit) { return bit >= 0 && bit < StampBook.Count && (Album & (1 << bit)) != 0; }
         public bool Hurt(int tick) { return SlowUntil > tick; }
-        public bool Recovering(int tick) { return SlowUntil > 0 && tick >= SlowUntil && tick < SlowUntil + 40; }
+        public bool Recovering(int tick) { return SlowUntil > 0 && tick >= SlowUntil && tick < SlowUntil + ShowdownTuning.RecoveryTicks; }
         internal double Stride(int tick)
         {
             if (RailAt > 0) return 0;

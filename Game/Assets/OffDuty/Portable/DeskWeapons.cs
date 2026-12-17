@@ -72,10 +72,9 @@ namespace OffDuty.Play
                 if (p.Pie) Hurt(floor, i, Strike.Pie);
                 else
                 {
-                    kits[i].SlowUntil = 0;
+                    ClearSlow(i, p.Owner);
                     Tell(i, Bulletin.Rescued);
                     Tell(p.Owner, Bulletin.Rescued);
-                    Gain(p.Owner, StampBook.Rescue);
                     kits[p.Owner].HitAt = now;
                 }
                 return true;

@@ -151,7 +151,7 @@ namespace OffDuty.Play
         private void Hurt(int floor, int slot, Strike cause, int source = -1)
         {
             var kit = kits[slot];
-            if (kit.HurtAt > 0 && now - kit.HurtAt < 46) return;
+            if (kit.HurtAt > 0 && now - kit.HurtAt < ShowdownTuning.HurtGateTicks) return;
             // Do not renew a penalty under a player still escaping it.
             // A shield remains useful even during the recovery interval.
             if (!kit.Shield(now) && (kit.Hurt(now) || kit.Recovering(now))) return;
@@ -198,8 +198,7 @@ namespace OffDuty.Play
                 {
                     if (i != slot && !On(i, floor)) continue;
                     if (!chief) Gain(i, StampBook.Snitch);
-                    if (i != slot && kits[i].SlowUntil > now) Gain(slot, StampBook.Rescue);
-                    kits[i].SlowUntil = 0;
+                    ClearSlow(i, slot);
                     if (chief) kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 340);
                     Tell(i, chief ? Bulletin.ChiefDown : Bulletin.SnitchDown);
                 }
