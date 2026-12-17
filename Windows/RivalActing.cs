@@ -7,10 +7,13 @@ namespace OffDuty.Desktop
     public sealed partial class OfficeCast
     {
         private readonly RivalCostume[,] bosses=new RivalCostume[8,2];
+        private static readonly Role[] RivalRoles={
+            Role.Snitch,Role.Boss,Role.Credit,Role.Flatter,Role.Blame,Role.Meeting,Role.Monitor,Role.Overtime
+        };
         private void StaffWardrobe()
         {
-            for(int i=0;i<2;++i)
-            for(int j=0;j<2;++j) bosses[i,j]=new RivalCostume(i==1?Role.Boss:Role.Snitch,j==1,Bake);
+            for(int i=0;i<RivalRoles.Length;++i)
+            for(int j=0;j<2;++j) bosses[i,j]=new RivalCostume(RivalRoles[i],j==1,Bake);
             ModelSupplies();
             MakeQuirks();
         }
@@ -39,10 +42,11 @@ namespace OffDuty.Desktop
             var at=V3.At(f.Position,0);
             int lod;
             if(!InView(at,false,out lod)) return;
+            if(job==Role.None) return;
             bool boss=job==Role.Boss;
             int id=boss?1:job==Role.Snitch?0:(int)job+1;
             var model=bosses[id,lod];
-            if(model==null) model=bosses[id,lod]=new RivalCostume(job,lod>0,Bake);
+            if(model==null) return;
             bool running=job==Role.Overtime;
             bool clap=job==Role.Flatter;
             double strength=reduce?.25:1;

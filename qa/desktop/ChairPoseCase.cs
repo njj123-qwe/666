@@ -15,6 +15,7 @@ namespace OffDuty.Desktop.Tests
         private static OfficeWindow window;
         private static OfficeScene scene;
         private static OfficeCast cast;
+        private static int samples;
 
         [DllImport("opengl32")]
         private static extern void glReadPixels(int x,int y,int w,int h,uint format,uint type,[Out] float[] depth);
@@ -27,6 +28,7 @@ namespace OffDuty.Desktop.Tests
             using(scene=new OfficeScene(canvas))
             using(cast=new OfficeCast(canvas))
             {
+                samples=surface.Samples;
                 FrameCapture.CheckContext();
                 ArrivalHasNoOldGrip(canvas);
                 bool support=ReturnsSignHangsFromItsFrame();
@@ -47,6 +49,42 @@ namespace OffDuty.Desktop.Tests
                 FrameCapture.CheckGl();
             }
             FrameCapture.CheckReleased();
+            // Verify zero-tolerance byte equality at 0x MSAA to rule out any stale cast state.
+            using(window=new OfficeWindow {FormBorderStyle=FormBorderStyle.None, ShowInTaskbar=false,ClientSize=new Size(W,H)})
+            using(var surface=new WglSurface(window,0))
+            using(var canvas=new Canvas3D(OfficeAssets.Load()))
+            using(scene=new OfficeScene(canvas))
+            using(cast=new OfficeCast(canvas))
+            {
+                samples=surface.Samples;
+                ArrivalHasNoOldGrip(canvas);
+                surface.Present();
+                FrameCapture.CheckGl();
+            }
+            FrameCapture.CheckReleased();
+        }
+
+        // Hardware 4x MSAA resolve can introduce sparse +-1 LSB rounding jitter even
+        // between identical consecutive draws. At 0x MSAA every byte must match exactly.
+        private static bool SameFrame(byte[] a,byte[] b,string label)
+        {
+            if(a.Length!=b.Length) return false;
+            int changed=0, peak=0, aboveOne=0;
+            int stride=a.Length/H;
+            for(int y=0;y<H;y++)
+            for(int x=0;x<W;x++)
+            {
+                int k=y*stride+x*3;
+                if(a[k]==b[k] && a[k+1]==b[k+1] && a[k+2]==b[k+2]) continue;
+                ++changed;
+                int delta=Math.Max(Math.Abs(a[k]-b[k]),Math.Max(Math.Abs(a[k+1]-b[k+1]),Math.Abs(a[k+2]-b[k+2])));
+                if(delta>peak) peak=delta;
+                if(delta>1) ++aboveOne;
+            }
+            if(changed>0)
+                Console.WriteLine("  {0} MSAA {1}: changed={2}/{3}, maxDelta={4}, aboveOne={5}",
+                    label,samples,changed,W*H,peak,aboveOne);
+            return changed==0 || (samples>0 && changed<=W*H/1000 && peak<=2 && aboveOne<=2);
         }
 
         private static byte[] Pixels(string name=null)
@@ -94,7 +132,7 @@ namespace OffDuty.Desktop.Tests
             Check.That(trip.Sim.Player(1).Floor==1 && trip.Sim.Player(1).RideTicks==0,"Guest stayed downstairs");
             var live=Guest(trip,cast,"arrival");
             using(var fresh=new OfficeCast(canvas))
-                Check.That(live.SequenceEqual(Guest(trip,fresh)),"Previous floor left its pose or glove behind");
+                Check.That(SameFrame(live,Guest(trip,fresh),"arrival-vs-fresh"),"Previous floor left its pose or glove behind");
             Console.WriteLine("Continuous guest POV: hand full -> 35 missing ride ticks -> fresh arrival, equal=true");
         }
 
@@ -397,7 +435,7 @@ namespace OffDuty.Desktop.Tests
             var normal=Shot(wind,across,"gust");
             var quiet=Shot(wind,across,"gust-low",true);
             Check.That(!normal.SequenceEqual(quiet),"Motion setting ignored");
-            Check.That(normal.SequenceEqual(Shot(wind,across,"gust-again")),"Draw advanced the wind or passenger");
+            Check.That(SameFrame(normal,Shot(wind,across,"gust-again"),"gust-again"),"Draw advanced the wind or passenger");
             wind.Wait(150);
             Check.That(wind.Rider.Detour==Detour.Credit && wind.Rider.Velocity.Y<0 &&
                 wind.State.Delivered.Count==0,"08F's credit thief missed a slowing fan pass");

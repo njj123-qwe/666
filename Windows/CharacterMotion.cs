@@ -31,7 +31,10 @@ namespace OffDuty.Desktop
         public void Reset()
         {
             Array.Clear(motion,0,motion.Length);
+            Array.Clear(poses,0,poses.Length);
+            Array.Clear(shown,0,shown.Length);
             lastTick=-1;
+            round=0;
         }
 
         private void Advance(Snapshot state,OfficeEffects fx,CartBody cart,PlayerBody[] players,PassengerBody[] bodies)
