@@ -37,24 +37,107 @@ namespace OffDuty.Desktop
 
         internal double Width(string text,double size,bool bold=true)
         {
-            return Label(text,size,bold).Width/Scale;
+            if(string.IsNullOrEmpty(text)) return 0;
+            int px=Pixels(size);
+            if(!ContainsDigit(text)) return G.Label(text,px,bold).Width/Scale;
+            double advance;
+            int height;
+            MeasureSegmented(text,px,bold,out advance,out height);
+            return (advance+4)/Scale;
         }
 
-        private Canvas3D.Texture Label(string text,double size,bool bold)
+        private int Pixels(double size) { return (int)Math.Max(9,Math.Round(size*Scale)); }
+
+        private static bool ContainsDigit(string text)
         {
-            return G.Label(text,(int)Math.Max(9,Math.Round(size*Scale)),bold);
+            for(int i=0;i<text.Length;++i)
+                if(text[i]>='0' && text[i]<='9') return true;
+            return false;
+        }
+
+        private static bool IsNumericGlyph(string text,int i)
+        {
+            char c=text[i];
+            if(c>='0' && c<='9') return true;
+            if(c=='.' || c==':' || c=='%')
+            {
+                bool prev=i>0 && text[i-1]>='0' && text[i-1]<='9';
+                bool next=i+1<text.Length && text[i+1]>='0' && text[i+1]<='9';
+                if(c=='%') return prev;
+                return prev && next;
+            }
+            return false;
+        }
+
+        private void MeasureSegmented(string text,int px,bool bold,out double advance,out int height)
+        {
+            advance=0;
+            height=px+4;
+            int i=0, n=text.Length;
+            while(i<n)
+            {
+                if(IsNumericGlyph(text,i))
+                {
+                    var g=G.Glyph(text[i],px,bold);
+                    advance+=g.Advance;
+                    if(g.Height>height) height=g.Height;
+                    ++i;
+                    continue;
+                }
+                int start=i;
+                while(i<n && !IsNumericGlyph(text,i)) ++i;
+                var seg=G.Label(text.Substring(start,i-start),px,bold);
+                advance+=seg.Advance;
+                if(seg.Height>height) height=seg.Height;
+            }
         }
 
         internal void Type(string text,double x,double y,double size,int color=Ink,double align=.5,
             bool bold=true,double alpha=1,double limit=0)
         {
             if(string.IsNullOrEmpty(text)) return;
-            var t=Label(text,size,bold);
-            double shrink=limit>0 ? Math.Min(1,limit*Scale/t.Width) : 1;
-            double width=t.Width*shrink;
-            double height=t.Height*shrink;
-            G.Image(t,Math.Round(x*Scale-align*width)/Scale,Math.Round(y*Scale-.5*height)/Scale,
-                width/Scale,height/Scale,color,alpha);
+            int px=Pixels(size);
+            if(!ContainsDigit(text))
+            {
+                var t=G.Label(text,px,bold);
+                double shrink=limit>0 ? Math.Min(1,limit*Scale/t.Width) : 1;
+                double width=t.Width*shrink;
+                double height=t.Height*shrink;
+                G.Image(t,Math.Round(x*Scale-align*width)/Scale,Math.Round(y*Scale-.5*height)/Scale,
+                    width/Scale,height/Scale,color,alpha);
+                return;
+            }
+            double totalAdvance;
+            int maxHeight;
+            MeasureSegmented(text,px,bold,out totalAdvance,out maxHeight);
+            double rawWidth=totalAdvance+4;
+            double scaleDown=limit>0 ? Math.Min(1,limit*Scale/rawWidth) : 1;
+            double drawW=rawWidth*scaleDown;
+            double drawH=maxHeight*scaleDown;
+            double originX=Math.Round(x*Scale-align*drawW);
+            double originY=Math.Round(y*Scale-.5*drawH);
+            double cursor=0;
+            int idx=0, len=text.Length;
+            while(idx<len)
+            {
+                Canvas3D.Texture piece;
+                if(IsNumericGlyph(text,idx))
+                {
+                    piece=G.Glyph(text[idx],px,bold);
+                    ++idx;
+                }
+                else
+                {
+                    int start=idx;
+                    while(idx<len && !IsNumericGlyph(text,idx)) ++idx;
+                    piece=G.Label(text.Substring(start,idx-start),px,bold);
+                }
+                double pw=piece.Width*scaleDown;
+                double ph=piece.Height*scaleDown;
+                double py=originY+(drawH-ph)*.5;
+                G.Image(piece,(originX+cursor)/Scale,py/Scale,pw/Scale,ph/Scale,color,alpha);
+                cursor+=piece.Advance*scaleDown;
+            }
         }
 
         private static void Color(int rgb,double opacity)

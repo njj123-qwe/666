@@ -13,13 +13,15 @@ namespace OffDuty.Desktop
             private readonly Canvas3D owner;
             internal uint Id;
             public readonly int Width, Height;
+            internal readonly float Advance;
 
-            internal Texture(Canvas3D owner, uint id, int width, int height)
+            internal Texture(Canvas3D owner, uint id, int width, int height, float advance = 0)
             {
                 this.owner = owner;
                 Id = id;
                 Width = width;
                 Height = height;
+                Advance = advance > 0 ? advance : width;
             }
 
             public void Dispose()
@@ -33,6 +35,11 @@ namespace OffDuty.Desktop
 
         // The first row in a bitmap is our texture's v=0. Upload outside Compile().
         public Texture Upload(Bitmap bitmap)
+        {
+            return Upload(bitmap, 0);
+        }
+
+        private Texture Upload(Bitmap bitmap, float advance)
         {
             if (disposed) throw new ObjectDisposedException("Canvas3D");
             if (compiling) throw new InvalidOperationException("请先在网格编译前上传贴图");
@@ -62,7 +69,7 @@ namespace OffDuty.Desktop
                 finally { bitmap.UnlockBits(data); }
             }
             catch { GL.glDeleteTextures(1, ref id); throw; }
-            var texture = new Texture(this, id, bitmap.Width, bitmap.Height);
+            var texture = new Texture(this, id, bitmap.Width, bitmap.Height, advance);
             resources.Add(texture);
             return texture;
         }
@@ -95,22 +102,28 @@ namespace OffDuty.Desktop
         public Texture MakeLabel(string text, int pixels, bool bold = false)
         {
             using (var font = new Font("Microsoft YaHei UI", pixels, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel))
-            using (var style = StringFormat.GenericTypographic)
+            using (var style = (StringFormat)StringFormat.GenericTypographic.Clone())
             using (var probe = new Bitmap(1, 1))
             using (var brush = Graphics.FromImage(probe))
             {
+                style.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
                 brush.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                 var size = brush.MeasureString(text, font, PointF.Empty, style);
-                using (var image = new Bitmap((int)Math.Ceiling(size.Width) + 4, (int)Math.Ceiling(size.Height) + 4))
+                float advance = size.Width;
+                int w = Math.Max(4, (int)Math.Ceiling(size.Width) + 4);
+                int h = Math.Max(4, (int)Math.Ceiling(size.Height) + 4);
+                using (var image = new Bitmap(w, h))
                 using (var draw = Graphics.FromImage(image))
                 {
                     draw.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
                     draw.DrawString(text, font, Brushes.White, 2, 2, style);
                     draw.Flush();
-                    return Upload(image);
+                    return Upload(image, advance);
                 }
             }
         }
+
+        internal const int LabelCapacity = 384;
 
         private struct LabelKey : IEquatable<LabelKey>
         {
@@ -121,24 +134,70 @@ namespace OffDuty.Desktop
             public override int GetHashCode() { return Text.GetHashCode() ^ (Size * 31) ^ (Bold ? 1 : 0); }
         }
 
-        private readonly Dictionary<LabelKey, Texture> labels = new Dictionary<LabelKey, Texture>();
-        private readonly Queue<LabelKey> age = new Queue<LabelKey>();
+        private struct GlyphKey : IEquatable<GlyphKey>
+        {
+            public char Char;
+            public int Size;
+            public bool Bold;
+            public bool Equals(GlyphKey key) { return Char == key.Char && Size == key.Size && Bold == key.Bold; }
+            public override int GetHashCode() { return (Char * 397) ^ (Size * 31) ^ (Bold ? 1 : 0); }
+        }
 
-        // Borrow a HUD label for the current frame. The rolling cache caps variable strings and sizes.
+        private struct LabelEntry
+        {
+            public Texture Texture;
+            public LinkedListNode<LabelKey> Node;
+        }
+
+        private readonly Dictionary<LabelKey, LabelEntry> labels = new Dictionary<LabelKey, LabelEntry>();
+        private readonly LinkedList<LabelKey> lru = new LinkedList<LabelKey>();
+        private readonly Dictionary<GlyphKey, Texture> glyphs = new Dictionary<GlyphKey, Texture>();
+
+        internal int LabelCacheCount { get { return labels.Count; } }
+        internal int LabelEvictions { get; private set; }
+        internal bool HasCachedLabel(string text, int pixels, bool bold = false)
+        {
+            return labels.ContainsKey(new LabelKey { Text = text, Size = pixels, Bold = bold });
+        }
+
+        // Cached single-character glyphs for fast-changing numeric counters/timers
+        // so dynamic strings never evict static labels from the LRU cache.
+        internal Texture Glyph(char ch, int pixels, bool bold = false)
+        {
+            var key = new GlyphKey { Char = ch, Size = pixels, Bold = bold };
+            Texture value;
+            if (glyphs.TryGetValue(key, out value)) return value;
+            value = MakeLabel(ch.ToString(), pixels, bold);
+            glyphs.Add(key, value);
+            return value;
+        }
+
+        // Borrow a HUD label for the current frame. O(1) LRU keeps hot static labels resident.
         public Texture Label(string text, int pixels, bool bold = false)
         {
             var key = new LabelKey { Text = text, Size = pixels, Bold = bold };
-            Texture value;
-            if (labels.TryGetValue(key, out value)) return value;
-            if (age.Count >= 192)
+            LabelEntry entry;
+            if (labels.TryGetValue(key, out entry))
             {
-                var oldest = age.Dequeue();
-                labels[oldest].Dispose();
-                labels.Remove(oldest);
+                if (entry.Node != lru.First)
+                {
+                    lru.Remove(entry.Node);
+                    lru.AddFirst(entry.Node);
+                }
+                return entry.Texture;
             }
-            value = MakeLabel(text, pixels, bold);
-            labels.Add(key, value);
-            age.Enqueue(key);
+            if (lru.Count >= LabelCapacity)
+            {
+                var oldest = lru.Last;
+                lru.RemoveLast();
+                labels[oldest.Value].Texture.Dispose();
+                labels.Remove(oldest.Value);
+                ++LabelEvictions;
+            }
+            var value = MakeLabel(text, pixels, bold);
+            var node = new LinkedListNode<LabelKey>(key);
+            lru.AddFirst(node);
+            labels.Add(key, new LabelEntry { Texture = value, Node = node });
             return value;
         }
 
