@@ -54,6 +54,7 @@ namespace OffDuty.Rules.Tests
             SnapshotCollectionsAreReadOnlyAndIndependentOfInputs();
             EveryMinimumRosterCanClockOutWithoutACartOrIncident();
             OnlyTheFinishedRecordCategoryMatchesAcrossTwoDraws();
+            SoloAfterDisconnectClocksOutWithoutVote();
         }
 
         private static void OnlyTheFinishedRecordCategoryMatchesAcrossTwoDraws()
@@ -968,6 +969,30 @@ namespace OffDuty.Rules.Tests
             }
             Check.Eq(264, wins);
             Console.WriteLine("Completed {0} minimum-roster rounds with no cart or event required", wins);
+        }
+
+        private static void SoloAfterDisconnectClocksOutWithoutVote()
+        {
+            var round = AtQuota(2);
+            var leave = Next(round);
+            leave.Disconnected.Add(1);
+            var alone = round.Step(leave);
+            Check.Eq(1, alone.Connected.Count);
+            Check.Eq(false, alone.Finished);
+            var end = Hold(round, 50);
+            Check.Eq(RoundEnd.ClockOut, end.Reason, "host left alone should finish without a 3s vote");
+            Check.Eq(0, end.VoteRemaining);
+            Check.Eq(true, end.Finished);
+            Check.Eq(false, end.Recordable);
+
+            var midVote = AtQuota(2);
+            Check.Eq(150, Hold(midVote, 50).VoteRemaining);
+            var drop = Next(midVote);
+            drop.Disconnected.Add(1);
+            var finished = midVote.Step(drop);
+            Check.Eq(RoundEnd.ClockOut, finished.Reason, "last peer disconnecting mid-vote should settle immediately");
+            Check.Eq(0, finished.VoteRemaining);
+            Check.Eq(true, finished.Finished);
         }
     }
 }
