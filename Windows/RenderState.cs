@@ -13,7 +13,18 @@ namespace OffDuty.Desktop
         internal int SettingsTab { get; private set; }
         internal int ActiveMsaa { get; set; }
         internal bool SmoothRender { get; set; }
+        internal bool GrabbedCoworkerInSession { get; private set; }
+        internal readonly SubtitleQueue Subtitles = new SubtitleQueue();
         internal double RenderFraction { get { return Room != null ? roomClock.Fraction : clock.Fraction; } }
+
+        private void ObserveClientHud(Snapshot state, OfficeEffects fx, PlayerBody p, int slot)
+        {
+            string held;
+            if (state != null && state.Holders.TryGetValue(slot, out held) &&
+                held != null && held != Reach.Handle)
+                GrabbedCoworkerInSession = true;
+            Subtitles.Observe(state, fx, p, slot, Settings.Subtitles, FloorSince);
+        }
 
         internal void ToggleFullscreen()
         {

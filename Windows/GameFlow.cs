@@ -120,6 +120,7 @@ namespace OffDuty.Desktop
             prompt="";
             promptTick=0;
             commands[0]=default(PlayerIntent);
+            Subtitles.Clear();
             Mixer.Open(id);
         }
 
@@ -127,6 +128,7 @@ namespace OffDuty.Desktop
         {
             if(Room!=null) {Room.Dispose();Room=null;}
             Mixer.Stop();
+            Subtitles.Clear();
             Hints.Clear();
             Best=null;
             SaveFailed=false;
@@ -301,6 +303,7 @@ namespace OffDuty.Desktop
             }
             Mixer.Listen(state,fx,slot,commands[0].Brake,focused && (fx.Tower==null || Playing),
                 p,cart,ReturningRider(state),riders);
+            ObserveClientHud(state,fx,p,slot);
             if(before!=null)
             {
                 var load=fx.Latest(Cue.Load,p.Floor);
@@ -529,6 +532,7 @@ namespace OffDuty.Desktop
         private void Changed()
         {
             dirty=true;
+            if(!Settings.Subtitles) Subtitles.ClearLines();
             Mixer.Apply(Settings);
             Mixer.Select(true);
         }

@@ -103,8 +103,8 @@ namespace OffDuty.Desktop
             bool busy=state.VoteRemaining>0 || state.HoldTicks>0 || player.RecoveryTicks>0 || voteNotice.Length>0;
             if(!busy)
             {
-                FightBanner(centerFeedback?48:0);
-                FloorComedy(room);
+                bool fightShown=FightBanner(centerFeedback?48:0);
+                FloorComedy(room,fightShown);
             }
             if(!playingOnline || (!local.Room.ExitHeld && local.Room.DepartureNotice.Length==0))
             {
@@ -144,6 +144,7 @@ namespace OffDuty.Desktop
 
         private void Advice(StaffKit k,DepartmentState room)
         {
+            if(bottomToastDrawn) return;
             int age=state.Tick-k.StoryAt;
             var map=fx.Tower.Map(player.Floor);
             var at=map.Annex;
@@ -198,20 +199,21 @@ namespace OffDuty.Desktop
             }
             if(GuideToLeave(k,room,map,ref message,ref accent)) guide=false;
             if(message.Length==0) return;
+            bottomToastDrawn=true;
             double width=Math.Min(W-2*Left-414,Width(message,18)+(guide?68:40));
-            double y=H-Top-103;
+            double y=bottomPrimaryDrawn?H-Top-103:H-Top-49;
             Plate(Mid-width*.5,y-18,width,36,Deep,12,.90);
             if(guide) Arrow(Mid-width*.5+22,y,PlayHints.Direction(player,accent==Gold?room.Boss.Position:at.Armory),.85,accent);
             Type(message,Mid+(guide?12:0),y,18,accent,limit:width-(guide?45:20));
         }
 
-        private void FightBanner(int offset=0)
+        private bool FightBanner(int offset=0)
         {
-            if(fx.Showdown==null) return;
+            if(fx.Showdown==null) return false;
             var room=fx.Showdown.Floor(player.Floor);
-            if(fx.Showdown.Kit(slot).RailAt!=0) return;
+            if(fx.Showdown.Kit(slot).RailAt!=0) return false;
             int id=MainThreat(room);
-            if(id<0) return;
+            if(id<0) return false;
             var foe=room.Actor(id);
             Role role=room.Job(id);
             bool chief=id==1;
@@ -240,6 +242,7 @@ namespace OffDuty.Desktop
                 Box(x+57+i*w,y+35,w-3,8,i<foe.Health?(hit?White:tone):0x724955,3);
             if(ready) Box(x+57,y+48,(width-73)*Math.Min(1,Math.Max(0,(foe.ImpactAt-state.Tick)/
                 (double)Manager.Duration(foe.Attack))),4,Gold,2);
+            return true;
         }
     }
 }
