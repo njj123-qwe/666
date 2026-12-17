@@ -74,7 +74,8 @@ namespace OffDuty.Play.Tests
             Check.Eq(Math.Max(a.Points, b.Points), best.HighScore);
             Check.Eq(Math.Min(a.Tick, b.Tick), best.FastestTicks);
             Check.Eq(null, history.ReadTrip(), "writing a record must not publish the itinerary");
-            Check.Eq(false, File.ReadAllText(Directory.GetFiles(folder).Single()).Contains(second.Ticket));
+            foreach (var file in Directory.GetFiles(folder))
+                Check.Eq(false, File.ReadAllText(file).Contains(second.Ticket));
 
             foreach (var other in new[] {
                 deck.Draw(1), deck.Draw(3), deck.Draw(4),
@@ -146,12 +147,15 @@ namespace OffDuty.Play.Tests
             Check.Eq(true, history.WriteTrip(second));
             Check.Eq(second.Ticket, deck.Restore(new PlayerProfile(folder).History.ReadTrip()).Ticket);
             Check.Eq(saved, File.ReadAllText(bestFile));
-            Check.Eq(2, Directory.GetFiles(folder).Length);
-            var tripFile = Directory.GetFiles(folder).Single(f => f != bestFile);
+            var tripFile = Directory.GetFiles(folder).Single(f => f != bestFile && !f.EndsWith(".bak", StringComparison.OrdinalIgnoreCase));
+            Check.Eq(true, File.Exists(tripFile + ".bak"), "trip overwrite keeps .bak");
             using (File.Open(tripFile, FileMode.Open, FileAccess.Read, FileShare.None))
                 Check.Eq(false, history.WriteTrip(first));
             Check.Eq(second.Ticket, history.ReadTrip());
+            // Single-file corruption recovers from .bak; double corruption returns null and quarantines on write.
             File.WriteAllText(tripFile, second.Ticket + "!");
+            Check.Eq(first.Ticket, history.ReadTrip(), "corrupt trip recovers from .bak");
+            File.WriteAllText(tripFile + ".bak", "corrupt-bak");
             Check.Eq(null, history.ReadTrip());
             Check.Eq(50, history.Read(second).FastestTicks);
             File.WriteAllBytes(bestFile, new byte[] { 255, 254, 192, 175 });
@@ -160,7 +164,7 @@ namespace OffDuty.Play.Tests
             Check.Eq(true, history.Write(second, Finish(second)));
             Check.Eq(first.Ticket, history.ReadTrip());
             Check.Eq(50, history.Read(first).FastestTicks);
-            Check.Eq(2, Directory.GetFiles(folder).Length, "no pending writes");
+            Check.Eq(0, Directory.GetFiles(folder, "*.tmp").Length, "no pending writes");
         }
 
         private static void DamagedScoreDigitsDoNotBecomeBests(string folder)

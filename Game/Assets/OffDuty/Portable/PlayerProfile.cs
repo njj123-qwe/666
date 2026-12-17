@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text;
@@ -25,10 +26,29 @@ namespace OffDuty.Play
             return new PlayerProfile(string.IsNullOrWhiteSpace(home) ? null : Path.Combine(home, "OffDuty"));
         }
 
-        public PlaySettings Load() { return PlaySettings.Decode(files.Read(SettingsFile)); }
+        public PlaySettings Load()
+        {
+            FileRead status;
+            PlaySettings settings;
+            string text = files.Read(SettingsFile, out status);
+            if (status == FileRead.Valid && PlaySettings.TryDecode(text, out settings)) return settings;
+            if (status == FileRead.Damaged || status == FileRead.Valid || status == FileRead.Missing)
+            {
+                FileRead bakStatus;
+                string bak = files.ReadBackup(SettingsFile, out bakStatus);
+                if (bakStatus == FileRead.Valid && PlaySettings.TryDecode(bak, out settings)) return settings;
+            }
+            return new PlaySettings();
+        }
         public bool Save(PlaySettings settings)
         {
-            return settings != null && files.Write(SettingsFile, settings.Encode());
+            if (settings == null) return false;
+            FileRead status;
+            PlaySettings existing;
+            string text = files.Read(SettingsFile, out status);
+            if (status == FileRead.Damaged || (status == FileRead.Valid && !PlaySettings.TryDecode(text, out existing)))
+                files.Quarantine(SettingsFile);
+            return files.Write(SettingsFile, settings.Encode());
         }
     }
 
@@ -39,6 +59,7 @@ namespace OffDuty.Play
     internal sealed class PlayerFiles
     {
         private const int Limit = 4096;
+        internal const string BackupSuffix = ".bak";
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         private readonly string directory;
 
@@ -104,21 +125,50 @@ namespace OffDuty.Play
             return null;
         }
 
+        internal string ReadBackup(string leaf, out FileRead result)
+        {
+            return Read(leaf + BackupSuffix, out result);
+        }
+
+        internal bool Quarantine(string leaf)
+        {
+            try
+            {
+                string path = Resolve(leaf);
+                if (path == null || !File.Exists(path)) return false;
+                string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+                string baseName = leaf + ".damaged-" + stamp;
+                string target = Resolve(baseName);
+                for (int i = 1; target != null && File.Exists(target) && i < 100; ++i)
+                    target = Resolve(baseName + "-" + i);
+                if (target == null || File.Exists(target)) return false;
+                File.Move(path, target);
+                return true;
+            }
+            catch (Exception e) { if (!Unavailable(e)) throw; return false; }
+        }
+
         internal bool Write(string leaf, string text)
         {
             string pending = null;
             try
             {
                 string path = Resolve(leaf);
-                if (path == null || Utf8.GetByteCount(text) > Limit) return false;
+                string backup = Resolve(leaf + BackupSuffix);
+                if (path == null || backup == null || Utf8.GetByteCount(text) > Limit) return false;
                 Directory.CreateDirectory(directory);
                 string temp = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
                 using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     pending = temp;
-                    using (var output = new StreamWriter(stream, Utf8)) output.Write(text);
+                    using (var output = new StreamWriter(stream, Utf8))
+                    {
+                        output.Write(text);
+                        output.Flush();
+                        stream.Flush(true);
+                    }
                 }
-                if (File.Exists(path)) File.Replace(temp, path, null);
+                if (File.Exists(path)) File.Replace(temp, path, backup, true);
                 else File.Move(temp, path);
                 pending = null;
                 return true;

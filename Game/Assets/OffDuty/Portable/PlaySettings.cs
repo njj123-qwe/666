@@ -43,24 +43,33 @@ namespace OffDuty.Play
                 TapMode ? 1 : 0, ReducedMotion ? 1 : 0);
         }
 
-        internal static PlaySettings Decode(string text)
+        internal static bool TryDecode(string text, out PlaySettings settings)
         {
-            var p = new PlaySettings();
-            if (string.IsNullOrEmpty(text)) return p;
+            settings = new PlaySettings();
+            if (string.IsNullOrEmpty(text)) return false;
             var fields = text.Split('|');
             int angle, gain, speed;
             if (fields.Length != 8 || !Number(fields[1], out angle) || !Number(fields[2], out gain) ||
-                !Number(fields[3], out speed)) return p;
-            p.HorizontalFov = angle;
-            p.Volume = gain;
-            p.Sensitivity = speed;
-            p.Muted = fields[4] == "1";
-            p.Subtitles = fields[5] == "1";
-            p.TapMode = fields[6] == "1";
-            p.ReducedMotion = fields[7] == "1";
+                !Number(fields[3], out speed)) return false;
+            settings.HorizontalFov = angle;
+            settings.Volume = gain;
+            settings.Sensitivity = speed;
+            settings.Muted = fields[4] == "1";
+            settings.Subtitles = fields[5] == "1";
+            settings.TapMode = fields[6] == "1";
+            settings.ReducedMotion = fields[7] == "1";
             // Version, flags and range must all be canonical. A partial write
             // cannot silently change one control or turn off sound.
-            return p.Encode() == text ? p : new PlaySettings();
+            if (settings.Encode() == text) return true;
+            settings = new PlaySettings();
+            return false;
+        }
+
+        internal static PlaySettings Decode(string text)
+        {
+            PlaySettings settings;
+            TryDecode(text, out settings);
+            return settings;
         }
 
         private static bool Number(string field, out int result)

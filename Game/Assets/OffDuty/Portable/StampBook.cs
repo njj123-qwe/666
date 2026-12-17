@@ -49,6 +49,7 @@ namespace OffDuty.Play
         private readonly PlayerFiles files;
         public int Mask { get; private set; }
         public bool Unsaved { get; private set; }
+        internal bool Dirty { get; private set; }
         public static string Title(int i) { return Titles[i]; }
         public static string Clue(int i) { return Clues[i]; }
         public static int Department(int n)
@@ -82,7 +83,12 @@ namespace OffDuty.Play
         {
             this.files = files;
             int bits;
-            if (Read(out bits)) Mask = bits;
+            FileRead status;
+            if (Read(out bits, out status))
+            {
+                Mask = bits;
+                if (status == FileRead.Damaged) Dirty = true;
+            }
             else Unsaved = true;
         }
 
@@ -93,14 +99,43 @@ namespace OffDuty.Play
                 return code + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.ASCII.GetBytes(code))).Replace("-", "");
         }
 
-        private bool Read(out int bits)
+        private static bool Parse(string s, out int bits)
         {
-            FileRead status;
-            string s = files.Read(Leaf, out status);
             bits = 0;
-            if (status == FileRead.Missing) return true;
-            return s != null && s.Length == 77 && int.TryParse(s.Substring(4,8), NumberStyles.HexNumber,
+            return s != null && s.Length == 77 && int.TryParse(s.Substring(4, 8), NumberStyles.HexNumber,
                 CultureInfo.InvariantCulture, out bits) && (bits & ~Valid) == 0 && Encode(bits) == s;
+        }
+
+        private bool Read(out int bits, out FileRead primaryStatus)
+        {
+            string s = files.Read(Leaf, out primaryStatus);
+            bits = 0;
+            if (primaryStatus == FileRead.Valid && Parse(s, out bits)) return true;
+            if (primaryStatus == FileRead.Missing)
+            {
+                FileRead bakStatus;
+                string bak = files.ReadBackup(Leaf, out bakStatus);
+                if (bakStatus == FileRead.Valid && Parse(bak, out bits)) return true;
+                bits = 0;
+                return true;
+            }
+            if (primaryStatus == FileRead.Valid) primaryStatus = FileRead.Damaged;
+            if (primaryStatus == FileRead.Damaged)
+            {
+                FileRead bakStatus;
+                string bak = files.ReadBackup(Leaf, out bakStatus);
+                if (bakStatus == FileRead.Valid && Parse(bak, out bits)) return true;
+            }
+            bits = 0;
+            return false;
+        }
+
+        internal void Record(int bits)
+        {
+            bits &= Valid;
+            if ((bits & ~Mask) == 0) return;
+            Mask |= bits;
+            Dirty = true;
         }
 
         public void Add(int bits)
@@ -108,15 +143,33 @@ namespace OffDuty.Play
             bits &= Valid;
             if ((bits & ~Mask) == 0) return;
             Mask |= bits;
+            Dirty = true;
             Save();
         }
 
         public bool Save()
         {
             int other;
-            if (!Read(out other)) { Unsaved = true; return false; }
+            FileRead primaryStatus;
+            if (!Read(out other, out primaryStatus))
+            {
+                if (primaryStatus == FileRead.Damaged)
+                {
+                    // Quarantine corrupt primary so new session stamps are never lost.
+                    files.Quarantine(Leaf);
+                    Unsaved = !files.Write(Leaf, Encode(Mask));
+                    if (!Unsaved) Dirty = false;
+                    return !Unsaved;
+                }
+                Unsaved = true;
+                return false;
+            }
             Mask |= other;
-            Unsaved = other != Mask && !files.Write(Leaf, Encode(Mask));
+            bool needsWrite = other != Mask || primaryStatus == FileRead.Damaged ||
+                (primaryStatus == FileRead.Missing && Mask != 0);
+            if (primaryStatus == FileRead.Damaged) files.Quarantine(Leaf);
+            Unsaved = needsWrite && !files.Write(Leaf, Encode(Mask));
+            if (!Unsaved) Dirty = false;
             return !Unsaved;
         }
     }

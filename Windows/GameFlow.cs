@@ -22,6 +22,7 @@ namespace OffDuty.Desktop
         public readonly PlayHints Hints=new PlayHints();
         private int pressed=-1, returnFocus;
         private bool focused=true, dragging, release, touched, dirty;
+        private double albumFlushAt;
         private string prompt="";
         private int promptTick, seatTick=-100, recoverTick=-100, bonusTick=-100;
         public GamePage Page {get;private set;}
@@ -78,6 +79,7 @@ namespace OffDuty.Desktop
 
         private void Switch(GamePage page,int selected=0)
         {
+            if(profile.Album.Dirty) profile.Album.Save();
             pendingSlide=0;
             MapOpen=AlbumOpen=false;
             OnLesson=false;
@@ -88,8 +90,18 @@ namespace OffDuty.Desktop
             dragging=false;
             if(Room!=null) Room.CancelExit();
             Seconds=0;
+            albumFlushAt=5;
             clock.Reset();
             input.Clear();
+        }
+
+        private void FlushAlbumIfDue()
+        {
+            if(profile.Album.Dirty && Seconds>=albumFlushAt)
+            {
+                profile.Album.Save();
+                albumFlushAt=Seconds+5;
+            }
         }
 
         private void Open()
@@ -171,7 +183,7 @@ namespace OffDuty.Desktop
             Seconds+=Math.Max(0,elapsed.TotalSeconds);
             if(Page==GamePage.Door && Math.Floor(Seconds)>Math.Floor(previous))
                 Mixer.Clock((int)Seconds);
-            if(Room!=null) {AdvanceRoom(elapsed);return;}
+            if(Room!=null) {AdvanceRoom(elapsed);FlushAlbumIfDue();return;}
             if(Page==GamePage.Reopen && Seconds>=.3-1e-8) {Open();return;}
             if(!Playing) return;
             int steps=clock.Advance(elapsed);
@@ -188,6 +200,7 @@ namespace OffDuty.Desktop
                     Switch(GamePage.Results);
                 }
             }
+            FlushAlbumIfDue();
         }
 
         private void SaveResult(Snapshot state)
@@ -247,7 +260,7 @@ namespace OffDuty.Desktop
                     NewStamps|=earned;
                     StampIds=earned;
                     StampAt=state.Tick;
-                    profile.Album.Add(earned);
+                    profile.Album.Record(earned);
                     if(StampBook.Level(AlbumMask)>level) GradeAt=state.Tick;
                 }
             }
@@ -494,7 +507,7 @@ namespace OffDuty.Desktop
 
         internal void Save()
         {
-            if(profile.Album.Unsaved && profile.Album.Mask!=0) profile.Album.Save();
+            if((profile.Album.Dirty || profile.Album.Unsaved) && profile.Album.Mask!=0) profile.Album.Save();
             if(!dirty) return;
             SaveFailed=!profile.Save(Settings);
             dirty=SaveFailed;
