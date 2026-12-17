@@ -116,7 +116,7 @@ namespace OffDuty.Net
                 if (!Wire.Admit(lobby, body))
                 {
                     var why = lobby.Started ? Refusal.InProgress : Count >= 4 ? Refusal.Full : Refusal.Version;
-                    peer.Queue(new byte[] { 2, Wire.Refused, (byte)why });
+                    peer.Queue(new byte[] { Wire.RefusedBodyBytes, Wire.Refused, (byte)why });
                     peer.Flush();
                     return false;
                 }
@@ -124,10 +124,10 @@ namespace OffDuty.Net
                 roomChanged = true;
                 return true;
             }
-            if (body.Length == 1 && body[0] == Wire.Pulse) return true;
+            if (body.Length == Wire.PulseBodyBytes && body[0] == Wire.Pulse) return true;
             if (body[0] == (lobby.IsTower ? Wire.TowerReady : Wire.Ready))
             {
-                if (body.Length != 2 || body[1] > 1) return false;
+                if (body.Length != Wire.ReadyBodyBytes || body[1] > 1) return false;
                 // This was a valid lobby click while the opening packet was
                 // in flight. Once locked it can neither change nor evict a slot.
                 if (lobby.Started) return true;
@@ -194,7 +194,7 @@ namespace OffDuty.Net
             foreach (var peer in peers)
             {
                 if (peer.Slot == 0) continue;
-                peer.Queue(new byte[] { 4, lobby.IsTower ? Wire.TowerRoom : Wire.Room, (byte)peer.Slot, (byte)Count, (byte)mask });
+                peer.Queue(new byte[] { Wire.RoomBodyBytes, lobby.IsTower ? Wire.TowerRoom : Wire.Room, (byte)peer.Slot, (byte)Count, (byte)mask });
                 peer.Flush();
             }
         }

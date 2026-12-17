@@ -321,7 +321,7 @@ namespace OffDuty.Play.Tests
             }
         }
 
-        private static RoomFrame BuildWorstCaseTowerFrame(int feedbackCount)
+        internal static RoomFrame BuildWorstCaseTowerFrame(int feedbackCount)
         {
             const int players = 4;
             const int tick = 500;

@@ -26,7 +26,7 @@ namespace OffDuty.Net
         private Session(string csv, string revision, bool tower)
         {
             roster = Roster.Parse(csv, revision);
-            if (revision.Length > 32) throw new ArgumentOutOfRangeException("revision");
+            if (revision.Length > Wire.MaxRevisionBytes) throw new ArgumentOutOfRangeException("revision");
             IsTower = tower;
             Revision = tower ? Roster.TowerRevision : roster.Revision;
             // Version the authored department set separately from the six

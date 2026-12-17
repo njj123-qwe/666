@@ -40,7 +40,7 @@ namespace OffDuty.Net
         {
             this.socket = socket;
             client = target != null;
-            incoming = new byte[client ? 3 + Wire.MaxView : 1 + Wire.MaxBody];
+            incoming = new byte[client ? Wire.ExtendedHeaderBytes + Wire.MaxView : Wire.FrameHeaderBytes + Wire.MaxBody];
             if (target != null) RemoteAddress = target.Address;
             else
             {
@@ -117,14 +117,14 @@ namespace OffDuty.Net
                 // Allow draining up to 512 packets in one Pump after a multi-second stall.
                 for (int i = 0; i < 1024 && socket.Poll(0, SelectMode.SelectRead); ++i)
                 {
-                    int prefix = received == 0 || incoming[0] != Wire.Extended ? 1 : 3;
-                    int size = received < prefix ? 0 : prefix == 1 ? incoming[0] : incoming[1] | incoming[2] << 8;
+                    int prefix = received == 0 || incoming[0] != Wire.Extended ? Wire.FrameHeaderBytes : Wire.ExtendedHeaderBytes;
+                    int size = received < prefix ? 0 : prefix == Wire.FrameHeaderBytes ? incoming[0] : incoming[1] | incoming[2] << 8;
                     int remaining = prefix + size - received;
                     int n = socket.Receive(incoming, received, remaining, SocketFlags.None);
                     if (n == 0 || incoming[0] == 0 || (incoming[0] > Wire.MaxBody &&
                         (!client || incoming[0] != Wire.Extended))) { Dispose(); return; }
                     received += n;
-                    if (received == 3 && prefix == 3)
+                    if (received == Wire.ExtendedHeaderBytes && prefix == Wire.ExtendedHeaderBytes)
                     {
                         int expected = incoming[1] | incoming[2] << 8;
                         if (expected <= Wire.MaxBody || expected > Wire.MaxView) { Dispose(); return; }
@@ -133,7 +133,7 @@ namespace OffDuty.Net
                     var body = new byte[size];
                     Buffer.BlockCopy(incoming, prefix, body, 0, size);
                     received = 0;
-                    if (Slot != 0 && size == 1 && body[0] == Wire.Goodbye)
+                    if (Slot != 0 && size == Wire.GoodbyeBodyBytes && body[0] == Wire.Goodbye)
                     {
                         SaidGoodbye = true;
                         Dispose();
@@ -148,7 +148,7 @@ namespace OffDuty.Net
                 // A slow greeting may span several heartbeat periods. The
                 // first outbound host packet still has to be admission.
                 if (Slot != 0 && sentAt >= 0 && now - sentAt >= 500 && outgoing.Count == 0)
-                    Queue(new byte[] { 1, Wire.Pulse });
+                    Queue(new byte[] { Wire.PulseBodyBytes, Wire.Pulse });
                 Flush();
             }
             catch (SocketException e) { if (!Pending(e)) Dispose(); }
@@ -158,7 +158,7 @@ namespace OffDuty.Net
         {
             // Best effort, ordered after any final score. A broken or
             // congested link still falls back to the normal loss path.
-            if (Slot != 0 && Queue(new byte[] { 1, Wire.Goodbye })) Flush();
+            if (Slot != 0 && Queue(new byte[] { Wire.GoodbyeBodyBytes, Wire.Goodbye })) Flush();
             if (!Closed && connected)
             {
                 try { socket.Shutdown(SocketShutdown.Send); }

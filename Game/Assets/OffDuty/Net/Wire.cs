@@ -35,29 +35,37 @@ namespace OffDuty.Net
     internal static class Wire
     {
         internal const byte Hello = 1, Room = 2, Ready = 3, Refused = 4, Pulse = 5, Input = 6, Hands = 7;
-        internal const int MaxBody = 98, MaxView = 4096;
         internal const byte View = 8, Goodbye = 9, Extended = 254;
         internal const byte TowerView = 10, TowerInput = 11, TowerRoom = 12, TowerReady = 13, TowerHands = 14;
-        private static byte Protocol(Session content) { return content.IsTower ? (byte)6 : (byte)3; }
+        internal const byte ClassicProtocol = 3, TowerProtocol = 6;
+        internal const int FrameHeaderBytes = 1, ExtendedHeaderBytes = 3;
+        internal const int PulseBodyBytes = 1, GoodbyeBodyBytes = 1, RefusedBodyBytes = 2, ReadyBodyBytes = 2, RoomBodyBytes = 4;
+        internal const int HelloHeaderBytes = 2, ContentHashBytes = 64, MaxRevisionBytes = 32;
+        internal const int HelloFixedBytes = HelloHeaderBytes + ContentHashBytes;
+        internal const int MinHelloBodyBytes = HelloFixedBytes + 1;
+        internal const int MaxBody = HelloFixedBytes + MaxRevisionBytes;
+        internal const int ClassicInputBodyBytes = 46, TowerInputBodyBytes = 49, HandsBodyBytes = 18;
+        internal const int MaxView = 4096;
+        internal static byte Protocol(Session content) { return content.IsTower ? TowerProtocol : ClassicProtocol; }
         internal static readonly string[] Targets = { null, "cart", "A", "B", "C", "D", "E", "N1", "N2", "N3" };
 
         internal static byte[] Greeting(Session content)
         {
             byte[] data = Encoding.ASCII.GetBytes(content.Revision + content.ContentHash);
-            var packet = new byte[3 + data.Length];
-            packet[0] = (byte)(packet.Length - 1);
+            var packet = new byte[FrameHeaderBytes + HelloHeaderBytes + data.Length];
+            packet[0] = (byte)(packet.Length - FrameHeaderBytes);
             packet[1] = Hello;
             packet[2] = Protocol(content);
-            data.CopyTo(packet, 3);
+            data.CopyTo(packet, FrameHeaderBytes + HelloHeaderBytes);
             return packet;
         }
 
         internal static bool Admit(Session lobby, byte[] body)
         {
-            if (body.Length < 67 || body.Length > MaxBody || body[0] != Hello || body[1] != Protocol(lobby))
+            if (body.Length < MinHelloBodyBytes || body.Length > MaxBody || body[0] != Hello || body[1] != Protocol(lobby))
                 return false;
-            return lobby.Join(Encoding.ASCII.GetString(body, 2, body.Length - 66),
-                              Encoding.ASCII.GetString(body, body.Length - 64, 64));
+            return lobby.Join(Encoding.ASCII.GetString(body, HelloHeaderBytes, body.Length - HelloFixedBytes),
+                              Encoding.ASCII.GetString(body, body.Length - ContentHashBytes, ContentHashBytes));
         }
 
         internal static byte[] Controls(PlayerIntent input, bool tower = false, int viewTick = 0)
@@ -66,10 +74,11 @@ namespace OffDuty.Net
             byte flags = (byte)((input.GrabPressed ? 1 : 0) | (input.GrabReleased ? 2 : 0) |
                 (input.GrabHeld ? 4 : 0) | (input.TapMode ? 8 : 0) | (input.UseHeld ? 16 : 0) |
                 (input.Brake ? 32 : 0) | (input.RecoverHeld ? 64 : 0) | (input.Cancel ? 128 : 0));
-            var packet = new byte[tower ? 50 : 47];
+            int bodyLength = tower ? TowerInputBodyBytes : ClassicInputBodyBytes;
+            var packet = new byte[FrameHeaderBytes + bodyLength];
             using (var writer = new BinaryWriter(new MemoryStream(packet)))
             {
-                writer.Write((byte)(packet.Length - 1));
+                writer.Write((byte)bodyLength);
                 writer.Write(tower ? TowerInput : Input);
                 writer.Write(input.RoundId);
                 writer.Write(input.Sequence);
@@ -90,8 +99,9 @@ namespace OffDuty.Net
         internal static bool ReadControls(byte[] body, int slot, out PlayerIntent input, bool tower = false)
         {
             input = default(PlayerIntent);
-            if (body.Length != (tower ? 49 : 46) || body[0] != (tower ? TowerInput : Input)) return false;
-            using (var reader = new BinaryReader(new MemoryStream(body, 1, body.Length - 1)))
+            int expected = tower ? TowerInputBodyBytes : ClassicInputBodyBytes;
+            if (body.Length != expected || body[0] != (tower ? TowerInput : Input)) return false;
+            using (var reader = new BinaryReader(new MemoryStream(body, 1, expected - 1)))
             {
                 input = new PlayerIntent(reader.ReadInt64(), slot, reader.ReadInt32());
                 input.Forward = reader.ReadDouble();
@@ -122,12 +132,12 @@ namespace OffDuty.Net
 
         internal static byte[] Ownership(Snapshot state, bool tower = false)
         {
-            var packet = new byte[19];
+            var packet = new byte[FrameHeaderBytes + HandsBodyBytes];
             int mask = 0;
             foreach (int slot in state.Connected) mask |= 1 << slot;
             using (var writer = new BinaryWriter(new MemoryStream(packet)))
             {
-                writer.Write((byte)18);
+                writer.Write((byte)HandsBodyBytes);
                 writer.Write(tower ? TowerHands : Hands);
                 writer.Write(state.RoundId);
                 writer.Write(state.Tick);
@@ -144,8 +154,8 @@ namespace OffDuty.Net
 
         internal static HandState ReadOwnership(byte[] body, bool tower = false)
         {
-            if (body.Length != 18 || body[0] != (tower ? TowerHands : Hands)) return null;
-            using (var reader = new BinaryReader(new MemoryStream(body, 1, 17)))
+            if (body.Length != HandsBodyBytes || body[0] != (tower ? TowerHands : Hands)) return null;
+            using (var reader = new BinaryReader(new MemoryStream(body, 1, HandsBodyBytes - 1)))
             {
                 long id = reader.ReadInt64();
                 int tick = reader.ReadInt32();

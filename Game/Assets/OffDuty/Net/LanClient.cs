@@ -43,11 +43,11 @@ namespace OffDuty.Net
         {
             if (!Joined && body[0] == Wire.Refused)
             {
-                Reason = body.Length == 2 && body[1] >= 1 && body[1] <= (byte)Refusal.InProgress ?
+                Reason = body.Length == Wire.RefusedBodyBytes && body[1] >= 1 && body[1] <= (byte)Refusal.InProgress ?
                     (Refusal)body[1] : Refusal.Version;
                 return false;
             }
-            if ((Latest == null || Frame.State.Finished) && body.Length == 4 && body[0] == (tower ? Wire.TowerRoom : Wire.Room))
+            if ((Latest == null || Frame.State.Finished) && body.Length == Wire.RoomBodyBytes && body[0] == (tower ? Wire.TowerRoom : Wire.Room))
             {
                 int slot = body[1], count = body[2], mask = body[3];
                 if (slot < 1 || slot >= count || count > 4 || mask >= (1 << count))
@@ -61,7 +61,7 @@ namespace OffDuty.Net
                 return true;
             }
             if (!Joined) return false;
-            if (body.Length == 1 && body[0] == Wire.Pulse) return true;
+            if (body.Length == Wire.PulseBodyBytes && body[0] == Wire.Pulse) return true;
             if (Latest == null && ReadyMask != (1 << Count) - 1) return false;
             RoomFrame frame = null;
             HandState state;
@@ -109,7 +109,7 @@ namespace OffDuty.Net
 
         public bool SetReady(bool ready)
         {
-            return Joined && Latest == null && peer.Queue(new byte[] { 2, tower ? Wire.TowerReady : Wire.Ready, (byte)(ready ? 1 : 0) });
+            return Joined && Latest == null && peer.Queue(new byte[] { Wire.ReadyBodyBytes, tower ? Wire.TowerReady : Wire.Ready, (byte)(ready ? 1 : 0) });
         }
 
         public bool Send(PlayerIntent input)

@@ -109,10 +109,10 @@ namespace OffDuty.Net
                 if (tower != null) { ShowdownWire.Write(w, sample.Effects); TowerWire.WriteActions(w, sample.Effects); }
                 // Variable-length tails already clamp to Wire.MaxView; enforce a hard
                 // ceiling here so the host never crashes with an unhandled exception.
-                int total = (int)Math.Min(buffer.Length, Wire.MaxView + 3);
+                int total = (int)Math.Min(buffer.Length, Wire.MaxView + Wire.ExtendedHeaderBytes);
                 if (buffer.Length > total) buffer.SetLength(total);
-                buffer.Position = 1;
-                w.Write((ushort)(total - 3));
+                buffer.Position = Wire.FrameHeaderBytes;
+                w.Write((ushort)(total - Wire.ExtendedHeaderBytes));
                 return buffer.ToArray();
             }
         }

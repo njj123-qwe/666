@@ -154,7 +154,7 @@ namespace OffDuty.Net
                 Put(w, d.ClashHere);
             }
             // Reserve 3 bytes for shotCount + TowerWire chairCount + feedbackCount.
-            long spare = Wire.MaxView + 3 - w.BaseStream.Position - 3;
+            long spare = Wire.MaxView + Wire.ExtendedHeaderBytes - w.BaseStream.Position - 3;
             int maxByBytes = spare <= 0 ? 0 : (int)Math.Min(ShowdownFrame.Limit, spare / ShotEntryBytes);
             int shotCount = Math.Min(a.ShotCount, Math.Min(ShowdownFrame.Limit, maxByBytes));
             w.Write((byte)shotCount);

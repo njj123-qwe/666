@@ -161,7 +161,7 @@ namespace OffDuty.Net
         internal static void WriteActions(BinaryWriter w, OfficeEffects fx)
         {
             var chairs = fx.ChairActions;
-            long spareChairs = Wire.MaxView + 3 - w.BaseStream.Position - 2;
+            long spareChairs = Wire.MaxView + Wire.ExtendedHeaderBytes - w.BaseStream.Position - 2;
             int maxChairs = spareChairs <= 0 ? 0 : (int)Math.Min(4, spareChairs / ChairEntryBytes);
             int chairCount = Math.Min(chairs.Count, maxChairs);
             w.Write((byte)chairCount);
@@ -174,7 +174,7 @@ namespace OffDuty.Net
                 w.Write((ushort)edge.SlideTick);
             }
             var feedback = fx.Tower.Feedback;
-            long spareFeedback = Wire.MaxView + 3 - w.BaseStream.Position - 1;
+            long spareFeedback = Wire.MaxView + Wire.ExtendedHeaderBytes - w.BaseStream.Position - 1;
             int maxByBytes = spareFeedback <= 0 ? 0 : (int)Math.Min(MaxFeedback, spareFeedback / FeedbackEntryBytes);
             int limit = Math.Min(MaxFeedback, maxByBytes);
             if (feedback.Count <= limit)
