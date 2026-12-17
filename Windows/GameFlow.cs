@@ -237,7 +237,10 @@ namespace OffDuty.Desktop
         {
             if(fx.Showdown!=null && !Rehearsal)
             {
-                int earned=fx.Showdown.Kit(slot).Album & ~profile.Album.Mask;
+                // Trusted-LAN assumption: in multiplayer, a guest's permanent album
+                // is updated from host-authoritative showdown state. Mask against
+                // StampBook.Valid (30 bits) so invalid high bits cannot corrupt it.
+                int earned=(fx.Showdown.Kit(slot).Album & StampBook.Valid) & ~profile.Album.Mask;
                 if(earned!=0)
                 {
                     int level=StampBook.Level(AlbumMask);

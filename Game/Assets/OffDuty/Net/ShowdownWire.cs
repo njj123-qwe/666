@@ -63,7 +63,12 @@ namespace OffDuty.Net
         {
             var b = new Manager { Maximum = ViewWire.Byte(r, 12) };
             if (b.Maximum == 0) return b;
-            ViewWire.Require(b.Maximum == (deputy ? 3 + n / 3 : chief ? 6 + (n - 1) * 2 : 2 + n / 3));
+            // Enemies scale Maximum HP by connected player count k in 1..n at spawn/hire time.
+            ViewWire.Require(deputy
+                ? b.Maximum >= 3 && b.Maximum <= 3 + n / 3
+                : chief
+                    ? b.Maximum >= 6 && b.Maximum <= 6 + (n - 1) * 2 && (b.Maximum - 6) % 2 == 0
+                    : b.Maximum >= 2 && b.Maximum <= 2 + n / 3);
             b.Health = ViewWire.Byte(r, b.Maximum);
             b.Attack = (Strike)ViewWire.Byte(r, (int)Strike.Trick);
             b.Walking = ViewWire.Flag(r);
@@ -169,6 +174,9 @@ namespace OffDuty.Net
             var strips = new TapeStrip[n];
             for (int i = 0; i < n; ++i)
             {
+                // Trusted-LAN assumption: the host is authoritative for each
+                // player's showdown album bitmask. Guests persist earned bits
+                // locally after validating against StampBook.Valid below.
                 var k = new StaffKit { Weapon = (Weapon)ViewWire.Byte(r, (int)Weapon.Pan), Wear = (Workwear)ViewWire.Byte(r, 3),
                     Item = (Supply)ViewWire.Byte(r, 4), Album = r.ReadInt32(), FiredAt = Time(r, tick),
                     ReadyAt = Time(r, tick + 56), HurtAt = Time(r, tick), GuardUntil = Time(r, tick + 400),

@@ -22,6 +22,7 @@ namespace OffDuty.Play.Tests
             HostLeftDeliversFinalFrameAcrossClassicAndTower();
             WorstCaseViewFrameFitsWithHeadroomAndDegradesGracefully();
             PendingSlotCapAndPerIpLimits();
+            ScaledManagerMaximumHpAcceptedForDisconnectedTeams();
         }
 
         private static Route OpenVoteForTwo()
@@ -576,6 +577,65 @@ namespace OffDuty.Play.Tests
             }
             Console.WriteLine("OK pending connection cap (global {0}, per-IP {1}, loopback {2}) throttles excess without blocking other IPs",
                 LanHost.MaxPendingConnections, LanHost.MaxPendingPerIp, LanHost.MaxPendingLoopback);
+        }
+
+        private static void ScaledManagerMaximumHpAcceptedForDisconnectedTeams()
+        {
+            // Verify ShowdownWire accepts boss/snitch/deputy HP scaled to k in 1..n (post-disconnect spawns)
+            // while rejecting out-of-range or odd chief HP values.
+            for (int k = 1; k <= 4; ++k)
+            {
+                var frame = BuildWorstCaseTowerFrame(4);
+                var rooms = new DepartmentState[4];
+                for (int f = 0; f < 4; ++f)
+                {
+                    var d = frame.Effects.Showdown.Floor(f);
+                    d.Snitch.Maximum = 2 + k / 3;
+                    d.Snitch.Health = d.Snitch.Maximum;
+                    d.Boss.Maximum = 6 + (k - 1) * 2;
+                    d.Boss.Health = d.Boss.Maximum;
+                    d.Left.Body.Maximum = 3 + k / 3;
+                    d.Left.Body.Health = d.Left.Body.Maximum;
+                    d.Right.Body.Maximum = 3 + k / 3;
+                    d.Right.Body.Health = d.Right.Body.Maximum;
+                    rooms[f] = d;
+                }
+                var kits = new StaffKit[4];
+                var strips = new TapeStrip[4];
+                for (int i = 0; i < 4; ++i) { kits[i] = frame.Effects.Showdown.Kit(i); strips[i] = frame.Effects.Showdown.Strip(i); }
+                var sd = new ShowdownFrame(kits, rooms, strips, new PaperShot[0], 0, false);
+                var fx = new OfficeEffects(frame.State, "K", frame.Cart, frame.Riders, null,
+                    frame.Effects.Tower, new List<ChairAction>(frame.Effects.ChairActions), sd);
+                var sample = new RoomFrame(frame.State, fx, frame.Cart, frame.People, frame.Riders, frame.Acknowledged, 0, 0);
+                byte[] pkt = ViewWire.Write(sample, frame.Acknowledged);
+                var body = new byte[pkt.Length - 3];
+                Buffer.BlockCopy(pkt, 3, body, 0, body.Length);
+                var decoded = ViewWire.Read(body, null);
+                Check.Eq(true, decoded != null, "scaled HP for k=" + k + " must decode");
+                Check.Eq(6 + (k - 1) * 2, decoded.Effects.Showdown.Floor(0).Boss.Maximum);
+                Check.Eq(2 + k / 3, decoded.Effects.Showdown.Floor(0).Snitch.Maximum);
+                Check.Eq(3 + k / 3, decoded.Effects.Showdown.Floor(0).Left.Body.Maximum);
+            }
+            // Invalid chief HP (odd 7) must still be rejected.
+            {
+                var frame = BuildWorstCaseTowerFrame(4);
+                var rooms = new DepartmentState[4];
+                for (int f = 0; f < 4; ++f) rooms[f] = frame.Effects.Showdown.Floor(f);
+                rooms[0].Boss.Maximum = 7;
+                rooms[0].Boss.Health = 7;
+                var kits = new StaffKit[4];
+                var strips = new TapeStrip[4];
+                for (int i = 0; i < 4; ++i) { kits[i] = frame.Effects.Showdown.Kit(i); strips[i] = frame.Effects.Showdown.Strip(i); }
+                var sd = new ShowdownFrame(kits, rooms, strips, new PaperShot[0], 0, false);
+                var fx = new OfficeEffects(frame.State, "K", frame.Cart, frame.Riders, null,
+                    frame.Effects.Tower, new List<ChairAction>(frame.Effects.ChairActions), sd);
+                var sample = new RoomFrame(frame.State, fx, frame.Cart, frame.People, frame.Riders, frame.Acknowledged, 0, 0);
+                byte[] pkt = ViewWire.Write(sample, frame.Acknowledged);
+                var body = new byte[pkt.Length - 3];
+                Buffer.BlockCopy(pkt, 3, body, 0, body.Length);
+                Check.Eq(null, ViewWire.Read(body, null), "odd chief HP 7 must be rejected");
+            }
+            Console.WriteLine("OK ShowdownWire accepts scaled boss/snitch/deputy HP for connected k in 1..4 and rejects invalid HP");
         }
     }
 }
