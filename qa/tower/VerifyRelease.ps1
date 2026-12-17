@@ -1,6 +1,7 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param([Parameter(Mandatory)][string] $Folder)
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Folder = (Resolve-Path -LiteralPath $Folder).ProviderPath.TrimEnd('\','/')
 $check = Join-Path $root 'qa/desktop/CheckPackage.ps1'

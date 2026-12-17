@@ -1,7 +1,8 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param([Parameter(Mandatory)][string] $Output)
 
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent $PSScriptRoot
 $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 if ([IO.Path]::GetExtension($target) -ine '.zip') { throw 'Expected a new .zip file' }
@@ -25,7 +26,8 @@ foreach ($dir in $dirs) {
     foreach ($file in Get-ChildItem -LiteralPath $base.FullName -Recurse -File) {
         if ($file.Extension -notin $extensions) { continue }
         if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link: $file" }
-        $relative = [IO.Path]::GetRelativePath($root,$file.FullName).Replace('\','/')
+        $prefix = $root.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+        $relative = $file.FullName.Substring($prefix.Length).Replace('\','/')
         if (-not $relative.StartsWith("$dir/",[StringComparison]::Ordinal)) { throw "Invalid source path: $relative" }
         $items.Add($relative,$file.FullName)
     }
