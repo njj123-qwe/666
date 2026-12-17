@@ -95,6 +95,8 @@ namespace OffDuty.Play
                 foe.Ready = now + (chief ? furious ? 44 : 73 : 165);
                 if (move == Strike.Pie)
                 {
+                    // ShowdownWire serializes Owner as a byte in 0..players-1; keep 0 as the
+                    // wire-safe sentinel for enemy pies and always guard !p.Pie when crediting.
                     AddShot(floor, 0, Weapon.Paper, start, foe.Yaw, true);
                     if (furious)
                     {
@@ -182,11 +184,11 @@ namespace OffDuty.Play
                 rooms[floor].Boss = Spawn(floor, true);
         }
 
-        private void Damage(int floor, bool chief, int slot, int damage)
+        private void Damage(int floor, bool chief, int slot, int damage, int interruptStep = 2)
         {
             var foe = chief ? rooms[floor].Boss : rooms[floor].Snitch;
             if (!foe.Alive) return;
-            kits[slot].HitAt = now;
+            if (ValidPlayer(slot)) kits[slot].HitAt = now;
             foe.Health = Math.Max(0, foe.Health - damage);
             foe.HitAt = now;
             if (foe.Health == 0)
@@ -203,10 +205,11 @@ namespace OffDuty.Play
                     Tell(i, chief ? Bulletin.ChiefDown : Bulletin.SnitchDown);
                 }
             }
-            else if (foe.Attack != Strike.Waiting && (!chief || damage >= 2 || (foe.Maximum - foe.Health) % 2 == 0))
+            else if (foe.Attack != Strike.Waiting &&
+                (!chief || damage >= 2 || (foe.Maximum - foe.Health) % interruptStep == 0))
             {
                 Doze(ref foe, now + 39);
-                Tell(slot, Bulletin.Interrupt);
+                if (ValidPlayer(slot)) Tell(slot, Bulletin.Interrupt);
             }
             if (chief) rooms[floor].Boss = foe;
             else rooms[floor].Snitch = foe;

@@ -118,7 +118,7 @@ namespace OffDuty.Play
         public int Floor, Owner, Born;
         public bool Pie;
         internal bool Returning;
-        internal int Struck;
+        internal int Struck, BurstId;
         public Weapon Weapon;
         public PlanPoint Position;
         public double Yaw;

@@ -99,6 +99,16 @@ namespace OffDuty.Play
             return kits[slot].Stride(tick);
         }
 
+        private bool ValidPlayer(int slot)
+        {
+            return slot >= 0 && slot < kits.Length;
+        }
+
+        private bool ValidOwner(PaperShot p)
+        {
+            return !p.Pie && ValidPlayer(p.Owner);
+        }
+
         private bool On(int slot, int floor)
         {
             return slot >= 0 && slot < people.Length && active[slot] && !riding[slot] &&

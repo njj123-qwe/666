@@ -4,11 +4,55 @@ namespace OffDuty.Play
 {
     internal sealed partial class ShowdownPlay
     {
-        private void AddShot(int floor, int owner, Weapon weapon, PlanPoint from, double yaw, bool pie)
+        private const int VolleySlots = 16;
+        private int nextBurstId;
+        private readonly int[] volleyBurst = new int[VolleySlots];
+        private readonly int[] volleyHits = new int[VolleySlots];
+
+        private int StartVolley()
         {
-            if (count >= shots.Length) return;
+            int id = ++nextBurstId;
+            int slot = id & (VolleySlots - 1);
+            volleyBurst[slot] = id;
+            volleyHits[slot] = 0;
+            return id;
+        }
+
+        private int RecordVolleyHit(int burstId, int actorIndex)
+        {
+            if (burstId <= 0 || actorIndex < 0 || actorIndex >= ShowdownTuning.ActorsPerFloor) return 1;
+            int slot = burstId & (VolleySlots - 1);
+            if (volleyBurst[slot] != burstId) return 1;
+            int shift = actorIndex * 4;
+            int hits = ((volleyHits[slot] >> shift) & 0xF) + 1;
+            volleyHits[slot] = (volleyHits[slot] & ~(0xF << shift)) | ((Math.Min(15, hits) & 0xF) << shift);
+            return hits;
+        }
+
+        private void AddShot(int floor, int owner, Weapon weapon, PlanPoint from, double yaw, bool pie, int burstId = 0)
+        {
+            if (!pie)
+            {
+                int playerShots = 0;
+                for (int i = 0; i < count; ++i)
+                    if (!shots[i].Pie) ++playerShots;
+                if (playerShots >= ShowdownTuning.MaxPlayerShots || count >= shots.Length) return;
+            }
+            else if (count >= shots.Length)
+            {
+                // Evict the oldest non-pan player shot so boss pies are never silently dropped.
+                int evict = -1;
+                for (int i = 0; i < count; ++i)
+                {
+                    if (shots[i].Pie || shots[i].Weapon == Weapon.Pan) continue;
+                    if (evict < 0 || shots[i].Born < shots[evict].Born) evict = i;
+                }
+                if (evict < 0) return;
+                Array.Copy(shots, evict + 1, shots, evict, count - evict - 1);
+                --count;
+            }
             shots[count++] = new PaperShot { Floor = floor, Owner = owner, Weapon = weapon,
-                Position = from, Yaw = GroundMotion.Wrap(yaw), Born = now, Pie = pie };
+                Position = from, Yaw = GroundMotion.Wrap(yaw), Born = now, Pie = pie, BurstId = burstId };
         }
 
         // Height is cosmetic in this planar simulation. The same line test
@@ -30,14 +74,24 @@ namespace OffDuty.Play
             return best;
         }
 
+        // Single-target weapon DPS at 50 Hz (before -> after; with Gloves 0.7x cooldown):
+        // - Paper    (废稿纸团): 18t (0.36s), 1 dmg              -> 2.78 -> 2.78 DPS (gloves 4.17)
+        // - Cannon   (公章重炮): 47t (0.94s), 3 dmg (+2 splash)  -> 3.19 -> 3.19 DPS (gloves 4.69)
+        // - Shredder (碎纸喷筒): 37t -> 27t (0.54s), 5 pellets,
+        //                        capped 5 -> 2 dmg/target        -> 6.76 -> 3.70 DPS close / 1.85 far (gloves 5.56)
+        // - Stapler  (连发订书机): 33t (0.66s), 3x1 dmg          -> 4.55 -> 4.55 DPS (gloves 6.52)
+        // - Pan      (黄金甩锅): 56t (1.12s), 2+2 -> 3+3 dmg     -> 3.57 -> 5.36 DPS boomerang / 2.68 one-way (gloves 7.69)
         private void Fire(int slot, int floor, bool pressed)
         {
             var player = people[slot];
             var gun = kits[slot].Weapon;
             if (pressed && kits[slot].ReadyAt <= now)
             {
-                int cooldown = gun == Weapon.Pan ? 56 : gun == Weapon.Paper ? 18 : gun == Weapon.Cannon ? 47 :
-                    gun == Weapon.Stapler ? 33 : 37;
+                int cooldown = gun == Weapon.Pan ? ShowdownTuning.PanCooldownTicks :
+                    gun == Weapon.Paper ? ShowdownTuning.PaperCooldownTicks :
+                    gun == Weapon.Cannon ? ShowdownTuning.CannonCooldownTicks :
+                    gun == Weapon.Stapler ? ShowdownTuning.StaplerCooldownTicks :
+                    ShowdownTuning.ShredderCooldownTicks;
                 if (kits[slot].Wear == Workwear.Gloves) cooldown = (cooldown * 7) / 10;
                 kits[slot].ReadyAt = now + cooldown;
                 burstYaw[slot] = Assist(layout.For(floor), rooms[floor], player);
@@ -50,8 +104,9 @@ namespace OffDuty.Play
             kits[slot].FiredAt = now;
             Gain(slot, StampBook.Gun(gun));
             int spread = gun == Weapon.Shredder ? 2 : 0;
+            int burstId = gun == Weapon.Shredder ? StartVolley() : 0;
             for (int n = -spread; n <= spread; ++n)
-                AddShot(floor, slot, gun, player.Position, burstYaw[slot] + n * .152, false);
+                AddShot(floor, slot, gun, player.Position, burstYaw[slot] + n * .152, false, burstId);
         }
 
         private static bool Cross(PlanPoint from, PlanPoint to, PlanPoint p, double radius)
@@ -70,7 +125,7 @@ namespace OffDuty.Play
                 var at = people[i].Position;
                 if (!Cross(p.Position, to, at, p.Pie ? .82 : .64) || !map.Visible(p.Position, at)) continue;
                 if (p.Pie) Hurt(floor, i, Strike.Pie);
-                else
+                else if (ValidOwner(p))
                 {
                     ClearSlow(i, p.Owner);
                     Tell(i, Bulletin.Rescued);
@@ -80,15 +135,19 @@ namespace OffDuty.Play
                 return true;
             }
             if (Intercept(ref p, to)) return true;
-            if (p.Pie) return false;
+            if (!ValidOwner(p)) return false;
             for (int j = 0; j < 4; ++j)
             {
                 var foe = rooms[floor].Actor(j);
                 double radius = (j == 1 ? .8 : .55) + (p.Weapon == Weapon.Cannon ? .28 : 0);
                 if ((p.Struck & (1 << j)) != 0 || !foe.Alive || !Cross(p.Position, to, foe.Position, radius) ||
                     !map.Visible(p.Position, foe.Position)) continue;
-                int damage = p.Weapon == Weapon.Cannon ? 3 : p.Weapon == Weapon.Pan ? 2 : 1;
-                HitActor(floor, j, p.Owner, damage, p.Weapon == Weapon.Paper);
+                if (p.Weapon == Weapon.Shredder && RecordVolleyHit(p.BurstId, j) > ShowdownTuning.ShredderMaxHitsPerTarget)
+                    return true;
+                int damage = p.Weapon == Weapon.Cannon ? ShowdownTuning.CannonDirectDamage :
+                    p.Weapon == Weapon.Pan ? ShowdownTuning.PanDamage : 1;
+                int interruptStep = p.Weapon == Weapon.Shredder ? ShowdownTuning.ShredderBossInterruptStep : 2;
+                HitActor(floor, j, p.Owner, damage, p.Weapon == Weapon.Paper, interruptStep);
                 if (p.Weapon == Weapon.Pan)
                 {
                     p.Struck |= 1 << j;
@@ -100,7 +159,8 @@ namespace OffDuty.Play
                     {
                         var other = rooms[floor].Actor(a);
                         if (j != a && other.Alive && other.Position.DistanceTo(foe.Position) < 3.25 &&
-                            map.Visible(foe.Position, other.Position)) HitActor(floor, a, p.Owner, 2, false);
+                            map.Visible(foe.Position, other.Position))
+                            HitActor(floor, a, p.Owner, ShowdownTuning.CannonSplashDamage, false);
                     }
                 }
                 return true;
@@ -117,7 +177,7 @@ namespace OffDuty.Play
                 var map = layout.For(shot.Floor);
                 double step = shot.Speed * GroundMotion.Step;
                 var next = shot.Position + PlanPoint.Forward(shot.Yaw) * step;
-                bool pan = shot.Weapon == Weapon.Pan;
+                bool pan = !shot.Pie && shot.Weapon == Weapon.Pan;
                 if (pan)
                 {
                     // The spinning lid may hit each rival once in each
