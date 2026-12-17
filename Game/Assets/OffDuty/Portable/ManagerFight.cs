@@ -5,12 +5,13 @@ namespace OffDuty.Play
 {
     internal sealed partial class ShowdownPlay
     {
-        private readonly int[] attacks = new int[4];
+        private readonly int[] attacks;
 
         private Manager Spawn(int floor, bool chief)
         {
             var map = layout.For(floor);
-            int health = chief ? 6 + (people.Length - 1) * 2 : 2 + people.Length / 3;
+            int n = ConnectedCount();
+            int health = chief ? 6 + (n - 1) * 2 : 2 + n / 3;
             var at = chief ? new PlanPoint(12.32, 11.6) :
                 new PlanPoint(map.Layout == 0 ? 8.55 : 15.45, 7.85);
             int delay = floor == 0 && !chief ? 138 : chief ? 55 : 85;
@@ -95,6 +96,8 @@ namespace OffDuty.Play
                 foe.Ready = now + (chief ? furious ? 44 : 73 : 165);
                 if (move == Strike.Pie)
                 {
+                    // ShowdownWire serializes Owner as a byte in 0..players-1; keep 0 as the
+                    // wire-safe sentinel for enemy pies and always guard !p.Pie when crediting.
                     AddShot(floor, 0, Weapon.Paper, start, foe.Yaw, true);
                     if (furious)
                     {
@@ -112,16 +115,13 @@ namespace OffDuty.Play
                         if (!On(i, floor) || Sheltered(i)) continue;
                         var pos = people[i].Position;
                         if (!map.Visible(start, pos)) continue;
-                        var d = pos - start;
                         if (move == Strike.Seal)
                         {
-                            if (pos.DistanceTo(aim) > 2.45 || !map.Visible(aim, pos)) continue;
+                            if (!HitShapes.InCircle(map, aim, pos, ShowdownTuning.SealRadius)) continue;
                         }
                         else
                         {
-                            double along = d.X * axis.X + d.Y * axis.Y;
-                            if (along < -.28 || along > 13 ||
-                                Math.Abs(d.X * axis.Y - d.Y * axis.X) > .84 + Math.Max(0, along) * .096) continue;
+                            if (!HitShapes.InReportCone(start, axis, pos)) continue;
                         }
                         Hurt(floor, i, move);
                     }
@@ -154,7 +154,7 @@ namespace OffDuty.Play
         private void Hurt(int floor, int slot, Strike cause, int source = -1)
         {
             var kit = kits[slot];
-            if (kit.HurtAt > 0 && now - kit.HurtAt < 46) return;
+            if (kit.HurtAt > 0 && now - kit.HurtAt < ShowdownTuning.HurtGateTicks) return;
             // Do not renew a penalty under a player still escaping it.
             // A shield remains useful even during the recovery interval.
             if (!kit.Shield(now) && (kit.Hurt(now) || kit.Recovering(now))) return;
@@ -179,17 +179,17 @@ namespace OffDuty.Play
             kits[slot].SlowUntil = now + (cause == Strike.Report ? 90 : cause == Strike.Seal ? 98 : 70);
             Tell(slot, source < 0 ? (cause == Strike.Report ? Bulletin.Reported : Bulletin.Hit) :
                 cause == Strike.Report ? Bulletin.Camera : Bulletin.Dash);
-            // Reinforcements arrive once. Reporting a player can never bring
-            // back a defeated boss or spawn a second one over a first one.
-            if (cause == Strike.Report && rooms[floor].Boss.Maximum == 0)
+            // Reinforcements arrive once, and only from the floor's Snitch (source < 0).
+            // Monitor deputy camera photos (source >= 0) slow without summoning the boss.
+            if (source < 0 && cause == Strike.Report && rooms[floor].Boss.Maximum == 0)
                 rooms[floor].Boss = Spawn(floor, true);
         }
 
-        private void Damage(int floor, bool chief, int slot, int damage)
+        private void Damage(int floor, bool chief, int slot, int damage, int interruptStep = 2)
         {
             var foe = chief ? rooms[floor].Boss : rooms[floor].Snitch;
             if (!foe.Alive) return;
-            kits[slot].HitAt = now;
+            if (ValidPlayer(slot)) kits[slot].HitAt = now;
             foe.Health = Math.Max(0, foe.Health - damage);
             foe.HitAt = now;
             if (foe.Health == 0)
@@ -201,16 +201,16 @@ namespace OffDuty.Play
                 {
                     if (i != slot && !On(i, floor)) continue;
                     if (!chief) Gain(i, StampBook.Snitch);
-                    if (i != slot && kits[i].SlowUntil > now) Gain(slot, StampBook.Rescue);
-                    kits[i].SlowUntil = 0;
+                    ClearSlow(i, slot);
                     if (chief) kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 340);
                     Tell(i, chief ? Bulletin.ChiefDown : Bulletin.SnitchDown);
                 }
             }
-            else if (foe.Attack != Strike.Waiting && (!chief || damage >= 2 || (foe.Maximum - foe.Health) % 2 == 0))
+            else if (foe.Attack != Strike.Waiting &&
+                (!chief || damage >= 2 || (foe.Maximum - foe.Health) % interruptStep == 0))
             {
                 Doze(ref foe, now + 39);
-                Tell(slot, Bulletin.Interrupt);
+                if (ValidPlayer(slot)) Tell(slot, Bulletin.Interrupt);
             }
             if (chief) rooms[floor].Boss = foe;
             else rooms[floor].Snitch = foe;

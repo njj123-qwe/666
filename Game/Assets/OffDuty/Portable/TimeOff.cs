@@ -5,9 +5,9 @@ namespace OffDuty.Play
 {
     internal sealed partial class ShowdownPlay
     {
-        private readonly int[] signing = new int[4];
-        private readonly int[] looking = new int[4];
-        private readonly bool[] wasUsing = new bool[4];
+        private readonly int[] signing;
+        private readonly int[] looking;
+        private readonly bool[] wasUsing;
 
         // Stopping on the document for a quarter second calls the boss.
         // Simply crossing this busy aisle must never summon reinforcements.

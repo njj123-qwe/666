@@ -1,0 +1,93 @@
+using System;
+using OffDuty.Rules;
+
+namespace OffDuty.Play
+{
+    // Shared combat, weapon, CC, and pool tuning constants.
+    // Durations are expressed in seconds * Round.TicksPerSecond (50 Hz host clock).
+    internal static class ShowdownTuning
+    {
+        internal const int FloorCount = 4;
+        internal const int ActorsPerFloor = 4;
+        internal const int DeputiesPerFloor = 2;
+        internal const int DeputySlots = FloorCount * DeputiesPerFloor;
+
+        // Recovery and hurt gating.
+        internal const int RecoveryTicks = (int)(0.80 * Round.TicksPerSecond + 0.5);       // 40 ticks (0.80s)
+        internal const int HurtGateTicks = (int)(0.92 * Round.TicksPerSecond + 0.5);       // 46 ticks (0.92s)
+
+        // Projectile pool reservation (total <= ShowdownFrame.Limit = 32).
+        internal const int EnemyShotReserve = 6;
+        internal const int MaxPlayerShots = ShowdownFrame.Limit - EnemyShotReserve;        // 26 player + >=6 enemy
+
+        // Weapon cooldowns and damage balance.
+        internal const int PaperCooldownTicks = (int)(0.36 * Round.TicksPerSecond + 0.5);    // 18 ticks (0.36s)
+        internal const int StaplerCooldownTicks = (int)(0.66 * Round.TicksPerSecond + 0.5);  // 33 ticks (0.66s)
+        internal const int CannonCooldownTicks = (int)(0.94 * Round.TicksPerSecond + 0.5);   // 47 ticks (0.94s)
+        internal const int ShredderCooldownTicks = (int)(0.54 * Round.TicksPerSecond + 0.5); // 27 ticks (0.54s)
+        internal const int PanCooldownTicks = (int)(1.12 * Round.TicksPerSecond + 0.5);      // 56 ticks (1.12s)
+
+        internal const int CannonDirectDamage = 3;
+        internal const int CannonSplashDamage = 2;
+        internal const int PanDamage = 3;
+        internal const int ShredderMaxHitsPerTarget = 2;
+        internal const int ShredderBossInterruptStep = 3;
+
+        // Coworker trait CC balance & per-target diminishing returns.
+        internal const int SleeperCooldownTicks = (int)(3.24 * Round.TicksPerSecond + 0.5);    // 162 ticks
+        internal const int DefaultTraitCooldownTicks = (int)(6.30 * Round.TicksPerSecond + 0.5); // 315 ticks
+        internal const int SleeperStunTicks = (int)(2.10 * Round.TicksPerSecond + 0.5);        // 105 ticks (non-boss)
+        internal const int SleeperBossStunBaseTicks = (int)(1.00 * Round.TicksPerSecond + 0.5);  // 50 ticks (tier 0)
+        internal const int SleeperBossStunMidTicks = (int)(0.70 * Round.TicksPerSecond + 0.5);   // 35 ticks (tier 1)
+        internal const int SleeperBossStunMinTicks = (int)(0.50 * Round.TicksPerSecond + 0.5);   // 25 ticks (tier 2+)
+
+        internal const int SlackerBossStunBaseTicks = (int)(1.60 * Round.TicksPerSecond + 0.5);  // 80 ticks (tier 0)
+        internal const int SlackerBossStunMidTicks = (int)(1.00 * Round.TicksPerSecond + 0.5);   // 50 ticks (tier 1)
+        internal const int SlackerBossStunMinTicks = (int)(0.70 * Round.TicksPerSecond + 0.5);   // 35 ticks (tier 2+)
+
+        internal const int NonBossTraitImmunityTicks = (int)(2.00 * Round.TicksPerSecond + 0.5);  // 100 ticks after stun
+        internal const int BossTraitImmunityBaseTicks = (int)(4.00 * Round.TicksPerSecond + 0.5); // 200 ticks after stun
+        internal const int BossTraitImmunityStepTicks = (int)(0.50 * Round.TicksPerSecond + 0.5); // +25 ticks per DR tier
+        internal const int BossTraitDecayTicks = (int)(15.0 * Round.TicksPerSecond + 0.5);        // 750 ticks DR reset
+
+        // Hit shape dimensions.
+        internal const double SealRadius = 2.45;
+        internal const double ReportBackMargin = -.28;
+        internal const double ReportRange = 13.0;
+        internal const double ReportBaseHalfWidth = .84;
+        internal const double ReportSpreadSlope = .096;
+    }
+
+    // Shared planar hit-volume queries used by boss/snitch attacks, crossfire, and projectiles.
+    internal static class HitShapes
+    {
+        internal static bool InCircle(FloorMap map, PlanPoint center, PlanPoint target, double radius)
+        {
+            return target.DistanceTo(center) <= radius && map.Visible(center, target);
+        }
+
+        internal static bool InCone(PlanPoint origin, PlanPoint axis, PlanPoint target,
+            double minAlong, double maxAlong, double baseHalfWidth, double spreadSlope)
+        {
+            var d = target - origin;
+            double along = d.X * axis.X + d.Y * axis.Y;
+            if (along < minAlong || along > maxAlong) return false;
+            return Math.Abs(d.X * axis.Y - d.Y * axis.X) <= baseHalfWidth + Math.Max(0, along) * spreadSlope;
+        }
+
+        internal static bool InReportCone(PlanPoint origin, PlanPoint axis, PlanPoint target)
+        {
+            return InCone(origin, axis, target,
+                ShowdownTuning.ReportBackMargin, ShowdownTuning.ReportRange,
+                ShowdownTuning.ReportBaseHalfWidth, ShowdownTuning.ReportSpreadSlope);
+        }
+
+        internal static bool SegmentHitsCircle(PlanPoint from, PlanPoint to, PlanPoint center, double radius)
+        {
+            var d = to - from;
+            var a = center - from;
+            double f = (a.X * d.X + a.Y * d.Y) / Math.Max(1e-8, d.X * d.X + d.Y * d.Y);
+            return (from + d * Math.Max(0, Math.Min(1, f))).DistanceTo(center) <= radius;
+        }
+    }
+}

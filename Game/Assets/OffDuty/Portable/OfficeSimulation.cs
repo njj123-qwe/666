@@ -83,6 +83,7 @@ namespace OffDuty.Play
                                   new PlanPoint(.75, 0), new PlanPoint(0, .75) };
             for (int i = 0; i < people.Length; ++i)
             {
+                active[i] = true;
                 lastSequence[i] = -1;
                 people[i] = new PlayerBody { Position = shift.Practice && shift.Tower != null ?
                     new PlanPoint(11.45,17.1) : OfficeLayout.PlayerStart + offsets[i], Yaw = yaw,

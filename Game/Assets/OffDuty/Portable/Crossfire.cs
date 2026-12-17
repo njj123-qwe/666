@@ -69,14 +69,11 @@ namespace OffDuty.Play
                 if (j == by || !a.Active(now) || !map.Visible(start, a.Position)) continue;
                 if (seal)
                 {
-                    if (a.Position.DistanceTo(aim) > 2.45 || !map.Visible(aim, a.Position)) continue;
+                    if (!HitShapes.InCircle(map, aim, a.Position, ShowdownTuning.SealRadius)) continue;
                 }
                 else
                 {
-                    var d = a.Position - start;
-                    double along = d.X * axis.X + d.Y * axis.Y;
-                    if (along < -.28 || along > 13 ||
-                        Math.Abs(d.X * axis.Y - d.Y * axis.X) > .84 + Math.Max(0, along) * .096) continue;
+                    if (!HitShapes.InReportCone(start, axis, a.Position)) continue;
                 }
                 TripUp(f, by, j, seal ? Mishap.Seal : Mishap.Photo, seal ? 126 : 83);
             }
@@ -101,7 +98,7 @@ namespace OffDuty.Play
             return -1;
         }
 
-        private void HitActor(int floor, int who, int slot, int damage, bool paper)
+        private void HitActor(int floor, int who, int slot, int damage, bool paper, int interruptStep = 2)
         {
             var d = rooms[floor];
             if (!d.Actor(who).Alive) return;
@@ -113,14 +110,14 @@ namespace OffDuty.Play
                 who = guard;
             }
             int next = PassBaton(floor, who);
-            if (next >= 0) { who = next; Tell(slot, Bulletin.PassBack); }
+            if (next >= 0) { who = next; if (ValidPlayer(slot)) Tell(slot, Bulletin.PassBack); }
             if (who < 2)
             {
-                Damage(floor, who == 1, slot, damage);
+                Damage(floor, who == 1, slot, damage, interruptStep);
                 return;
             }
             var actor = rooms[floor].Actor(who);
-            kits[slot].HitAt = now;
+            if (ValidPlayer(slot)) kits[slot].HitAt = now;
             actor.HitAt = now;
             actor.Health = Math.Max(0, actor.Health - damage);
             CancelSpecial(floor, who);
@@ -129,18 +126,18 @@ namespace OffDuty.Play
                 actor.Attack = Strike.Waiting;
                 actor.Walking = false;
                 actor.OutAt = now;
-                Tell(slot, Bulletin.RivalDown);
+                if (ValidPlayer(slot)) Tell(slot, Bulletin.RivalDown);
             }
             else if (paper && rooms[floor].Job(who) == Role.Credit)
             {
                 Doze(ref actor, now + 155);
                 Gag(floor, who, -1, Mishap.Bait, actor.Position);
-                Tell(slot, Bulletin.Bait);
+                if (ValidPlayer(slot)) Tell(slot, Bulletin.Bait);
             }
             else if (actor.Attack != Strike.Waiting)
             {
                 Doze(ref actor, now + 48);
-                Tell(slot, Bulletin.Interrupt);
+                if (ValidPlayer(slot)) Tell(slot, Bulletin.Interrupt);
             }
             SetActor(floor, who, actor);
         }
@@ -150,7 +147,7 @@ namespace OffDuty.Play
             int f = p.Floor;
             var map = layout.For(f);
             var d = rooms[f];
-            if (!p.Pie && p.Weapon == Weapon.Pan && !d.Approved &&
+            if (ValidOwner(p) && p.Weapon == Weapon.Pan && !d.Approved &&
                 Cross(p.Position, to, map.Annex.Form, AnnexPlan.SignRadius) && map.Visible(p.Position, map.Annex.Form))
                 Approve(f, true);
 
@@ -158,7 +155,7 @@ namespace OffDuty.Play
             {
                 var a = d.Actor(j);
                 if (!a.Alive) continue;
-                if (!p.Pie && j >= 2 && d.Job(j) == Role.Monitor && (j == 2 ? d.Left : d.Right).Working(now) &&
+                if (ValidOwner(p) && j >= 2 && d.Job(j) == Role.Monitor && (j == 2 ? d.Left : d.Right).Working(now) &&
                     Cross(p.Position, to, a.Aim, .61) && map.Visible(p.Position, a.Aim))
                 {
                     CancelSpecial(f, j);

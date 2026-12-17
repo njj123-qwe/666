@@ -6,8 +6,50 @@ namespace OffDuty.Play
     internal sealed partial class ShowdownPlay
     {
         private int personalities, entourage;
-        private readonly Pursuit[] detours = new Pursuit[7];
-        private readonly PlanPoint[] destinations = new PlanPoint[7];
+        private readonly Pursuit[] detours;
+        private readonly PlanPoint[] destinations;
+        private readonly int[] traitImmuneUntil;
+        private readonly int[] bossTraitTier;
+        private readonly int[] bossTraitLastAt;
+
+        private int TraitKey(int floor, int actorIndex)
+        {
+            return floor * ShowdownTuning.ActorsPerFloor + actorIndex;
+        }
+
+        private bool TraitImmune(int floor, int actorIndex)
+        {
+            return traitImmuneUntil[TraitKey(floor, actorIndex)] > now;
+        }
+
+        private int ApplyTraitStun(int floor, int actorIndex, bool slacker)
+        {
+            int duration;
+            int immunity;
+            if (actorIndex == 1)
+            {
+                if (bossTraitLastAt[floor] > 0 && now - bossTraitLastAt[floor] >= ShowdownTuning.BossTraitDecayTicks)
+                    bossTraitTier[floor] = 0;
+                int tier = bossTraitTier[floor];
+                if (slacker)
+                    duration = tier == 0 ? ShowdownTuning.SlackerBossStunBaseTicks :
+                        tier == 1 ? ShowdownTuning.SlackerBossStunMidTicks : ShowdownTuning.SlackerBossStunMinTicks;
+                else
+                    duration = tier == 0 ? ShowdownTuning.SleeperBossStunBaseTicks :
+                        tier == 1 ? ShowdownTuning.SleeperBossStunMidTicks : ShowdownTuning.SleeperBossStunMinTicks;
+                immunity = ShowdownTuning.BossTraitImmunityBaseTicks +
+                    Math.Min(2, tier) * ShowdownTuning.BossTraitImmunityStepTicks;
+                bossTraitTier[floor] = Math.Min(2, tier + 1);
+                bossTraitLastAt[floor] = now;
+            }
+            else
+            {
+                duration = ShowdownTuning.SleeperStunTicks;
+                immunity = ShowdownTuning.NonBossTraitImmunityTicks;
+            }
+            traitImmuneUntil[TraitKey(floor, actorIndex)] = now + duration + immunity;
+            return duration;
+        }
 
         private void Cast(int floor, int mix, ref DepartmentState room)
         {
@@ -44,7 +86,7 @@ namespace OffDuty.Play
                 if (!r.Active || r.Floor != floor || state.Returns.ContainsKey(r.Id)) continue;
                 int by = Reach.Owner(state, r.Id, active);
                 if (by < 0 || !On(by, floor) || kits[by].RailAt > 0) continue;
-                if (r.TraitAt > 0 && now - r.TraitAt < (r.Trait == Trait.Sleeper ? 162 : 315)) continue;
+                if (r.TraitAt > 0 && now - r.TraitAt < (r.Trait == Trait.Sleeper ? ShowdownTuning.SleeperCooldownTicks : ShowdownTuning.DefaultTraitCooldownTicks)) continue;
                 // Do not cancel the stamp the player deliberately called for.
                 if (Applicant(floor) >= 0 || OnForm(floor, people[by].Position) ||
                     room.Boss.Attack == Strike.Seal && OnForm(floor, room.Boss.Aim)) continue;
@@ -52,12 +94,17 @@ namespace OffDuty.Play
                 {
                     if (people[by].Velocity.Length < .4) continue;
                     bool drowsy = false;
-                    for (int j = 0; j < 4; ++j)
+                    for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
                     {
                         var actor = room.Actor(j);
-                        if (!actor.Active(now) || actor.Stunned > now || r.Position.DistanceTo(actor.Position) > 4.65 ||
+                        // Never cancel any active telegraphed boss attack (locked Seal or Pie),
+                        // and enforce per-target immunity + diminishing returns on the boss.
+                        if (!actor.Active(now) || actor.Stunned > now || TraitImmune(floor, j) ||
+                            j == 1 && actor.Attack != Strike.Waiting ||
+                            r.Position.DistanceTo(actor.Position) > 4.65 ||
                             !map.Visible(r.Position, actor.Position)) continue;
-                        TripUp(floor, -1, j, Mishap.Bubble, 105);
+                        int duration = ApplyTraitStun(floor, j, false);
+                        TripUp(floor, -1, j, Mishap.Bubble, duration);
                         drowsy = true;
                     }
                     if (!drowsy) continue;
@@ -73,10 +120,12 @@ namespace OffDuty.Play
                         Tell(by, Bulletin.Hide);
                     }
                     else if (r.Trait == Trait.Slacker && room.Boss.Attack != Strike.Waiting &&
+                        !TraitImmune(floor, 1) &&
                         room.Boss.Aim.DistanceTo(people[by].Position) < 2.8)
                     {
                         riders[i].TraitAt = now;
-                        TripUp(floor, -1, 1, Mishap.Disguise, 102);
+                        int duration = ApplyTraitStun(floor, 1, true);
+                        TripUp(floor, -1, 1, Mishap.Disguise, duration);
                         Tell(by, Bulletin.FakeWork);
                     }
                 }

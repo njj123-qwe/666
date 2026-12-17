@@ -11,7 +11,7 @@ namespace OffDuty.Play
         private readonly TowerLayout layout;
         private readonly StaffKit[] kits;
         private readonly TapeStrip[] strips;
-        private readonly DepartmentState[] rooms = new DepartmentState[4];
+        private readonly DepartmentState[] rooms = new DepartmentState[ShowdownTuning.FloorCount];
         private readonly PaperShot[] shots = new PaperShot[ShowdownFrame.Limit];
         private readonly int[] repeat, burst, lastBash, lastMat, lastGust;
         private readonly double[] burstYaw;
@@ -37,12 +37,25 @@ namespace OffDuty.Play
             repeat = new int[people.Length];
             burst = new int[people.Length];
             burstYaw = new double[people.Length];
+            signing = new int[people.Length];
+            looking = new int[people.Length];
+            wasUsing = new bool[people.Length];
+            podiumTicks = new int[people.Length];
             lastBash = new int[riders.Length];
             lastMat = new int[riders.Length];
             lastGust = new int[riders.Length];
             wingCalls = new int[riders.Length];
             callBy = new int[riders.Length];
-            way = new Pursuit[8 + riders.Length];
+            backAtDesk = new int[riders.Length];
+            detours = new Pursuit[riders.Length];
+            destinations = new PlanPoint[riders.Length];
+            attacks = new int[ShowdownTuning.FloorCount];
+            pursuit = new Pursuit[ShowdownTuning.DeputySlots];
+            provoked = new int[ShowdownTuning.DeputySlots];
+            traitImmuneUntil = new int[ShowdownTuning.FloorCount * ShowdownTuning.ActorsPerFloor];
+            bossTraitTier = new int[ShowdownTuning.FloorCount];
+            bossTraitLastAt = new int[ShowdownTuning.FloorCount];
+            way = new Pursuit[ShowdownTuning.FloorCount * 2 + riders.Length];
             for (int i = 0; i < way.Length; ++i) way[i] = new Pursuit();
             Open(0);
         }
@@ -89,6 +102,24 @@ namespace OffDuty.Play
             return kits[slot].Stride(tick);
         }
 
+        private int ConnectedCount()
+        {
+            int connected = 0;
+            for (int i = 0; i < active.Length; ++i)
+                if (active[i]) ++connected;
+            return connected > 0 ? connected : Math.Max(1, people.Length);
+        }
+
+        private bool ValidPlayer(int slot)
+        {
+            return slot >= 0 && slot < kits.Length;
+        }
+
+        private bool ValidOwner(PaperShot p)
+        {
+            return !p.Pie && ValidPlayer(p.Owner);
+        }
+
         private bool On(int slot, int floor)
         {
             return slot >= 0 && slot < people.Length && active[slot] && !riding[slot] &&
@@ -113,6 +144,16 @@ namespace OffDuty.Play
         {
             if (!kits[slot].Has(stamp)) kits[slot].FoundAt = now;
             kits[slot].Album |= 1 << stamp;
+        }
+
+        // End an active slow while starting the 0.8 s recovery protection window now.
+        // Keeping SlowUntil > 0 preserves Recovering() even if now == 0.
+        private void ClearSlow(int slot, int rescuer)
+        {
+            if (slot < 0 || slot >= kits.Length || kits[slot].SlowUntil <= now) return;
+            if (rescuer >= 0 && rescuer < kits.Length && rescuer != slot)
+                Gain(rescuer, StampBook.Rescue);
+            kits[slot].SlowUntil = Math.Max(1, Math.Min(kits[slot].SlowUntil, now));
         }
 
         internal void Complete(Snapshot next, List<ChairAction> chairs)
@@ -154,7 +195,7 @@ namespace OffDuty.Play
             for (int i = 0; i < people.Length; ++i)
             {
                 int f = people[i].Floor;
-                if (!On(i, f)) { burst[i] = signing[i] = kits[i].RailAt = 0; wasUsing[i] = false; continue; }
+                if (!On(i, f)) { burst[i] = signing[i] = podiumTicks[i] = kits[i].RailAt = 0; wasUsing[i] = false; continue; }
                 var cmd = commands[i];
                 RequestLeave(i, f);
                 Dolly(i, f, cmd);
@@ -170,7 +211,7 @@ namespace OffDuty.Play
             for (int f = 0; f < 4; ++f)
             {
                 if (rooms[f].Number == 0) continue;
-                Department(f, ref rooms[f]);
+                Department(f, ref rooms[f], cart);
                 Personalities(f, ref rooms[f]);
                 Encounter(f, ref rooms[f]);
                 Politics(f, ref rooms[f]);
@@ -265,8 +306,7 @@ namespace OffDuty.Play
                     for (int i = 0; i < kits.Length; ++i)
                     {
                         if (!On(i, floor)) continue;
-                        if (i != slot && kits[i].SlowUntil > now) Gain(slot, StampBook.Rescue);
-                        kits[i].SlowUntil = 0;
+                        ClearSlow(i, slot);
                         kits[i].GuardUntil = now + 400;
                         Tell(i, Bulletin.Guard);
                     }
@@ -279,9 +319,8 @@ namespace OffDuty.Play
                     for (int i = 0; i < kits.Length; ++i)
                     {
                         if (!On(i, floor)) continue;
-                        if (i != slot && kits[i].SlowUntil > now) Gain(slot, StampBook.Rescue);
+                        ClearSlow(i, slot);
                         kits[i].RushUntil = now + 400;
-                        kits[i].SlowUntil = 0;
                         Tell(i, Bulletin.Rush);
                     }
                     break;

@@ -43,7 +43,7 @@ namespace OffDuty.Play
 
     internal sealed partial class ShowdownPlay
     {
-        private readonly int[] podiumTicks = new int[4];
+        private readonly int[] podiumTicks;
         private bool Call(int floor, int slot, bool all)
         {
             int closest = -1;
@@ -115,7 +115,44 @@ namespace OffDuty.Play
             foe.Ready = until + 15;
         }
 
-        private void Department(int floor, ref DepartmentState room)
+        private static readonly PlanPoint[] OutletOffsets = {
+            new PlanPoint(0, 0),
+            new PlanPoint(-.72, 0),
+            new PlanPoint(.72, 0),
+            new PlanPoint(0, .78),
+            new PlanPoint(0, -.78),
+            new PlanPoint(-.72, .78),
+            new PlanPoint(.72, .78),
+            new PlanPoint(0, 1.35),
+            new PlanPoint(-1.35, 0),
+            new PlanPoint(1.35, 0),
+            new PlanPoint(-1.35, .78),
+            new PlanPoint(1.35, .78)
+        };
+
+        private PlanPoint CourierOutlet(FloorMap map, int floor, int riderIndex, CartBody cart)
+        {
+            var origin = new PlanPoint(12, 6.18);
+            double riderGap = 2 * OfficeLayout.PassengerRadius + .04;
+            double playerGap = OfficeLayout.PassengerRadius + OfficeLayout.PlayerRadius + .04;
+            double cartGap = OfficeLayout.PassengerRadius + OfficeLayout.CartRadius + .04;
+            for (int n = 0; n < OutletOffsets.Length; ++n)
+            {
+                var spot = origin + OutletOffsets[n];
+                if (!map.CanStand(spot, OfficeLayout.PassengerRadius)) continue;
+                bool occupied = cart.Floor == floor && !cart.Riding &&
+                    cart.Position.DistanceTo(spot) < cartGap;
+                for (int k = 0; !occupied && k < riders.Length; ++k)
+                    occupied = k != riderIndex && riders[k].Active && riders[k].Floor == floor &&
+                        riders[k].Position.DistanceTo(spot) < riderGap;
+                for (int k = 0; !occupied && k < people.Length; ++k)
+                    occupied = On(k, floor) && people[k].Position.DistanceTo(spot) < playerGap;
+                if (!occupied) return spot;
+            }
+            return origin;
+        }
+
+        private void Department(int floor, ref DepartmentState room, CartBody cart)
         {
             var map = layout.For(floor);
             var point = map.Annex.Feature(now);
@@ -123,7 +160,7 @@ namespace OffDuty.Play
             if (kind == 16)
                 for (int i = 0; i < kits.Length; ++i)
                 {
-                    if (!On(i, floor)) continue;
+                    if (!On(i, floor)) { podiumTicks[i] = 0; continue; }
                     if (people[i].Position.DistanceTo(point) > 1.22 || people[i].Velocity.Length > .3)
                         podiumTicks[i] = 0;
                     else ++podiumTicks[i];
@@ -184,7 +221,7 @@ namespace OffDuty.Play
                     // A marked inlet and a marked outlet, both on this floor.
                     // It is still a free chair. Catch or brake it before it stamps.
                     Feature(floor, r.SlideSlot, ref room, Bulletin.Return);
-                    riders[i].Position = new PlanPoint(12, 6.18);
+                    riders[i].Position = CourierOutlet(map, floor, i, cart);
                     riders[i].Yaw = 0;
                     riders[i].Velocity = new PlanPoint(0, -6.55);
                     continue;

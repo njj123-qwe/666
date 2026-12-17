@@ -6,14 +6,15 @@ namespace OffDuty.Play
     internal sealed partial class ShowdownPlay
     {
         // Give a recalled rider time to be found at the desk again.
-        private readonly int[] backAtDesk = new int[7];
-        private readonly Pursuit[] pursuit = new Pursuit[8];
-        private readonly int[] provoked = new int[8];
+        private readonly int[] backAtDesk;
+        private readonly Pursuit[] pursuit;
+        private readonly int[] provoked;
 
         private Deputy Hire(Role role, bool right)
         {
             var at = new PlanPoint(right ? 20.25 : 3.75, 17.5);
-            int hp = 3 + people.Length / 3;
+            int n = ConnectedCount();
+            int hp = 3 + n / 3;
             return new Deputy { Role = role, Body = new Manager { Health = hp, Maximum = hp,
                 Wakes = now + (right ? 114 : 76), Ready = now + (right ? 132 : 98),
                 Position = at, Aim = at, Yaw = right ? -1.32 : 1.32 } };
