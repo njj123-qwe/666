@@ -52,6 +52,9 @@ namespace OffDuty.Play
             attacks = new int[ShowdownTuning.FloorCount];
             pursuit = new Pursuit[ShowdownTuning.DeputySlots];
             provoked = new int[ShowdownTuning.DeputySlots];
+            traitImmuneUntil = new int[ShowdownTuning.FloorCount * ShowdownTuning.ActorsPerFloor];
+            bossTraitTier = new int[ShowdownTuning.FloorCount];
+            bossTraitLastAt = new int[ShowdownTuning.FloorCount];
             way = new Pursuit[ShowdownTuning.FloorCount * 2 + riders.Length];
             for (int i = 0; i < way.Length; ++i) way[i] = new Pursuit();
             Open(0);
@@ -208,7 +211,7 @@ namespace OffDuty.Play
             for (int f = 0; f < 4; ++f)
             {
                 if (rooms[f].Number == 0) continue;
-                Department(f, ref rooms[f]);
+                Department(f, ref rooms[f], cart);
                 Personalities(f, ref rooms[f]);
                 Encounter(f, ref rooms[f]);
                 Politics(f, ref rooms[f]);

@@ -179,9 +179,9 @@ namespace OffDuty.Play
             kits[slot].SlowUntil = now + (cause == Strike.Report ? 90 : cause == Strike.Seal ? 98 : 70);
             Tell(slot, source < 0 ? (cause == Strike.Report ? Bulletin.Reported : Bulletin.Hit) :
                 cause == Strike.Report ? Bulletin.Camera : Bulletin.Dash);
-            // Reinforcements arrive once. Reporting a player can never bring
-            // back a defeated boss or spawn a second one over a first one.
-            if (cause == Strike.Report && rooms[floor].Boss.Maximum == 0)
+            // Reinforcements arrive once, and only from the floor's Snitch (source < 0).
+            // Monitor deputy camera photos (source >= 0) slow without summoning the boss.
+            if (source < 0 && cause == Strike.Report && rooms[floor].Boss.Maximum == 0)
                 rooms[floor].Boss = Spawn(floor, true);
         }
 
