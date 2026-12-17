@@ -152,6 +152,11 @@ namespace OffDuty.Net
             // Best effort, ordered after any final score. A broken or
             // congested link still falls back to the normal loss path.
             if (Slot != 0 && Queue(new byte[] { 1, Wire.Goodbye })) Flush();
+            if (!Closed && connected)
+            {
+                try { socket.Shutdown(SocketShutdown.Send); }
+                catch (SocketException) { }
+            }
             Dispose();
         }
 

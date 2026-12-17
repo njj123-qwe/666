@@ -18,6 +18,7 @@ namespace OffDuty.Play.Tests
         {
             InputStreamCoalescesAcrossStallWithoutDroppingEdges();
             HostThreeSecondTcpStallKeepsPeersAndEdges();
+            HostLeftDeliversFinalFrameAcrossClassicAndTower();
         }
 
         private static Route OpenVoteForTwo()
@@ -205,6 +206,114 @@ namespace OffDuty.Play.Tests
                 Check.Eq(true, sawRelease, "TCP 3s stall lost release edge");
                 Check.Eq(true, useTransitions >= 2, "TCP 3s stall lost E press/release edges");
                 Console.WriteLine("OK real TCP {0}ms host stall: 155 guest packets drained, peer connected, grab/release/E preserved", stalledMs);
+            }
+        }
+
+        private static void HostLeftDeliversFinalFrameAcrossClassicAndTower()
+        {
+            // 1. Classic 3p: one peer leaves (+1250 ExtraTicks), then host disposes mid-shift.
+            var classicLocal = new LocalSession(new Deck(Roster.Parse(Csv), 24));
+            var classicContent = new Session(Csv);
+            using (var host = LanRoom.Host(classicContent, classicLocal, IPAddress.Loopback, 0))
+            using (var g1 = LanRoom.Join(classicContent, IPAddress.Loopback, host.Port))
+            using (var g2 = LanRoom.Join(classicContent, IPAddress.Loopback, host.Port))
+            {
+                Action pump = () => { g1.Pump(); g2.Pump(); host.Pump(); g1.Pump(); g2.Pump(); };
+                Action<Func<bool>> wait = done =>
+                {
+                    var t = Stopwatch.StartNew();
+                    while (!done())
+                    {
+                        pump();
+                        if (t.ElapsedMilliseconds > 2000) throw new Exception("classic host-left timeout");
+                    }
+                };
+                wait(() => g1.Joined && g2.Joined);
+                g1.ToggleReady();
+                g2.ToggleReady();
+                wait(() => host.ReadyToOpen);
+                Check.Eq(true, host.Open());
+                wait(() => g1.Frame != null && g2.Frame != null);
+                long round = host.Frame.State.RoundId;
+                g2.Dispose();
+                wait(() => host.Count == 2);
+                host.Step(new PlayerIntent(round, 0, 1));
+                wait(() => g1.Frame.State.Tick == 1 && g1.Frame.State.ExtraTicks == 1250);
+                var sim = classicLocal.Simulation;
+                host.Dispose();
+                wait(() => g1.Closed);
+                Check.Eq(RoundEnd.HostLeft, sim.Current.Reason);
+                Check.Eq(RoundEnd.HostLeft, g1.Frame.State.Reason, "guest did not receive classic HostLeft frame");
+                Check.Eq(sim.Current.Tick, g1.Frame.State.Tick, "classic HostLeft tick mismatch");
+                Check.Eq(1250, g1.Frame.State.ExtraTicks, "classic HostLeft lost ExtraTicks");
+                Check.Eq(0, g1.Frame.State.Connected.Count, "classic HostLeft connected list not empty");
+                Check.Eq(false, g1.Frame.State.Passed);
+                Check.Eq("房主已关闭房间，本局结束", g1.Error);
+            }
+
+            // 2. Tower 2p: guest starts riding the blue lift, then host disposes mid-ride
+            // (exercises TowerWire HostLeft branch and ShowdownWire hostLeft path).
+            var towerLocal = new LocalSession(Deck.ForTower(Roster.Parse(Csv), 9));
+            var towerContent = Session.ForTower(Csv);
+            using (var host = LanRoom.Host(towerContent, towerLocal, IPAddress.Loopback, 0))
+            using (var guest = LanRoom.Join(towerContent, IPAddress.Loopback, host.Port))
+            {
+                Action pump = () => { guest.Pump(); host.Pump(); guest.Pump(); };
+                Action<Func<bool>, string> wait = (done, label) =>
+                {
+                    var t = Stopwatch.StartNew();
+                    while (!done())
+                    {
+                        pump();
+                        if (t.ElapsedMilliseconds > 2000)
+                            throw new Exception("tower host-left timeout at " + label + " closed=" + guest.Closed +
+                                " err=" + guest.Error + " hTick=" + (host.Frame == null ? -1 : host.Frame.State.Tick) +
+                                " gTick=" + (guest.Frame == null ? -1 : guest.Frame.State.Tick));
+                    }
+                };
+                wait(() => guest.Joined, "join");
+                guest.ToggleReady();
+                wait(() => host.ReadyToOpen, "ready");
+                Check.Eq(true, host.Open());
+                wait(() => guest.Frame != null, "open");
+                var sim = towerLocal.Simulation;
+                long round = host.Frame.State.RoundId;
+                int hSeq = 0, gSeq = 0;
+                // Walk guest to the blue lift and press F to start a ride.
+                var stops = new[] { new PlanPoint(12, 5), new PlanPoint(16.8, 5), new PlanPoint(16.8, 1.6) };
+                foreach (var goal in stops)
+                {
+                    for (int pass = 0; pass < 10; ++pass)
+                    {
+                        var p = host.Frame.People[1];
+                        var d = goal - p.Position;
+                        if (d.Length < .05) break;
+                        int n = (int)Math.Ceiling(d.Length / .09);
+                        double div = n * .09 + 1e-10;
+                        for (int j = 0; j < n; ++j)
+                        {
+                            guest.Step(new PlayerIntent(round, 1, ++gSeq) {
+                                Forward = (d.X * Math.Sin(p.Yaw) - d.Y * Math.Cos(p.Yaw)) / div,
+                                Strafe = (d.X * Math.Cos(p.Yaw) + d.Y * Math.Sin(p.Yaw)) / div
+                            });
+                            host.Step(new PlayerIntent(round, 0, ++hSeq));
+                            guest.Pump();
+                        }
+                    }
+                }
+                guest.Step(new PlayerIntent(round, 1, ++gSeq) { LiftPressed = true });
+                host.Step(new PlayerIntent(round, 0, ++hSeq));
+                while (host.Frame.State.Tick % 5 != 0) host.Step(new PlayerIntent(round, 0, ++hSeq));
+                wait(() => guest.Frame.State.Tick == host.Frame.State.Tick, "sync-ride");
+                Check.Eq(true, host.Frame.People[1].RideTicks > 0, "guest not riding lift before HostLeft");
+                host.Dispose();
+                wait(() => guest.Closed, "host-left");
+                Check.Eq(RoundEnd.HostLeft, sim.Current.Reason);
+                Check.Eq(RoundEnd.HostLeft, guest.Frame.State.Reason, "guest did not receive tower HostLeft frame");
+                Check.Eq(sim.Current.Tick, guest.Frame.State.Tick, "tower HostLeft tick mismatch");
+                Check.Eq(0, guest.Frame.People[1].RideTicks, "tower HostLeft must clear RideTicks");
+                Check.Eq("房主已关闭房间，本局结束", guest.Error);
+                Console.WriteLine("OK HostLeft final frame delivered over TCP in both classic (with +1250 ExtraTicks) and tower (mid-lift)");
             }
         }
     }

@@ -16,7 +16,7 @@ namespace OffDuty.Net
         public int ReadyMask { get; private set; }
         public bool Joined { get { return Slot > 0 && !Closed; } }
         public bool Closed { get { return peer.Closed; } }
-        internal bool HostLeft { get { return peer.SaidGoodbye; } }
+        internal bool HostLeft { get { return peer.SaidGoodbye || (Frame != null && Frame.State.Reason == OffDuty.Rules.RoundEnd.HostLeft); } }
         public Refusal Reason { get; private set; }
         public bool Refused { get { return Reason != Refusal.None; } }
         public HandState Latest { get; private set; }
@@ -85,7 +85,8 @@ namespace OffDuty.Net
                     }
                 }
             }
-            if (state == null || (state.ConnectedMask & (1 << Slot)) == 0) return false;
+            bool hostLeft = frame != null && frame.State.Reason == OffDuty.Rules.RoundEnd.HostLeft;
+            if (state == null || (!hostLeft && (state.ConnectedMask & (1 << Slot)) == 0)) return false;
             if (Latest == null)
             {
                 if (state.Tick != 0 || state.RoundId <= previousRound || state.ConnectedMask != (1 << Count) - 1)
@@ -95,8 +96,11 @@ namespace OffDuty.Net
                 (state.ConnectedMask & ~Latest.ConnectedMask) != 0) return false;
             Latest = state;
             if (frame != null) Frame = frame;
-            Count = 0;
-            for (int mask = state.ConnectedMask; mask != 0; mask &= mask - 1) ++Count;
+            if (!hostLeft)
+            {
+                Count = 0;
+                for (int mask = state.ConnectedMask; mask != 0; mask &= mask - 1) ++Count;
+            }
             if (frame != null && Received != null) Received(frame);
             return true;
         }

@@ -470,7 +470,7 @@ namespace OffDuty.Net
                 }
             }
             ViewWire.Require(total == riders.Length);
-            showdown = ShowdownWire.Read(r, maps, people.Length, state.Tick, previous);
+            showdown = ShowdownWire.Read(r, maps, people.Length, state.Tick, previous, state.Reason == RoundEnd.HostLeft);
             for (int i = 0; i < people.Length; ++i)
             {
                 int rail = showdown.Kit(i).RailAt;

@@ -229,6 +229,11 @@ namespace OffDuty.Net
             return pose.Sequence;
         }
 
+        internal void OnHostTick()
+        {
+            if (tokens < Backlog) tokens = Math.Min(Backlog, tokens + 1.0);
+        }
+
         internal void Apply(HostBridge bridge, int slot, ref int acknowledged)
         {
             if (samples.Count == 0) return;

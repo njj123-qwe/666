@@ -133,6 +133,9 @@ namespace OffDuty.Play.Tests
                 Check.Eq(SessionStage.Door, local.Stage);
                 Check.Eq(RoundEnd.HostLeft, sim.Current.Reason);
                 Check.Eq(false, sim.Current.Recordable);
+                Check.Eq(RoundEnd.HostLeft, guest.Frame.State.Reason, "guest must receive HostLeft final frame");
+                Check.Eq(sim.Current.Tick, guest.Frame.State.Tick, "guest HostLeft tick");
+                Check.Eq(false, guest.Frame.State.Passed, "HostLeft cannot pass");
                 Check.Eq(true, guest.Error.Contains("关闭"), "host deliberately closed, got " + guest.Error);
                 Console.WriteLine("Host quit mid-shift: " + guest.Error);
             }

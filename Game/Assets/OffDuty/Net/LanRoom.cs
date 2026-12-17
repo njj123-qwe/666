@@ -230,7 +230,8 @@ namespace OffDuty.Net
             var events = frame.Effects.Pulse.Flags;
             if ((events & Cue.Drop) != 0) ++drops;
             if ((events & Cue.Return) != 0) ++returns;
-            if (frame.State.Finished) Summary = new RoundSummary(frame.State, returns, drops);
+            if (frame.State.Finished && frame.State.Reason != RoundEnd.HostLeft)
+                Summary = new RoundSummary(frame.State, returns, drops);
         }
 
         public bool Rematch()

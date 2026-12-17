@@ -258,7 +258,11 @@ namespace OffDuty.Net
             Pump();
             if (Bridge.Simulation.Current.Finished) return Bridge.Simulation.Current;
             for (int i = 1; i < inputs.Length; ++i)
-                if (inputs[i] != null) inputs[i].Apply(Bridge, i, ref acknowledged[i]);
+                if (inputs[i] != null)
+                {
+                    inputs[i].OnHostTick();
+                    inputs[i].Apply(Bridge, i, ref acknowledged[i]);
+                }
             if (local.HasValue) Bridge.Submit(0, local.Value.Sequence, local.Value);
             var state = Bridge.Tick(inputs);
             Publish(state);
@@ -270,13 +274,13 @@ namespace OffDuty.Net
             if (closed) return;
             closed = true;
             listener.Close();
-            foreach (var peer in peers) peer.Leave();
-            peers.Clear();
             if (Bridge != null && !Bridge.Simulation.Current.Finished)
             {
                 Bridge.Disconnect(0);
-                Bridge.Tick();
+                Publish(Bridge.Tick());
             }
+            foreach (var peer in peers) peer.Leave();
+            peers.Clear();
         }
     }
 }

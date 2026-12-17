@@ -108,18 +108,19 @@ namespace OffDuty.Rules
             int points, RoundEnd reason, int hold, int vote, int cooldown, bool mustRelease, bool canUnload,
             Dictionary<int, string> holders, string[] seats, Dictionary<string, int> progress,
             List<string> delivered, List<string> stamped, List<string> highlights,
-            IncidentState incident, Slip slip, Dictionary<string, ReturnState> returns)
+            IncidentState incident, Slip slip, Dictionary<string, ReturnState> returns, int extraTicks = -1)
         {
             var opening = Quota.For(players);
             RoundId = roundId;
             Tick = tick;
             Connected = connected.AsReadOnly();
-            ExtraTicks = Quota.For(connected.Count).LimitTicks - opening.LimitTicks;
+            ExtraTicks = extraTicks >= 0 ? extraTicks :
+                connected.Count == 0 ? 0 : Quota.For(connected.Count).LimitTicks - opening.LimitTicks;
             Remaining = opening.LimitTicks + ExtraTicks - Tick;
             Total = opening.Total;
             Need = opening.Need;
             Points = points;
-            Passed = delivered.Count >= Need;
+            Passed = delivered.Count >= Need && reason != RoundEnd.HostLeft;
             Reason = reason;
             HoldTicks = hold;
             VoteRemaining = vote;
