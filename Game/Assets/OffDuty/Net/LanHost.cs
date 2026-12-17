@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using OffDuty.Play;
@@ -14,6 +15,7 @@ namespace OffDuty.Net
         private readonly List<TcpPeer> peers = new List<TcpPeer>();
         private readonly int[] acknowledged = new int[4];
         private readonly InputStream[] inputs = new InputStream[4];
+        private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly LocalSession localGame;
         private bool hostReady = true;
         private long lastRound;
@@ -143,6 +145,9 @@ namespace OffDuty.Net
         {
             if (closed) return;
             Accept();
+            long now = clock.ElapsedMilliseconds;
+            for (int i = 1; i < inputs.Length; ++i)
+                if (inputs[i] != null) inputs[i].BeginPump(now);
             for (int i = 0; i < peers.Count;)
             {
                 var peer = peers[i];
@@ -189,9 +194,10 @@ namespace OffDuty.Net
         private void BeginStreams()
         {
             Array.Clear(acknowledged, 0, acknowledged.Length);
+            long now = clock.ElapsedMilliseconds;
             for (int i = 1; i < Count; ++i)
             {
-                if (lobby.IsTower || localGame != null) inputs[i] = new InputStream();
+                if (lobby.IsTower || localGame != null) inputs[i] = new InputStream(now);
                 // Zero is a valid first sequence. v4 reserves -1 for no
                 // receipt so delayed first movement stays predicted.
                 if (lobby.IsTower) acknowledged[i] = -1;

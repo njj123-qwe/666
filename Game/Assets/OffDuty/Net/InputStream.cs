@@ -9,10 +9,14 @@ namespace OffDuty.Net
     // losing half a step or breaking a long hold. No sample is ever replayed.
     internal sealed class InputStream
     {
-        // A resize or the first heavy scene can stall a host for 600 ms.
-        // Bound this real-time receiving window separately from the bridge's
-        // one-step inbox. Even a full window cannot move or charge twice.
+        // A resize, shader compile or heavy scene can stall a host for several
+        // seconds. Coalesce redundant samples above Backlog while preserving
+        // all button edges and latest axes, and enforce a stall-aware rate
+        // guard so single-frame floods still fail closed.
         private const int Backlog = 40;
+        private const int MaxEdgeBacklog = 200;
+        private const int MaxBurst = 600;
+        private const int RefillPerSecond = 65;
         private const int RecoveryWindow = 12;
         private readonly List<PlayerIntent> samples = new List<PlayerIntent>(Backlog);
         private int nextPose;
@@ -21,10 +25,48 @@ namespace OffDuty.Net
         private PlayerIntent.ButtonHistory beforeCut;
         private int gaps, minimumView;
         private bool waitForRelease, readNextPose;
+        private double tokens = Backlog;
+        private long lastPumpMs = -1;
+        private bool rateLimited;
+
+        internal InputStream() { }
+
+        internal InputStream(long startMs)
+        {
+            rateLimited = true;
+            lastPumpMs = startMs;
+        }
+
+        internal void BeginPump(long nowMs)
+        {
+            rateLimited = true;
+            if (lastPumpMs < 0)
+            {
+                lastPumpMs = nowMs;
+                tokens = Backlog;
+                return;
+            }
+            long dt = Math.Max(0, nowMs - lastPumpMs);
+            lastPumpMs = nowMs;
+            if (dt > 10000) dt = 10000;
+            double refill = dt * (RefillPerSecond / 1000.0);
+            // Only raise the burst ceiling above Backlog when the host actually
+            // stalled between Pumps. Under normal 50 Hz pumping, steady-state
+            // tokens stay bounded at Backlog so a single-frame flood disconnects.
+            double cap = dt >= 100 ? Math.Min(MaxBurst, Backlog + refill) : Backlog;
+            if (tokens < cap) tokens = Math.Min(cap, tokens + refill);
+            else if (dt > 0 && tokens > Backlog)
+                tokens = Math.Max(Backlog, tokens - dt * 0.2);
+        }
 
         internal bool Accept(PlayerIntent command, HostBridge bridge)
         {
             if (command.Sequence <= highest) return true;
+            if (rateLimited)
+            {
+                if (tokens < 1.0) return false;
+                tokens -= 1.0;
+            }
             highest = command.Sequence;
             if (command.Cancel)
             {
@@ -38,9 +80,69 @@ namespace OffDuty.Net
                     return true;
                 command = Release(command);
             }
-            if (samples.Count == Backlog) return false;
             samples.Add(command);
+            if (samples.Count > Backlog) Compact();
             return true;
+        }
+
+        private void Compact()
+        {
+            for (int i = 0; i + 1 < nextPose; ++i)
+            {
+                var a = samples[i];
+                var b = samples[i + 1];
+                if (a.UseHeld == b.UseHeld && a.RecoverHeld == b.RecoverHeld && a.Brake == b.Brake)
+                {
+                    samples.RemoveAt(i);
+                    --nextPose;
+                    return;
+                }
+            }
+            if (FoldIdlePair(false) || FoldIdlePair(true)) return;
+            if (samples.Count <= MaxEdgeBacklog) return;
+            int index = nextPose < samples.Count - 1 ? nextPose : 0;
+            if (index < nextPose)
+            {
+                samples.RemoveAt(index);
+                --nextPose;
+                return;
+            }
+            var first = samples[index];
+            var second = samples[index + 1];
+            second.YawDelta = (first.YawDelta + second.YawDelta) % (2 * Math.PI);
+            second.PitchDelta = Math.Max(-2 * Math.PI, Math.Min(2 * Math.PI, first.PitchDelta + second.PitchDelta));
+            second.LiftPressed |= first.LiftPressed;
+            second.SlidePressed |= first.SlidePressed;
+            second.Kit |= first.Kit;
+            if (!second.GrabPressed && !second.GrabReleased)
+            {
+                second.GrabPressed = first.GrabPressed;
+                second.GrabReleased = first.GrabReleased;
+                if (second.GrabPressed) second.GrabHeld = true;
+                else if (second.GrabReleased) second.GrabHeld = false;
+            }
+            samples[index + 1] = second;
+            samples.RemoveAt(index);
+        }
+
+        private bool FoldIdlePair(bool allowRecover)
+        {
+            for (int i = nextPose; i + 1 < samples.Count; ++i)
+            {
+                var a = samples[i];
+                var b = samples[i + 1];
+                if (a.HasEdge || b.HasEdge) continue;
+                if (!allowRecover && a.RecoverHeld) continue;
+                if (a.UseHeld != b.UseHeld || a.RecoverHeld != b.RecoverHeld || a.Brake != b.Brake ||
+                    a.GrabHeld != b.GrabHeld || a.TapMode != b.TapMode || a.MissingPose != b.MissingPose)
+                    continue;
+                b.YawDelta = (a.YawDelta + b.YawDelta) % (2 * Math.PI);
+                b.PitchDelta = Math.Max(-2 * Math.PI, Math.Min(2 * Math.PI, a.PitchDelta + b.PitchDelta));
+                samples[i + 1] = b;
+                samples.RemoveAt(i);
+                return true;
+            }
+            return false;
         }
 
         internal static bool LetGo(PlayerIntent input)

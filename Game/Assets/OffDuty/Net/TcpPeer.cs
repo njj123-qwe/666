@@ -91,7 +91,9 @@ namespace OffDuty.Net
         {
             if (Closed) return;
             long now = clock.ElapsedMilliseconds;
-            int timeout = activePlayer ? 1300 : 3000;
+            // Active peers on the host time out in 1.3 s for timely handoff.
+            // A joined guest tolerates a multi-second host stall before dropping.
+            int timeout = activePlayer ? 1300 : client && Slot != 0 ? 6000 : 3000;
             try
             {
                 if (!connected)
@@ -104,7 +106,9 @@ namespace OffDuty.Net
                     }
                     connected = true;
                 }
-                for (int i = 0; i < 64 && socket.Poll(0, SelectMode.SelectRead); ++i)
+                // Each framed packet takes two Receive iterations (length prefix + body).
+                // Allow draining up to 512 packets in one Pump after a multi-second stall.
+                for (int i = 0; i < 1024 && socket.Poll(0, SelectMode.SelectRead); ++i)
                 {
                     int prefix = received == 0 || incoming[0] != Wire.Extended ? 1 : 3;
                     int size = received < prefix ? 0 : prefix == 1 ? incoming[0] : incoming[1] | incoming[2] << 8;
