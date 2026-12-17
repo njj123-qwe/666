@@ -34,7 +34,7 @@ namespace OffDuty.Desktop
             var sim=game.Session.Simulation;
             var settings=game.Settings;
             cast.CollectorLevel=game.Tower?StampBook.Level(game.AlbumMask):0;
-            var layout=new MenuLayout(game.Page,width,height,game.Room!=null && game.Room.IsHost);
+            var layout=new MenuLayout(game.Page,width,height,game.Room!=null && game.Room.IsHost,game.SettingsTab);
             if(game.Room!=null && game.Room.View!=null)
             {
                 var room=game.Room;

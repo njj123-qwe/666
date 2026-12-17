@@ -10,8 +10,52 @@ namespace OffDuty.Desktop
         private readonly string clientDir;
         public readonly ClientSettings Client;
         private bool clientDirty;
+        internal int SettingsTab { get; private set; }
+        internal int ActiveMsaa { get; set; }
         internal bool SmoothRender { get; set; }
         internal double RenderFraction { get { return Room != null ? roomClock.Fraction : clock.Fraction; } }
+
+        internal void ToggleFullscreen()
+        {
+            Client.BorderlessFullscreen = !Client.BorderlessFullscreen;
+            clientDirty = true;
+            Save();
+        }
+
+        private void SyncSettingsTab()
+        {
+            if (Page != GamePage.Settings) return;
+            if (Selection <= 6) SettingsTab = 0;
+            else if (Selection <= 11) SettingsTab = 1;
+        }
+
+        private void SwitchSettingsTab(int tab)
+        {
+            tab = tab <= 0 ? 0 : 1;
+            if (SettingsTab == tab) return;
+            SettingsTab = tab;
+            Select(tab == 0 ? 0 : 7);
+        }
+
+        private void AdjustClientSetting(int index, int direction)
+        {
+            switch (index)
+            {
+                case 7: Client.InvertY = !Client.InvertY; break;
+                case 8: Client.ToggleOverlays = !Client.ToggleOverlays; break;
+                case 9: Client.BorderlessFullscreen = !Client.BorderlessFullscreen; break;
+                case 10: Client.VSync = !Client.VSync; break;
+                case 11:
+                    int s = Client.MsaaSamples;
+                    Client.MsaaSamples = direction >= 0
+                        ? (s == 0 ? 2 : s == 2 ? 4 : 0)
+                        : (s == 0 ? 4 : s == 4 ? 2 : 0);
+                    break;
+                default: return;
+            }
+            clientDirty = true;
+            Mixer.Select(true);
+        }
 
         private long prevRound;
         private int prevTick = -1;

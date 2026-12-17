@@ -12,7 +12,8 @@ namespace OffDuty.Desktop
         private GameFlow flow;
         private double time;
         private static readonly string[] OptionNames={
-            "水平视野","鼠标灵敏度","抓取方式","减少动态","音量","静音","字幕"
+            "水平视野","鼠标灵敏度","抓取方式","减少动态","音量","静音","字幕",
+            "反转 Y 轴","地图与图鉴按键","无边框全屏","垂直同步","抗锯齿"
         };
 
         internal MenuDisplay(Canvas3D g,Canvas3D.Texture logo):base(g) {this.logo=logo;}
@@ -219,9 +220,19 @@ namespace OffDuty.Desktop
         {
             PaperSheet(285,27,710,633,Ink);
             Type("设置",326,84,33,White,0);
-            Type("方向键调整    Enter 选择    Esc 返回",952,86,17,Paper,1);
+            for(int t=0;t<2;++t)
+            {
+                var r=MenuLayout.SettingsTabRect(t);
+                bool activeTab=flow.SettingsTab==t;
+                Box(r.X,r.Y,r.Width,r.Height,activeTab?Gold:0x1b4f56,11);
+                Type(t==0?"基础":"画面与操作",r.X+r.Width*.5,r.Y+r.Height*.5,19,activeTab?Ink:Paper);
+            }
+            Type("方向键调整  Esc 返回",962,84,16,Paper,1);
             var p=flow.Settings;
-            for(int i=0;i<7;i++)
+            var c=flow.Client;
+            int start=flow.SettingsTab==0?0:7;
+            int end=flow.SettingsTab==0?7:12;
+            for(int i=start;i<end;i++)
             {
                 var b=layout.Item(i);
                 bool on=flow.Selection==i;
@@ -247,17 +258,31 @@ namespace OffDuty.Desktop
                     Tri(x-34,y,x-24,y-7,x-24,y+7,fg);
                     Tri(x+w+34,y,x+w+24,y-7,x+w+24,y+7,fg);
                 }
+                else if(i==11)
+                {
+                    string quality=c.MsaaSamples==0?"关":c.MsaaSamples+"×";
+                    bool pendingRestart=c.MsaaSamples!=flow.ActiveMsaa;
+                    if(pendingRestart) Type("重启生效",735,y,16,on?Gold:0x9b4332,1);
+                    Tri(765,y,775,y-7,775,y+7,fg);
+                    Type(quality,835,y,21,fg);
+                    Tri(905,y,895,y-7,895,y+7,fg);
+                }
                 else
                 {
-                    bool toggle=i==2?p.TapMode:i==3?p.ReducedMotion:i==5?p.Muted:p.Subtitles;
-                    string label=i==2?(toggle?"点按切换":"按住拖动"):toggle?"开":"关";
+                    bool toggle=i==2?p.TapMode:i==3?p.ReducedMotion:i==5?p.Muted:i==6?p.Subtitles:
+                        i==7?c.InvertY:i==8?c.ToggleOverlays:i==9?c.BorderlessFullscreen:c.VSync;
+                    string label=i==2?(toggle?"点按切换":"按住拖动"):
+                        i==8?(toggle?"按键切换":"按住显示"):toggle?"开":"关";
+                    if(i==9) Type("Alt+Enter / F11",775,y,15,on?Paper:0x476665,1);
                     Type(label,842,y,20,fg,1);
                     Box(870,y-14,57,28,toggle?0x10867c:0x728785,14);
                     Disk(884+(toggle?29:0),y,10,toggle?Green:White);
                 }
             }
-            Button(7,"恢复默认","repeat");
-            Button(8,"完成","back");
+            if(flow.SettingsTab==1)
+                Type("向下或点击页签可在「基础」与「画面与操作」之间切换",640,498,16,0x476665);
+            Button(12,"恢复默认","repeat");
+            Button(13,"完成","back");
             string vote=flow.Room==null?"":flow.Room.MenuVote;
             Type(vote.Length>0?vote:flow.Tower?"右键攻击或滑送   ·   1 / 2 换装   ·   G 道具   ·   B 收藏册":
                 "左键抓放    ·    空格刹车    ·    E 互动    ·    长按 R 扶正推车",640,636,

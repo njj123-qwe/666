@@ -73,6 +73,7 @@ namespace OffDuty.Desktop
             this.profile=profile;
             clientDir=ClientSettings.ProfileDirectory(profile);
             Client=ClientSettings.Load(clientDir);
+            ActiveMsaa=Client.MsaaSamples;
             Mixer=mixer;
             Settings=profile.Load();
             Mixer.Apply(Settings);
@@ -455,7 +456,7 @@ namespace OffDuty.Desktop
             else if(key==Keys.Left || key==Keys.Right)
             {
                 int sign=key==Keys.Right?1:-1;
-                if(Page==GamePage.Settings && Selection<7) Adjust(sign);
+                if(Page==GamePage.Settings && Selection<12) Adjust(sign);
                 else Select((Selection+sign+count)%count);
             }
         }
@@ -464,6 +465,7 @@ namespace OffDuty.Desktop
         {
             if(index==Selection) return;
             Selection=index;
+            SyncSettingsTab();
             Mixer.Select(false);
         }
 
@@ -483,8 +485,8 @@ namespace OffDuty.Desktop
                     else Leave(GamePage.Door);
                     break;
                 case GamePage.Settings:
-                    if(Selection==8) CloseSettings();
-                    else if(Selection==7) {Settings.Reset();Changed();}
+                    if(Selection==13) CloseSettings();
+                    else if(Selection==12) {Settings.Reset();Client.Reset();clientDirty=true;Changed();}
                     else Adjust(1);
                     break;
                 case GamePage.Results:
@@ -498,6 +500,7 @@ namespace OffDuty.Desktop
         private void ShowSettings()
         {
             returnFocus=Selection;
+            SettingsTab=0;
             Switch(GamePage.Settings);
             Mixer.Select(true);
         }
@@ -532,6 +535,7 @@ namespace OffDuty.Desktop
 
         private void Adjust(int direction)
         {
+            if(Selection>=7 && Selection<=11) { AdjustClientSetting(Selection,direction); return; }
             switch(Selection)
             {
                 case 0:Settings.HorizontalFov+=direction*5;break;
@@ -563,7 +567,7 @@ namespace OffDuty.Desktop
         public void Pointer(int x,int y,int width,int height)
         {
             if(!focused || Playing || Exiting || AlbumOpen) return;
-            var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost);
+            var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost,SettingsTab);
             OnLesson=Tower && !PracticeOnly && layout.OnRehearsal(x,y);
             if(dragging) {Drag(layout.LocalX(x));return;}
             int next=layout.Hit(x,y);
@@ -576,9 +580,10 @@ namespace OffDuty.Desktop
             if(Playing) {Key(Keys.LButton,held);return;}
             if(!held) down.Remove(Keys.LButton);
             if(AlbumOpen) return;
-            var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost);
+            var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost,SettingsTab);
             bool lesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
-            int next=lesson?-2:layout.Hit(x,y);
+            int tab=Page==GamePage.Settings?layout.SettingsTabAt(x,y):-1;
+            int next=lesson?-2:tab>=0?-3-tab:layout.Hit(x,y);
             if(held)
             {
                 if(!down.Add(Keys.LButton)) return;
@@ -595,6 +600,7 @@ namespace OffDuty.Desktop
             pressed=-1;
             if(dragging) {dragging=false; Drag(layout.LocalX(x));Mixer.Select(true);return;}
             if(lesson && from==next) {Key(Keys.V,true); Key(Keys.V,false); return;}
+            if(tab>=0 && from==next) {SwitchSettingsTab(tab); return;}
             if(next!=from || next<0) return;
             if(Page==GamePage.Settings && (next==0 || next==1 || next==4))
                 Adjust(layout.LocalX(x)<MenuLayout.BarX?-1:1);
