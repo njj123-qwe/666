@@ -87,7 +87,7 @@ namespace OffDuty.Desktop
             Raw raw;
             if(GetRawInputData(message,0x10000003,out raw,ref size,24)!=48 || raw.Type!=0) return;
             absolute=(raw.Flags&1)!=0;
-            if(!absolute) game.Look(raw.Dx,raw.Dy);
+            if(!absolute) game.LookRaw(raw.Dx,raw.Dy);
         }
 
         internal void Sample(GameFlow game)
@@ -96,7 +96,7 @@ namespace OffDuty.Desktop
             if(!locked || relative && !absolute || !game.Playing || !Foreground) return;
             Point next=Cursor.Position;
             if(next==last) return;
-            game.Look(next.X-last.X,next.Y-last.Y);
+            game.LookRaw(next.X-last.X,next.Y-last.Y);
             Centre();
         }
 

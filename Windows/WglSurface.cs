@@ -12,7 +12,10 @@ namespace OffDuty.Desktop
         private readonly IntPtr window;
         private IntPtr dc, context;
         private readonly int thread = Thread.CurrentThread.ManagedThreadId;
+        private SwapIntervalProc swapInterval;
+        private int currentSwapInterval = -1;
         public readonly int DepthBits, ColorBits, Samples;
+        internal bool HasSwapControl { get { return swapInterval != null; } }
 
         [StructLayout(LayoutKind.Explicit, Size = 40)]
         private struct PixelFormat
@@ -46,6 +49,9 @@ namespace OffDuty.Desktop
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         private delegate bool ChooseFormat(IntPtr dc, int[] attributes, IntPtr floatAttributes,
             uint capacity, out int format, out uint count);
+
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate bool SwapIntervalProc(int interval);
 
         // WGL can only discover a multisampled format with an active driver.
         // Never set the actual window's pixel format twice. A private hidden DC
@@ -128,6 +134,9 @@ namespace OffDuty.Desktop
                 if (renderer != IntPtr.Zero || version != IntPtr.Zero)
                     ClientLog.LastGpuInfo = (renderer == IntPtr.Zero ? "?" : Marshal.PtrToStringAnsi(renderer))
                         + " / GL " + (version == IntPtr.Zero ? "?" : Marshal.PtrToStringAnsi(version));
+                IntPtr swapPtr = wglGetProcAddress("wglSwapIntervalEXT");
+                if (swapPtr.ToInt64() < -1 || swapPtr.ToInt64() > 3)
+                    swapInterval = (SwapIntervalProc)Marshal.GetDelegateForFunctionPointer(swapPtr, typeof(SwapIntervalProc));
                 if (candidate!=0)
                 {
                     glGetIntegerv(0x80a9,out Samples); // GL_SAMPLES
@@ -148,6 +157,20 @@ namespace OffDuty.Desktop
             CheckThread();
             if (context == IntPtr.Zero) throw new ObjectDisposedException("WglSurface");
             if (wglGetCurrentContext() != context && !wglMakeCurrent(dc, context)) throw new Win32Exception();
+        }
+
+        internal bool SetVSync(bool enabled)
+        {
+            if (swapInterval == null || context == IntPtr.Zero) return false;
+            int want = enabled ? 1 : 0;
+            if (currentSwapInterval == want) return true;
+            Activate();
+            if (swapInterval(want))
+            {
+                currentSwapInterval = want;
+                return true;
+            }
+            return false;
         }
 
         public void Present()

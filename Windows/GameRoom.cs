@@ -206,8 +206,10 @@ namespace OffDuty.Desktop
             if (Room.Frame == null || Page == GamePage.Results) return;
             ObserveRoom();
             int steps = roomClock.Advance(elapsed);
+            if (roomClock.Fraction > 0) sawFraction = true;
             for (int i = 0; i < steps && Page != GamePage.Results && !Room.Closed; ++i)
             {
+                if (Room.IsHost) CapturePrevRoom(Room.Frame);
                 int slot = Room.Slot;
                 long round = Room.Frame.State.RoundId;
                 ++sequence;

@@ -40,14 +40,17 @@ namespace OffDuty.Desktop
                 var room=game.Room;
                 var frame=room.View;
                 int slot=room.Slot;
-                var player=frame.People[slot];
-                var view=new View(player,settings.HorizontalFov);
-                DrawWorld(width,height,frame.State,frame.Effects,frame.Cart,frame.People,frame.Riders,
+                View view;
+                CartBody cart;
+                PlayerBody[] people;
+                PassengerBody[] riders;
+                game.PrepareRoomRender(frame,slot,room.IsHost,out view,out cart,out people,out riders);
+                DrawWorld(width,height,frame.State,frame.Effects,cart,people,riders,
                     view,slot,settings.ReducedMotion);
                 if(game.Page==GamePage.Playing)
                 {
-                    hud.Paint(frame.State,frame.Effects,frame.Cart,player,slot,settings,game.Hints,false,game,
-                        frame.People,frame.Riders);
+                    hud.Paint(frame.State,frame.Effects,cart,people[slot],slot,settings,game.Hints,false,game,
+                        people,riders);
                     return;
                 }
             }
@@ -61,15 +64,17 @@ namespace OffDuty.Desktop
             }
             else
             {
-                var player=sim.Player(0);
-                var view=new View(player,settings.HorizontalFov);
-                var pose=scene.Draw(width,height,sim,view,0,settings.ReducedMotion);
-                cast.Draw(sim,pose,0,settings.ReducedMotion);
-                hud.Ride(player,sim.Effects,settings.ReducedMotion);
+                View view;
+                CartBody cart;
+                PlayerBody[] people;
+                PassengerBody[] riders;
+                game.PrepareSoloRender(sim,out view,out cart,out people,out riders);
+                DrawWorld(width,height,sim.Current,sim.Effects,cart,people,riders,
+                    view,0,settings.ReducedMotion);
                 if(game.Page==GamePage.Playing)
                 {
-                    hud.Paint(sim.Current,sim.Effects,sim.Cart,player,0,settings,game.Hints,
-                        game.Session.Shift.Practice,game);
+                    hud.Paint(sim.Current,sim.Effects,cart,people[0],0,settings,game.Hints,
+                        game.Session.Shift.Practice,game,people,riders);
                     return;
                 }
             }

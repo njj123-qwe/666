@@ -71,6 +71,8 @@ namespace OffDuty.Desktop
             PracticeOnly=practiceOnly;
             Session=new LocalSession(deck);
             this.profile=profile;
+            clientDir=ClientSettings.ProfileDirectory(profile);
+            Client=ClientSettings.Load(clientDir);
             Mixer=mixer;
             Settings=profile.Load();
             Mixer.Apply(Settings);
@@ -90,6 +92,7 @@ namespace OffDuty.Desktop
             Seconds=0;
             clock.Reset();
             input.Clear();
+            ResetRenderHistory();
         }
 
         private void Open()
@@ -175,10 +178,12 @@ namespace OffDuty.Desktop
             if(Page==GamePage.Reopen && Seconds>=.3-1e-8) {Open();return;}
             if(!Playing) return;
             int steps=clock.Advance(elapsed);
+            if(clock.Fraction>0) sawFraction=true;
             for(int i=0;i<steps && Playing;++i)
             {
                 var sim=Session.Simulation;
                 var before=sim.Current;
+                CapturePrevSolo(sim);
                 commands[0]=input.Read(before.RoundId,0,before.Tick+1,Settings.TapMode);
                 Session.Tick(commands);
                 Present(before);
@@ -265,6 +270,7 @@ namespace OffDuty.Desktop
                     grabPending=false;
                     pendingSlide=0;
                     slide=launched=false;
+                    ResetRenderHistory();
                 }
             }
             // Only a local simulation sees the exact step before the click.
@@ -343,7 +349,7 @@ namespace OffDuty.Desktop
 
         public void Look(int dx,int dy)
         {
-            if(Playing && !riding && !AlbumOpen) input.Look(dx,dy,Settings.Sensitivity);
+            if(Playing && !riding && !AlbumOpen) input.Look(dx,dy,Settings.Sensitivity,Client.InvertY);
         }
 
         public void Key(Keys key,bool held)
@@ -492,6 +498,12 @@ namespace OffDuty.Desktop
         internal void Save()
         {
             if(profile.Album.Unsaved && profile.Album.Mask!=0) profile.Album.Save();
+            if(clientDirty)
+            {
+                bool ok=ClientSettings.Save(clientDir,Client);
+                if(!ok) SaveFailed=true;
+                clientDirty=!ok;
+            }
             if(!dirty) return;
             SaveFailed=!profile.Save(Settings);
             dirty=SaveFailed;

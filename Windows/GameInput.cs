@@ -7,11 +7,18 @@ namespace OffDuty.Desktop
     // One buffer for the current player. Clear on every change of focus or input context.
     public sealed class GameInput
     {
+        internal const double StandardGain = .0025;
+        internal const double MouseGain = .0018;
+        internal const double PitchLimit = 1.22;
+
         private IntentBuffer pending=new IntentBuffer();
         private IntentBuffer grip=new IntentBuffer();
+        private double pendingYaw, pendingPitch;
         private bool w,a,s,d;
         private bool release;
         public bool MouseHeld {get;private set;}
+        internal double PendingYaw {get{return pendingYaw;}}
+        internal double PendingPitch {get{return pendingPitch;}}
 
         public void Clear(bool releaseHeld=false)
         {
@@ -22,6 +29,7 @@ namespace OffDuty.Desktop
         internal void ClearExceptGrip()
         {
             pending=new IntentBuffer();
+            pendingYaw=pendingPitch=0;
             w=a=s=d=false;
         }
 
@@ -58,14 +66,33 @@ namespace OffDuty.Desktop
             pending.Strafe=(d?1:0)-(a?1:0);
         }
 
+        private void AccumulateLook(double yawDelta,double pitchDelta)
+        {
+            pendingYaw+=yawDelta;
+            pendingPitch+=pitchDelta;
+            pending.Look(yawDelta,pitchDelta);
+        }
+
         public void Look(int dx,int dy,int sensitivity)
         {
-            double gain=.0025*sensitivity/100;
-            pending.Look(dx*gain,dy*-gain);
+            Look(dx,dy,sensitivity,false);
+        }
+
+        internal void Look(int dx,int dy,int sensitivity,bool invertY)
+        {
+            double gain=StandardGain*sensitivity/100;
+            AccumulateLook(dx*gain,dy*(invertY?gain:-gain));
+        }
+
+        internal void LookRaw(int dx,int dy,int sensitivity,bool invertY)
+        {
+            double gain=MouseGain*sensitivity/100;
+            AccumulateLook(dx*gain,dy*(invertY?gain:-gain));
         }
 
         public PlayerIntent Read(long round,int slot,int sequence,bool tap)
         {
+            pendingYaw=pendingPitch=0;
             if(release)
             {
                 // Reach handles tap and hold differently. A real release here
