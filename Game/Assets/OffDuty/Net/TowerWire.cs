@@ -11,6 +11,9 @@ namespace OffDuty.Net
     // ownership and pose format. No shift, ticket, future map or bag is needed.
     internal sealed class TowerWire
     {
+        internal const int MaxFeedback = 200;
+        internal const int ChairEntryBytes = 5;
+        internal const int FeedbackEntryBytes = 6;
         private static readonly string[] Notices = { null, "", LiftRide.Outside, LiftRide.Occupied,
             LiftRide.Loaded, LiftRide.Recovering, LiftRide.Gripping, LiftRide.Moving, LiftRide.Blocked };
         private readonly FloorMap[] maps = new FloorMap[4];
@@ -143,28 +146,64 @@ namespace OffDuty.Net
             ViewWire.Require(p.SlideMetres >= 0);
         }
 
+        private static void WriteFeedbackEntry(BinaryWriter w, int tick, ToyFeedback e)
+        {
+            w.Write((byte)((int)e.Kind << 4 | Array.IndexOf(Wire.Targets, e.Id)));
+            w.Write((byte)Math.Max(0, Math.Min(byte.MaxValue, tick - e.Tick)));
+            w.Write((byte)(e.Floor << 2 | (e.Pad + 1)));
+            w.Write((byte)((e.Sender + 1) << 3 | (e.Catcher + 1)));
+            w.Write((ushort)e.SlideTick);
+        }
+
         // Two separate sets. A self-catch changes the pose, but deliberately
         // does not count as a team highlight. Keep the 40-step feedback tail
         // intact even when the renderer skips several messages in one pump.
         internal static void WriteActions(BinaryWriter w, OfficeEffects fx)
         {
-            w.Write((byte)fx.ChairActions.Count);
-            foreach (var edge in fx.ChairActions)
+            var chairs = fx.ChairActions;
+            long spareChairs = Wire.MaxView + 3 - w.BaseStream.Position - 2;
+            int maxChairs = spareChairs <= 0 ? 0 : (int)Math.Min(4, spareChairs / ChairEntryBytes);
+            int chairCount = Math.Min(chairs.Count, maxChairs);
+            w.Write((byte)chairCount);
+            for (int i = 0; i < chairCount; ++i)
             {
+                var edge = chairs[i];
                 ViewWire.Id(w, edge.Id);
                 w.Write((byte)edge.Sender);
                 w.Write((byte)(edge.Catcher + 1));
                 w.Write((ushort)edge.SlideTick);
             }
-            w.Write(checked((byte)fx.Tower.Feedback.Count));
-            foreach (var e in fx.Tower.Feedback)
+            var feedback = fx.Tower.Feedback;
+            long spareFeedback = Wire.MaxView + 3 - w.BaseStream.Position - 1;
+            int maxByBytes = spareFeedback <= 0 ? 0 : (int)Math.Min(MaxFeedback, spareFeedback / FeedbackEntryBytes);
+            int limit = Math.Min(MaxFeedback, maxByBytes);
+            if (feedback.Count <= limit)
             {
-                w.Write((byte)((int)e.Kind << 4 | Array.IndexOf(Wire.Targets, e.Id)));
-                w.Write((byte)(fx.Tick - e.Tick));
-                w.Write((byte)(e.Floor << 2 | (e.Pad + 1)));
-                w.Write((byte)((e.Sender + 1) << 3 | (e.Catcher + 1)));
-                w.Write((ushort)e.SlideTick);
+                w.Write((byte)feedback.Count);
+                for (int i = 0; i < feedback.Count; ++i) WriteFeedbackEntry(w, fx.Tick, feedback[i]);
+                return;
             }
+            // Degrade gracefully instead of overflowing byte or MaxView: truncate
+            // excess feedback while retaining current-tick chair action entries.
+            var required = new List<ToyFeedback>(4);
+            for (int i = 0; i < feedback.Count; ++i)
+            {
+                var e = feedback[i];
+                if (e.Tick == fx.Tick && (e.Kind == ToyCue.Launch || e.Kind == ToyCue.Catch))
+                    required.Add(e);
+            }
+            var kept = new List<ToyFeedback>(limit);
+            int prefixLimit = Math.Max(0, limit - required.Count);
+            for (int i = 0; i < feedback.Count && kept.Count < prefixLimit; ++i)
+            {
+                var e = feedback[i];
+                if (e.Tick == fx.Tick && (e.Kind == ToyCue.Launch || e.Kind == ToyCue.Catch)) continue;
+                kept.Add(e);
+            }
+            for (int i = 0; i < required.Count && kept.Count < limit; ++i)
+                kept.Add(required[i]);
+            w.Write((byte)kept.Count);
+            for (int i = 0; i < kept.Count; ++i) WriteFeedbackEntry(w, fx.Tick, kept[i]);
         }
 
         private static PassengerBody Find(PassengerBody[] riders, string id)
@@ -212,7 +251,7 @@ namespace OffDuty.Net
         private ReadOnlyCollection<ToyFeedback> ReadFeedback(BinaryReader r, Snapshot state,
             PassengerBody[] riders, int players, List<ChairAction> chairs, RoomFrame previous)
         {
-            int count = ViewWire.Byte(r, 200);
+            int count = ViewWire.Byte(r, MaxFeedback);
             var prior = previous == null ? TowerState.NoFeedback : previous.Effects.Tower.Feedback;
             int first = 0;
             while (first < prior.Count && state.Tick - prior[first].Tick >= OfficeEffects.KeepTicks) ++first;

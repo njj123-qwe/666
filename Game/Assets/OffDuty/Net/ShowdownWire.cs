@@ -9,6 +9,8 @@ namespace OffDuty.Net
     // into the host. Unknown floors do not occupy a record in the stream.
     internal static class ShowdownWire
     {
+        internal const int ShotEntryBytes = 12;
+
         private static void Put(BinaryWriter w, PlanPoint p)
         {
             w.Write((short)Math.Round(p.X * 100));
@@ -146,8 +148,12 @@ namespace OffDuty.Net
                 w.Write((byte)d.Victim);
                 Put(w, d.ClashHere);
             }
-            w.Write((byte)a.ShotCount);
-            for (int i = 0; i < a.ShotCount; ++i)
+            // Reserve 3 bytes for shotCount + TowerWire chairCount + feedbackCount.
+            long spare = Wire.MaxView + 3 - w.BaseStream.Position - 3;
+            int maxByBytes = spare <= 0 ? 0 : (int)Math.Min(ShowdownFrame.Limit, spare / ShotEntryBytes);
+            int shotCount = Math.Min(a.ShotCount, Math.Min(ShowdownFrame.Limit, maxByBytes));
+            w.Write((byte)shotCount);
+            for (int i = 0; i < shotCount; ++i)
             {
                 var p = a.Shot(i);
                 w.Write((byte)p.Floor); w.Write((byte)p.Owner); w.Write((byte)p.Weapon);

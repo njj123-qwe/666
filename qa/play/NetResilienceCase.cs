@@ -19,6 +19,7 @@ namespace OffDuty.Play.Tests
             InputStreamCoalescesAcrossStallWithoutDroppingEdges();
             HostThreeSecondTcpStallKeepsPeersAndEdges();
             HostLeftDeliversFinalFrameAcrossClassicAndTower();
+            WorstCaseViewFrameFitsWithHeadroomAndDegradesGracefully();
         }
 
         private static Route OpenVoteForTwo()
@@ -315,6 +316,177 @@ namespace OffDuty.Play.Tests
                 Check.Eq("房主已关闭房间，本局结束", guest.Error);
                 Console.WriteLine("OK HostLeft final frame delivered over TCP in both classic (with +1250 ExtraTicks) and tower (mid-lift)");
             }
+        }
+
+        private static RoomFrame BuildWorstCaseTowerFrame(int feedbackCount)
+        {
+            const int players = 4;
+            const int tick = 500;
+            var floorNums = new[] { 23, 3, 8, 16 };
+            var maps = new FloorMap[4];
+            for (int f = 0; f < 4; ++f)
+            {
+                var main = TowerFloor.MainFor(floorNums[f]);
+                var second = main == ToyKind.Sofa ? ToyKind.Fan : ToyKind.Sofa;
+                maps[f] = DepartmentLayout.Build(new TowerFloor(floorNums[f], 0, 1, second, 1), true);
+            }
+            var people = new PlayerBody[players];
+            var playerFloors = new[] { 0, 0, 1, 2 };
+            for (int i = 0; i < players; ++i)
+                people[i] = new PlayerBody {
+                    Floor = playerFloors[i], Position = new PlanPoint(12, 5),
+                    Velocity = new PlanPoint(.5, -.5), Yaw = .5, Pitch = -.2,
+                    RecoveryTicks = 10, LiftReason = LiftRide.Outside
+                };
+            var cart = new CartBody {
+                Floor = 0, Position = new PlanPoint(12, 12), Velocity = new PlanPoint(.5, 0),
+                Yaw = .2, YawRate = 1.0, Nudge = .1, Speed = 2.0, RecoveryCooldown = 10, RuleSpeed = 2.0
+            };
+            var riderIds = new[] { "A", "B", "C", "D", "N1", "N2", "N3" };
+            var riderFloors = new[] { 0, 1, 2, 3, 0, 1, 2 };
+            var riders = new PassengerBody[7];
+            var progress = new Dictionary<string, int>();
+            for (int i = 0; i < 7; ++i)
+            {
+                progress[riderIds[i]] = 10;
+                bool launchingNow = i == 0 || i == 1 || i == 2 || i == 4;
+                int slot = i == 0 ? 0 : i == 4 ? 1 : i == 1 ? 2 : i == 2 ? 3 : 0;
+                riders[i] = new PassengerBody {
+                    Id = riderIds[i], Active = true, Floor = riderFloors[i],
+                    Position = new PlanPoint(12, 10), Velocity = new PlanPoint(1, 0), Yaw = .3,
+                    Trait = Trait.Slacker, TraitAt = 450,
+                    RailAt = riderFloors[i] == 0 ? tick : 0,
+                    Detour = Detour.Meeting, DetourUntil = tick + 50,
+                    SlideTick = launchingNow ? tick : 480,
+                    SlideSlot = slot,
+                    SlideMetres = launchingNow ? 0 : 1.5
+                };
+            }
+            var kits = new StaffKit[players];
+            var strips = new TapeStrip[players];
+            for (int i = 0; i < players; ++i)
+            {
+                kits[i] = new StaffKit {
+                    Weapon = Weapon.Pan, Wear = Workwear.Gloves, Item = Supply.Coffee,
+                    Album = StampBook.Valid, FiredAt = 490, ReadyAt = 510, HurtAt = 480,
+                    GuardUntil = 600, RushUntil = 600, SlowUntil = 520, ArmorReady = 650,
+                    StoryAt = 495, HitAt = 492, FoundAt = 300, Story = Bulletin.Dash,
+                    RailAt = playerFloors[i] == 0 ? tick : 0
+                };
+                strips[i] = new TapeStrip {
+                    Floor = i, Until = tick + 200, Yaw = .25, Center = new PlanPoint(12, 12)
+                };
+            }
+            var rooms = new DepartmentState[4];
+            for (int f = 0; f < 4; ++f)
+            {
+                var snitch = new Manager {
+                    Maximum = 2 + players / 3, Health = 2, Attack = Strike.Report, Walking = true,
+                    Wakes = 200, WindUp = 460, Stunned = 450, Ready = 550, HitAt = 440, OutAt = 0, Impact = 400,
+                    Position = new PlanPoint(12, 12), Aim = new PlanPoint(12, 5), Yaw = .1
+                };
+                var boss = new Manager {
+                    Maximum = 6 + (players - 1) * 2, Health = 8, Attack = Strike.Seal, Walking = true,
+                    Wakes = 200, WindUp = 460, Stunned = 450, Ready = 550, HitAt = 440, OutAt = 0, Impact = 400,
+                    Position = new PlanPoint(12, 12), Aim = new PlanPoint(12, 5), Yaw = .2
+                };
+                var depBody = new Manager {
+                    Maximum = 3 + players / 3, Health = 3, Attack = Strike.Trick, Walking = true,
+                    Wakes = 200, WindUp = 460, Stunned = 450, Ready = 550, HitAt = 440, OutAt = 0, Impact = 400,
+                    Position = new PlanPoint(12, 12), Aim = new PlanPoint(12, 5), Yaw = .3
+                };
+                rooms[f] = new DepartmentState {
+                    Number = floorNums[f], Weapon = Weapon.Cannon, Item = Supply.Coffee,
+                    DoorTick = 300, FeatureAt = 420, ItemMask = 15, WeaponMask = 15,
+                    Wear = Workwear.Gloves, Spare = Supply.Bubble, LockerMask = 15, SpareMask = 15,
+                    EffectAt = 480, Effect = new PlanPoint(12, 10), ImpactAt = 485, Impact = new PlanPoint(12, 11),
+                    Snitch = snitch, Boss = boss,
+                    Left = new Deputy { Role = Role.Monitor, Until = 600, Body = depBody },
+                    Right = new Deputy { Role = Role.Overtime, Until = 600, Body = depBody },
+                    SignedAt = 400, Forged = true,
+                    ClashAt = 490, Clash = Mishap.Disguise, Instigator = Role.Boss, Victim = Role.Snitch,
+                    ClashHere = new PlanPoint(12, 12)
+                };
+            }
+            var shots = new PaperShot[ShowdownFrame.Limit];
+            for (int i = 0; i < shots.Length; ++i)
+                shots[i] = new PaperShot {
+                    Floor = i % 4, Owner = i % players, Weapon = Weapon.Pan, Pie = false,
+                    Born = tick - 5, Position = new PlanPoint(12, 12), Yaw = .1 * i
+                };
+            var showdown = new ShowdownFrame(kits, rooms, strips, shots, shots.Length, false);
+
+            var chairs = new List<ChairAction> {
+                new ChairAction(tick, riders[0], -1),
+                new ChairAction(tick, riders[4], -1),
+                new ChairAction(tick, riders[1], -1),
+                new ChairAction(tick, riders[2], -1)
+            };
+            var feedback = new List<ToyFeedback>(feedbackCount);
+            int filler = Math.Max(0, feedbackCount - chairs.Count);
+            // Spread valid Relay entries across the 39 ticks before 'tick', unique per (tick, id).
+            int created = 0;
+            for (int t = tick - (OfficeEffects.KeepTicks - 1); t < tick && created < filler; ++t)
+            {
+                for (int rIdx = 0; rIdx < 7 && created < filler; ++rIdx)
+                {
+                    feedback.Add(new ToyFeedback(ToyCue.Relay, t, riderFloors[rIdx], riderIds[rIdx], 0, 400, 0, -1));
+                    ++created;
+                }
+            }
+            foreach (var c in chairs)
+                feedback.Add(new ToyFeedback(ToyCue.Launch, tick, c.Floor, c.Id, -1, c.SlideTick, c.Sender, -1));
+
+            var stories = new List<string>();
+            for (int i = 0; i <= (int)RoundEvents.Story.Catch; ++i) stories.Add(RoundEvents.StoryText(i));
+            var incident = new IncidentState("W", "A", 400, tick, IncidentPhase.Warning, Effect.None);
+            var state = new Snapshot(777, tick, players, new List<int> { 0, 1, 2, 3 }, 0, RoundEnd.None,
+                0, 0, 0, false, false, new Dictionary<int, string>(), new string[] { null, null },
+                progress, new List<string>(), new List<string>(), stories, incident,
+                default(Slip), new Dictionary<string, ReturnState>());
+            var tower = new TowerState(maps, 15, new[] { 2, 2, 2, 1 }, riders, "A", feedback.AsReadOnly());
+            var fx = new OfficeEffects(state, "K", cart, riders, null, tower, chairs, showdown);
+            return new RoomFrame(state, fx, cart, people, riders, new[] { 10, 20, 30, 40 }, 15, 0);
+        }
+
+        private static void WorstCaseViewFrameFitsWithHeadroomAndDegradesGracefully()
+        {
+            // 1. Maximum legal protocol frame: 4p, 7 riders on chairs, 4 visited floors,
+            // 32 shots, 4 chair actions, 200 feedback entries, RailAt/Deputy/Clash.
+            var maxFrame = BuildWorstCaseTowerFrame(TowerWire.MaxFeedback);
+            byte[] packet = ViewWire.Write(maxFrame, new[] { 10, 20, 30, 40 });
+            int bodyLength = packet.Length - 3;
+            int headroom = Wire.MaxView - bodyLength;
+            Check.Eq(true, bodyLength <= Wire.MaxView && headroom >= 512,
+                "worst-case frame size " + bodyLength + " lacks headroom against MaxView=" + Wire.MaxView);
+            var body = new byte[bodyLength];
+            Buffer.BlockCopy(packet, 3, body, 0, bodyLength);
+            var decoded = ViewWire.Read(body, null);
+            Check.Eq(true, decoded != null, "worst-case tower frame failed to decode");
+            Check.Eq(4, decoded.People.Length);
+            Check.Eq(7, decoded.Riders.Length);
+            Check.Eq(ShowdownFrame.Limit, decoded.Effects.Showdown.ShotCount);
+            Check.Eq(4, decoded.Effects.ChairActions.Count);
+            Check.Eq(TowerWire.MaxFeedback, decoded.Effects.Tower.Feedback.Count);
+            Check.Eq(500, decoded.Effects.Showdown.Kit(0).RailAt);
+            Check.Eq(Mishap.Disguise, decoded.Effects.Showdown.Floor(0).Clash);
+            Check.Eq(Role.Monitor, decoded.Effects.Showdown.Floor(0).Left.Role);
+
+            // 2. Overflow resilience: 270 feedback entries (> 255 byte limit and > MaxFeedback 200)
+            // must degrade gracefully without throwing OverflowException or InvalidOperationException.
+            var overflowFrame = BuildWorstCaseTowerFrame(270);
+            Check.Eq(270, overflowFrame.Effects.Tower.Feedback.Count);
+            byte[] clampedPacket = ViewWire.Write(overflowFrame, new[] { 10, 20, 30, 40 });
+            int clampedLen = clampedPacket.Length - 3;
+            Check.Eq(true, clampedLen <= Wire.MaxView, "clamped frame exceeded MaxView: " + clampedLen);
+            var clampedBody = new byte[clampedLen];
+            Buffer.BlockCopy(clampedPacket, 3, clampedBody, 0, clampedLen);
+            var clampedDecoded = ViewWire.Read(clampedBody, null);
+            Check.Eq(true, clampedDecoded != null, "degraded overflow frame failed to decode");
+            Check.Eq(TowerWire.MaxFeedback, clampedDecoded.Effects.Tower.Feedback.Count);
+            Check.Eq(4, clampedDecoded.Effects.ChairActions.Count);
+            Console.WriteLine("OK worst-case 4p/7-rider/4-floor/32-shot/200-feedback frame: {0} bytes ({1} bytes headroom); 270-feedback overflow degraded cleanly",
+                bodyLength, headroom);
         }
     }
 }

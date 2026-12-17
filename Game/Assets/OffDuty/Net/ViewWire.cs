@@ -107,9 +107,12 @@ namespace OffDuty.Net
                     if (tower != null) TowerWire.WriteRider(w, p);
                 }
                 if (tower != null) { ShowdownWire.Write(w, sample.Effects); TowerWire.WriteActions(w, sample.Effects); }
-                if (buffer.Length > Wire.MaxView + 3) throw new InvalidOperationException("Office frame too large");
+                // Variable-length tails already clamp to Wire.MaxView; enforce a hard
+                // ceiling here so the host never crashes with an unhandled exception.
+                int total = (int)Math.Min(buffer.Length, Wire.MaxView + 3);
+                if (buffer.Length > total) buffer.SetLength(total);
                 buffer.Position = 1;
-                w.Write((ushort)(buffer.Length - 3));
+                w.Write((ushort)(total - 3));
                 return buffer.ToArray();
             }
         }
