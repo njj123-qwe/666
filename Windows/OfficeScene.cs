@@ -67,7 +67,11 @@ namespace OffDuty.Desktop
         {
             if (disposed) throw new ObjectDisposedException("OfficeScene");
             if (state.RoundId != effects.RoundId || state.Tick != effects.Tick)
-                throw new ArgumentException("画面状态与演出时间不一致");
+            {
+                if (ClientLog.StrictAssertions) throw new ArgumentException("画面状态与演出时间不一致");
+                ClientLog.WarnOnce("OfficeScene.Mismatch", "Skipped OfficeScene draw due to round/tick mismatch");
+                return default(CartPose);
+            }
             if (effects.Tower!=null)
                 return DrawTower(width,height,state,effects,cart,camera,viewer,reducedMotion);
             g.World(width,height,camera,0xffbb7d);

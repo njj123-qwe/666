@@ -13,10 +13,12 @@ namespace OffDuty.Desktop
         internal const int BarX=625, BarWidth=191;
 
         private readonly bool host;
+        private readonly int settingsTab;
 
-        internal MenuLayout(GamePage page,int width,int height,bool host=false)
+        internal MenuLayout(GamePage page,int width,int height,bool host=false,int settingsTab=0)
         {
             this.host=host;
+            this.settingsTab=settingsTab;
             Page=page;
             double minimum=page==GamePage.Door || page==GamePage.Reopen ? 1280 : 860;
             Scale=Math.Min(Math.Max(1,width)/minimum,Math.Max(1,height)/720.0);
@@ -35,10 +37,24 @@ namespace OffDuty.Desktop
                 case GamePage.Lan:
                 case GamePage.Join:
                 case GamePage.Pause:return 3;
-                case GamePage.Settings:return 9;
+                case GamePage.Settings:return 14;
                 case GamePage.Results:return 2;
                 default:return 0;
             }
+        }
+
+        internal static Rectangle SettingsTabRect(int tab)
+        {
+            return tab==0 ? new Rectangle(428,60,126,42) : new Rectangle(566,60,174,42);
+        }
+
+        internal int SettingsTabAt(int x,int y)
+        {
+            if(Page!=GamePage.Settings) return -1;
+            int localX=(int)LocalX(x), localY=(int)(y/Scale-Y);
+            if(SettingsTabRect(0).Contains(localX,localY)) return 0;
+            if(SettingsTabRect(1).Contains(localX,localY)) return 1;
+            return -1;
         }
 
         internal Rectangle Item(int i)
@@ -59,8 +75,9 @@ namespace OffDuty.Desktop
                     return i==2?new Rectangle(750,478,190,49):new Rectangle(340+i*314,548,286,62);
                 case GamePage.Pause:return new Rectangle(451,297+i*78,378,62);
                 case GamePage.Settings:
-                    return i<7 ? new Rectangle(320,135+i*53,640,50) :
-                        new Rectangle(320+(i-7)*330,544,310,64);
+                    if(i<7) return new Rectangle(320,135+i*53,640,50);
+                    if(i<12) return new Rectangle(320,135+(i-7)*66,640,58);
+                    return new Rectangle(320+(i-12)*330,544,310,64);
                 case GamePage.Results:return new Rectangle(328+i*328,544,296,64);
                 default:return Rectangle.Empty;
             }
@@ -76,8 +93,16 @@ namespace OffDuty.Desktop
         internal int Hit(int x,int y)
         {
             int localX=(int)LocalX(x),localY=(int)(y/Scale-Y);
-            for(int i=0;i<Count(Page,host);++i)
+            int total=Count(Page,host);
+            for(int i=0;i<total;++i)
+            {
+                if(Page==GamePage.Settings)
+                {
+                    if(settingsTab==0 && i>=7 && i<12) continue;
+                    if(settingsTab==1 && i<7) continue;
+                }
                 if(Item(i).Contains(localX,localY)) return i;
+            }
             return -1;
         }
     }

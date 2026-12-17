@@ -90,7 +90,7 @@ namespace OffDuty.Desktop
             }
             if(flow.Playing || (flow.Room!=null && flow.Page==GamePage.Pause))
                 Type("计时继续",888,622,18,0xa73e32);
-            Type("松开",1004,622,19,Ink);
+            Type(flow.Client.ToggleOverlays?"再按":"松开",1004,622,19,Ink);
             Key("B",1053,623,35,27,Ink,White);
             Type("收起",1104,622,19,Ink);
             Back();

@@ -108,7 +108,9 @@ namespace OffDuty.Desktop
             else if(hints.StampTicks==0 && f.UseTarget==null && (!LocalCart || fx.SlipSide==0))
             {
                 action=hints.Prompt;
-                if(tower) mouse=action.Contains("左键");
+                if(IsBeginnerGrabHint(action) && local!=null && local.GrabbedCoworkerInSession && !local.Rehearsal)
+                    action="";
+                else if(tower) mouse=action.Contains("左键");
                 else if(action.Contains("拖人")) { action="靠近瞄准 · "+action;mouse=true; }
             }
             if(action.Length==0) return;
@@ -118,8 +120,20 @@ namespace OffDuty.Desktop
             Hint(action,y,color,mouse,alpha);
         }
 
+        private static bool IsBeginnerGrabHint(string text)
+        {
+            if(string.IsNullOrEmpty(text)) return false;
+            return text.StartsWith("靠近同事 · 瞄准后",StringComparison.Ordinal) ||
+                text.Contains("左键拖人");
+        }
+
         private void Hint(string action,double y,int color=Paper,bool mouse=false,double alpha=1)
         {
+            if(Math.Abs(y-(H-Top-49))<1)
+            {
+                if(bottomPrimaryDrawn) return;
+                bottomPrimaryDrawn=true;
+            }
             double padding=mouse?79:42;
             double width=Math.Min(fx.Tower==null?W*.65:Math.Min(530,W-2*Left-414),Width(action,21)+padding);
             double x=Mid-width/2;

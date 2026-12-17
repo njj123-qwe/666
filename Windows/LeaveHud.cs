@@ -141,12 +141,12 @@ namespace OffDuty.Desktop
             return best;
         }
 
-        private void FloorComedy(DepartmentState d)
+        private void FloorComedy(DepartmentState d,bool fightShown)
         {
             int t=state.Tick;
             bool news=d.ClashAt>0 && t-d.ClashAt<101 && (local==null || d.ClashAt>=local.FloorSince);
-            double band=Top+73+(centerFeedback?48:0)+(Warning?(fx.IncidentFloor==player.Floor?86:52):0);
-            if(news && band<H*.39 && (!d.Approved || t-d.SignedAt>56))
+            double band=Top+(Warning?(fx.IncidentFloor==player.Floor?86:52):0)+(centerFeedback?48:0)+(fightShown?66:0);
+            if(news && !(Warning && fightShown) && band<H*.34 && (!d.Approved || t-d.SignedAt>56))
             {
                 string message=OfficeComedy.Punchline(d);
                 double w=Math.Min(W-2*Left-432,Width(message,18)+42);

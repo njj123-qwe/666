@@ -83,7 +83,7 @@ namespace OffDuty.Desktop
             Box(Left+12,y+13,5,21,DepartmentArt.For(map.Number).Color,2);
             Type(Department(map.Number),Left+25,y+23,20,White,0,limit:159);
             Key("Tab",Left+37,y+55,47,24);
-            Type("按住看图",Left+99,y+55,16,Paper);
+            Type(local!=null && local.Client.ToggleOverlays?"切换看图":"按住看图",Left+99,y+55,16,Paper);
             Type(remaining+" 人",Left+161,y+55,17,remaining==0?Green:Gold);
         }
 

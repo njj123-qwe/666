@@ -214,13 +214,16 @@ namespace OffDuty.Desktop
             ObserveRoom();
             if (Room == null) return;
             int steps = roomClock.Advance(elapsed);
+            if (roomClock.Fraction > 0) sawFraction = true;
             for (int i = 0; i < steps && Page != GamePage.Results && Room != null && !Room.Closed; ++i)
             {
+                if (Room.IsHost) CapturePrevRoom(Room.Frame);
                 int slot = Room.Slot;
                 long round = Room.Frame.State.RoundId;
                 ++sequence;
                 var command = Playing && !release ? input.Read(round, slot, sequence, Settings.TapMode) :
                     new PlayerIntent(round, slot, sequence) { GrabReleased = release };
+                if (Playing && !release) ApplySlideGrace(ref command, Room.Frame.State, slot);
                 release = false;
                 commands[0] = command;
                 if (command.GrabPressed)

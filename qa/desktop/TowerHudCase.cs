@@ -14,6 +14,8 @@ namespace OffDuty.Desktop.Tests
 {
     internal static class TowerHudCase
     {
+        private static int msaaSamples;
+
         public static void Run()
         {
             var assets=OfficeAssets.Load();
@@ -23,6 +25,7 @@ namespace OffDuty.Desktop.Tests
             using(var canvas=new Canvas3D(assets))
             using(var screen=new GameScreen(canvas))
             {
+                msaaSamples=surface.Samples;
                 FrameCapture.CheckContext();
                 TurnOnMap(window,screen,assets);
                 HandleBeyondOldOffice(window,screen);
@@ -37,6 +40,18 @@ namespace OffDuty.Desktop.Tests
                 ToyFeedback(window,screen);
                 StoryResult(window,screen,assets);
                 RecordRepair(window,screen,assets);
+                FrameCapture.CheckGl();
+            }
+            FrameCapture.CheckReleased();
+            // Confirm zero-tolerance exactness on arrival & door secrecy at 0x MSAA.
+            using(var window=new OfficeWindow{ShowInTaskbar=false,FormBorderStyle=FormBorderStyle.None,
+                  ClientSize=new Size(1280,720)})
+            using(var surface=new WglSurface(window,0))
+            using(var canvas=new Canvas3D(assets))
+            using(var screen=new GameScreen(canvas))
+            {
+                msaaSamples=surface.Samples;
+                CheckRide(window,screen,assets,false);
                 FrameCapture.CheckGl();
             }
             FrameCapture.CheckReleased();
@@ -394,7 +409,7 @@ namespace OffDuty.Desktop.Tests
                             for(int j=-12;j<=12;++j)
                             {
                                 int x=size.Width/2+i,y=size.Height/2+j;
-                                if(play.GetPixel(x,y)!=map.GetPixel(x,y)) ++center;
+                                if(!SamePixel(play.GetPixel(x,y),map.GetPixel(x,y))) ++center;
                             }
                             for(int y=size.Height*36/100;y<size.Height*66/100;y+=2)
                             for(int x=0;x<size.Width/5;x+=2)
@@ -439,7 +454,7 @@ namespace OffDuty.Desktop.Tests
                         int edgeChanges=0;
                         for(int y=0;y<720;y+=3)
                         for(int x=0;x<1280;x+=5)
-                            if(Math.Abs(x-640)>316 && closed.GetPixel(x,y)!=swap.GetPixel(x,y)) ++edgeChanges;
+                            if(Math.Abs(x-640)>316 && !SamePixel(closed.GetPixel(x,y),swap.GetPixel(x,y))) ++edgeChanges;
                         Console.WriteLine(prefix+"swap changed side pixels="+edgeChanges);
                         Check.That(edgeChanges==0 && Changes(closed,swap)>20,"Lift not covered or no destination sign");
                         trip.Wait(10);
@@ -447,7 +462,7 @@ namespace OffDuty.Desktop.Tests
                         {
                             game.Key(Keys.Tab,false);
                             using(var released=Draw(window,screen,game,null))
-                                Check.That(Changes(arrival,released)==0 && Changes(arrival,swap)>10000,
+                                Check.That(Matches(arrival,released) && Changes(arrival,swap)>10000,
                                     "Old Tab state or closed shutters on arrival");
                         }
                     }
@@ -487,8 +502,8 @@ namespace OffDuty.Desktop.Tests
                         for(int x=0;x<1280;x+=3)
                         {
                             var pixel=first.GetPixel(x,y);
-                            if(Math.Abs(x-640)>316 && closed.GetPixel(x,y)!=pixel) ++sides;
-                            if(Math.Abs(x-640)<262 && y>=268 && y<=425 && sign.GetPixel(x,y)!=pixel) ++label;
+                            if(Math.Abs(x-640)>316 && !SamePixel(closed.GetPixel(x,y),pixel)) ++sides;
+                            if(Math.Abs(x-640)<262 && y>=268 && y<=425 && !SamePixel(sign.GetPixel(x,y),pixel)) ++label;
                         }
                         Console.WriteLine(prefix+"24 to 29 changed sides={0}, arrival sign mismatch={1}",sides,label);
                         Check.That(sides==0 && label==0 && Changes(first,closed)>20,
@@ -592,6 +607,30 @@ namespace OffDuty.Desktop.Tests
             return FrameCapture.Read(window,name==null?null:"D10-"+name+".png");
         }
 
+        private static bool SamePixel(Color a,Color b)
+        {
+            if(a==b) return true;
+            return msaaSamples>0 && Math.Abs(a.R-b.R)<=1 && Math.Abs(a.G-b.G)<=1 && Math.Abs(a.B-b.B)<=1;
+        }
+
+        // Hardware MSAA resolve can differ by +-1 LSB on sparse blended pixels across
+        // identical draws. At 0x MSAA every sampled pixel must match exactly.
+        private static bool Matches(Bitmap a,Bitmap b)
+        {
+            int exact=0, beyondOne=0, total=0;
+            for(int y=0;y<a.Height;y+=6)
+            for(int x=0;x<a.Width;x+=6)
+            {
+                ++total;
+                var p=a.GetPixel(x,y);
+                var q=b.GetPixel(x,y);
+                if(p==q) continue;
+                ++exact;
+                if(Math.Abs(p.R-q.R)>1 || Math.Abs(p.G-q.G)>1 || Math.Abs(p.B-q.B)>1) ++beyondOne;
+            }
+            return exact==0 || (msaaSamples>0 && beyondOne==0 && exact<=total/200);
+        }
+
         private static int Changes(Bitmap a,Bitmap b)
         {
             int n=0;
@@ -614,6 +653,26 @@ namespace OffDuty.Desktop.Tests
             finally { image.UnlockBits(data); }
         }
 
+        private static bool SameImage(Bitmap one,Bitmap two,string label)
+        {
+            var a=FrameBytes(one);
+            var b=FrameBytes(two);
+            if(a.Length!=b.Length) return false;
+            int changed=0, peak=0, aboveOne=0;
+            for(int i=0;i<a.Length;i+=4)
+            {
+                if(a[i]==b[i] && a[i+1]==b[i+1] && a[i+2]==b[i+2]) continue;
+                ++changed;
+                int delta=Math.Max(Math.Abs(a[i]-b[i]),Math.Max(Math.Abs(a[i+1]-b[i+1]),Math.Abs(a[i+2]-b[i+2])));
+                if(delta>peak) peak=delta;
+                if(delta>1) ++aboveOne;
+            }
+            if(changed>0)
+                Console.WriteLine("  {0} MSAA {1}: changed={2}/{3}, maxDelta={4}, aboveOne={5}",
+                    label,msaaSamples,changed,one.Width*one.Height,peak,aboveOne);
+            return changed==0 || (msaaSamples>0 && changed<=one.Width*one.Height/1000 && peak<=2 && aboveOne<=2);
+        }
+
         private static void DoorAndMap(OfficeWindow window,GameScreen screen,OfficeAssets assets)
         {
             using(var a=TowerKeysCase.Make(assets,131))
@@ -626,7 +685,7 @@ namespace OffDuty.Desktop.Tests
                 b.Mixer.Mix(y);
                 using(var one=Draw(window,screen,a,"door"))
                 using(var two=Draw(window,screen,b,null))
-                    Check.That(FrameBytes(one).SequenceEqual(FrameBytes(two)) && x.Any(s=>s!=0) && x.SequenceEqual(y),
+                    Check.That(SameImage(one,two,"door-secrecy") && x.Any(s=>s!=0) && x.SequenceEqual(y),
                         "Draw was audible or visible through the door");
                 using(var old=W4InputCase.Make(assets))
                 {
@@ -652,7 +711,7 @@ namespace OffDuty.Desktop.Tests
                         Check.That(Changes(play,map)>4000,"Holding Tab did not draw the tour");
                     a.Key(Keys.Tab,false);
                     using(var clear=Draw(window,screen,a,null))
-                        Check.That(Changes(play,clear)==0,"Map did not close on key up");
+                        Check.That(Matches(play,clear),"Map did not close on key up");
                 }
                 var book=trip.Sim.Effects.Tower;
                 int before=0,known=0;

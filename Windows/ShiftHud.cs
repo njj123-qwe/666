@@ -17,6 +17,9 @@ namespace OffDuty.Desktop
         private GameFlow local;
         private string hand;
         private int slot;
+        private bool bottomPrimaryDrawn;
+        private bool bottomToastDrawn;
+        private readonly SubtitleEntry[] activeSubtitles=new SubtitleEntry[SubtitleQueue.MaxLines];
         private bool Driving {get{return hand==Reach.Handle;}}
         private bool LocalCart {get{return cart.Floor==player.Floor && !cart.Riding;}}
         private bool Warning {get{return fx.RemainingTicks>0;}}
@@ -34,6 +37,7 @@ namespace OffDuty.Desktop
         {
             state=snapshot; fx=effects; cart=board; player=viewer; slot=index;
             hints=messages; options=settings; local=flow;
+            bottomPrimaryDrawn=bottomToastDrawn=false;
             voteNotice=local!=null && local.Room!=null?local.Room.VoteNotice:"";
             state.Holders.TryGetValue(index,out hand);
             double design=Math.Min(G.Width/1070.0,G.Height/720.0);
@@ -60,6 +64,7 @@ namespace OffDuty.Desktop
             if(player.RideTicks>0)
             {
                 if(state.VoteRemaining>0) Vote();
+                DrawSubtitles(true);
                 return;
             }
             if(fx.Tower!=null)
@@ -88,6 +93,7 @@ namespace OffDuty.Desktop
                 Type(voteNotice,Mid,y+24,20,Green);
             }
             Aim();
+            RightClickBadge();
             if(fx.Tower==null) Navigation();
             else TowerNavigation();
             int progress=StampProgress();
@@ -103,6 +109,32 @@ namespace OffDuty.Desktop
             {
                 if(!showSeats && progress==0) StampNotice();
                 ShiftTools();
+            }
+            DrawSubtitles(false);
+        }
+
+        private void DrawSubtitles(bool riding)
+        {
+            if(!options.Subtitles || local==null || local.MapOpen || local.AlbumOpen) return;
+            int count=local.Subtitles.CopyActive(state.Tick,activeSubtitles);
+            if(count==0) return;
+            double baseY=riding
+                ?H-Top-34
+                :bottomPrimaryDrawn && bottomToastDrawn?H-Top-144
+                :bottomPrimaryDrawn || bottomToastDrawn?H-Top-96
+                :H-Top-46;
+            double maxWidth=riding?260:Math.Min(420,W-2*Left-420);
+            if(maxWidth<160) maxWidth=Math.Min(260,W-2*Left);
+            for(int i=0;i<count;++i)
+            {
+                var entry=activeSubtitles[count-1-i];
+                double alpha=SubtitleQueue.AlphaOf(entry,state.Tick,options.ReducedMotion);
+                if(alpha<=.02) continue;
+                double y=baseY-i*30;
+                double w=Math.Min(maxWidth,Width(entry.Text,15)+34);
+                Plate(Mid-w*.5,y-13,w,26,Deep,9,.84*alpha);
+                Disk(Mid-w*.5+12,y,3.2,entry.Accent,alpha);
+                Type(entry.Text,Mid+4,y,15,entry.Accent,alpha:alpha,limit:w-26);
             }
         }
 
@@ -235,6 +267,36 @@ namespace OffDuty.Desktop
             }
             Disk(x,y,marked?4:2.6,Deep,.8);
             Disk(x,y,marked?2.7:1.55,marked?accent:White);
+        }
+
+        private void RightClickBadge()
+        {
+            if(fx.Tower==null || Driving) return;
+            string text=null;
+            int accent=Paper;
+            if(hand!=null)
+            {
+                if(player.Focus.Stamping) return;
+                bool railStart=false;
+                if(fx.Showdown!=null)
+                {
+                    var room=fx.Showdown.Floor(player.Floor);
+                    var rail=fx.Tower.Map(player.Floor).Annex.Rail;
+                    railStart=room.Approved && rail!=null && player.Position.DistanceTo(rail.Start)<=CameraRail.Boarding;
+                }
+                text=railStart?"右键 · 只送椅子":"右键 · 滑椅";
+                accent=Gold;
+            }
+            else if(fx.Showdown!=null && fx.Showdown.Kit(slot).RailAt==0)
+            {
+                text="右键 · 攻击";
+                accent=Paper;
+            }
+            if(text==null) return;
+            double w=Width(text,14)+18;
+            double y=H*.5+38;
+            Plate(Mid-w*.5,y-11,w,22,Deep,8,.76);
+            Type(text,Mid,y,14,accent);
         }
 
         private void Navigation()
