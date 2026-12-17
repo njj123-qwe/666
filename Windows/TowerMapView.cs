@@ -61,7 +61,7 @@ namespace OffDuty.Desktop
             Itinerary(Right-w,y,w,h,map);
             Plate(Mid-125,H-Top-45,250,42,Deep,13,.95);
             Key("Tab",Mid-82,H-Top-25,48,25);
-            Type("松开收图 · 计时继续",Mid+27,H-Top-25,17,White);
+            Type(local!=null && local.Client.ToggleOverlays?"再按收图 · 计时继续":"松开收图 · 计时继续",Mid+27,H-Top-25,17,White);
             if(!SlipWarning && fx.Showdown!=null) SupplyLegend(map);
             if(SlipWarning)
             {

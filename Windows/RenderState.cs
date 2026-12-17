@@ -30,6 +30,48 @@ namespace OffDuty.Desktop
                 input.LookRaw(dx, dy, Settings.Sensitivity, Client.InvertY);
         }
 
+        private int releaseGraceUntil;
+        private const int ReleaseFireGraceTicks = 5; // ~100 ms at 50 Hz
+
+        private void ResetSlideGrace()
+        {
+            releaseGraceUntil = 0;
+        }
+
+        // Ignore an accidental bare RMB fire immediately after releasing a held coworker
+        // (unless the release was itself an RMB chair slide or green-lift delivery).
+        private void UpdateReleaseGrace(Snapshot before, Snapshot state, OfficeEffects fx, int slot,
+            bool slide, bool launched)
+        {
+            if (before == null || state == null) return;
+            string prevHeld;
+            if (!before.Holders.TryGetValue(slot, out prevHeld) || prevHeld == null ||
+                prevHeld == Reach.Handle || state.Holders.ContainsKey(slot)) return;
+            bool wasSlide = slide || launched;
+            if (!wasSlide && fx.Tower != null)
+            {
+                for (int i = 0; i < fx.Tower.Feedback.Count; ++i)
+                {
+                    var ev = fx.Tower.Feedback[i];
+                    if (ev.Kind == ToyCue.Launch && ev.Sender == slot &&
+                        ev.Tick > before.Tick && ev.Tick <= state.Tick)
+                    {
+                        wasSlide = true;
+                        break;
+                    }
+                }
+            }
+            if (!wasSlide && !state.Delivered.Contains(prevHeld))
+                releaseGraceUntil = state.Tick + ReleaseFireGraceTicks;
+        }
+
+        private void ApplySlideGrace(ref PlayerIntent cmd, Snapshot current, int slot)
+        {
+            if (cmd.SlidePressed && current != null && current.Tick < releaseGraceUntil &&
+                !current.Holders.ContainsKey(slot))
+                cmd.SlidePressed = false;
+        }
+
         private void ResetRenderHistory()
         {
             havePrev = sawFraction = false;

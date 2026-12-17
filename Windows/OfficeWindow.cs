@@ -246,6 +246,11 @@ namespace OffDuty.Desktop
 
         public override bool PreProcessMessage(ref Message msg)
         {
+            return ProcessKeyMessage(ref msg, ModifierKeys);
+        }
+
+        internal bool ProcessKeyMessage(ref Message msg, Keys modifiers)
+        {
             // Alt can turn an ordinary key's release into WM_SYSKEYUP.
             // Clear our held state and leave system shortcuts to WinForms.
             if(Game!=null && msg.Msg==0x105)
@@ -253,7 +258,7 @@ namespace OffDuty.Desktop
             if(Game==null || (msg.Msg!=0x100 && msg.Msg!=0x101))
                 return base.PreProcessMessage(ref msg);
             Keys key=(Keys)msg.WParam.ToInt32();
-            if(Game.Page==GamePage.Join && key==Keys.V && (ModifierKeys & Keys.Control)!=0)
+            if(Game.Page==GamePage.Join && key==Keys.V && (modifiers & Keys.Control)!=0)
             {
                 if(msg.Msg==0x100)
                 {
@@ -266,7 +271,7 @@ namespace OffDuty.Desktop
             {
                 case Keys.W:case Keys.A:case Keys.S:case Keys.D:
                 case Keys.E:case Keys.R:case Keys.Q:case Keys.Space:case Keys.F9:case Keys.F:
-                case Keys.G:case Keys.D1:case Keys.D2:case Keys.B:
+                case Keys.G:case Keys.D1:case Keys.D2:case Keys.B:case Keys.V:
                 case Keys.Home:case Keys.End:case Keys.Tab:case Keys.Enter:case Keys.Escape:
                 case Keys.Up:case Keys.Down:case Keys.Left:case Keys.Right:break;
                 default:

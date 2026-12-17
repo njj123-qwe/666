@@ -215,6 +215,7 @@ namespace OffDuty.Desktop
                 ++sequence;
                 var command = Playing && !release ? input.Read(round, slot, sequence, Settings.TapMode) :
                     new PlayerIntent(round, slot, sequence) { GrabReleased = release };
+                if (Playing && !release) ApplySlideGrace(ref command, Room.Frame.State, slot);
                 release = false;
                 commands[0] = command;
                 if (command.GrabPressed)

@@ -88,6 +88,7 @@ namespace OffDuty.Desktop
                 Type(voteNotice,Mid,y+24,20,Green);
             }
             Aim();
+            RightClickBadge();
             if(fx.Tower==null) Navigation();
             else TowerNavigation();
             int progress=StampProgress();
@@ -235,6 +236,36 @@ namespace OffDuty.Desktop
             }
             Disk(x,y,marked?4:2.6,Deep,.8);
             Disk(x,y,marked?2.7:1.55,marked?accent:White);
+        }
+
+        private void RightClickBadge()
+        {
+            if(fx.Tower==null || Driving) return;
+            string text=null;
+            int accent=Paper;
+            if(hand!=null)
+            {
+                if(player.Focus.Stamping) return;
+                bool railStart=false;
+                if(fx.Showdown!=null)
+                {
+                    var room=fx.Showdown.Floor(player.Floor);
+                    var rail=fx.Tower.Map(player.Floor).Annex.Rail;
+                    railStart=room.Approved && rail!=null && player.Position.DistanceTo(rail.Start)<=CameraRail.Boarding;
+                }
+                text=railStart?"右键 · 只送椅子":"右键 · 滑椅";
+                accent=Gold;
+            }
+            else if(fx.Showdown!=null && fx.Showdown.Kit(slot).RailAt==0)
+            {
+                text="右键 · 攻击";
+                accent=Paper;
+            }
+            if(text==null) return;
+            double w=Width(text,14)+18;
+            double y=H*.5+38;
+            Plate(Mid-w*.5,y-11,w,22,Deep,8,.76);
+            Type(text,Mid,y,14,accent);
         }
 
         private void Navigation()

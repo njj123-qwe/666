@@ -93,6 +93,7 @@ namespace OffDuty.Desktop
             clock.Reset();
             input.Clear();
             ResetRenderHistory();
+            ResetSlideGrace();
         }
 
         private void Open()
@@ -185,6 +186,7 @@ namespace OffDuty.Desktop
                 var before=sim.Current;
                 CapturePrevSolo(sim);
                 commands[0]=input.Read(before.RoundId,0,before.Tick+1,Settings.TapMode);
+                ApplySlideGrace(ref commands[0],before,0);
                 Session.Tick(commands);
                 Present(before);
                 if(Session.Stage==SessionStage.Results)
@@ -271,8 +273,10 @@ namespace OffDuty.Desktop
                     pendingSlide=0;
                     slide=launched=false;
                     ResetRenderHistory();
+                    ResetSlideGrace();
                 }
             }
+            UpdateReleaseGrace(before,state,fx,slot,slide,launched);
             // Only a local simulation sees the exact step before the click.
             // A guest's last displayed hand may belong to a previous grip.
             var hand=Room!=null && !Room.IsHost ? state : before;
@@ -357,8 +361,8 @@ namespace OffDuty.Desktop
             if(!focused || Exiting) return;
             if(!held)
             {
-                if(key==Keys.Tab) MapOpen=false;
-                if(key==Keys.B) AlbumOpen=false;
+                if(key==Keys.Tab && !Client.ToggleOverlays) MapOpen=false;
+                if(key==Keys.B && !Client.ToggleOverlays) AlbumOpen=false;
                 if(key==Keys.F9 && Room!=null) Room.CancelExit();
                 if(down.Remove(key) && Playing) input.Key(key,false);
                 return;
@@ -371,6 +375,7 @@ namespace OffDuty.Desktop
             if(key==Keys.B && Tower && (Page==GamePage.Door || Page==GamePage.Results ||
                 Page==GamePage.Pause || (Playing && !riding)))
             {
+                if(Client.ToggleOverlays && AlbumOpen) { AlbumOpen=false; return; }
                 pressed=-1;
                 // Keep the left hand on the chair but drop movement and
                 // queued attacks as soon as the book covers the viewport.
@@ -382,6 +387,11 @@ namespace OffDuty.Desktop
             if(AlbumOpen)
             {
                 if(key==Keys.Escape) AlbumOpen=false;
+                else if(Client.ToggleOverlays && key==Keys.Tab && Playing && !riding)
+                {
+                    AlbumOpen=false;
+                    MapOpen=true;
+                }
                 return;
             }
             if(key==Keys.V && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
@@ -393,13 +403,17 @@ namespace OffDuty.Desktop
             }
             if(Playing)
             {
-                if(key==Keys.Escape) Pause();
+                if(key==Keys.Escape)
+                {
+                    if(Client.ToggleOverlays && MapOpen) MapOpen=false;
+                    else Pause();
+                }
                 else if(key==Keys.F9 && Room!=null)
                 {
                     if(Room.PressExit()) Leave(GamePage.Door);
                 }
                 else if(riding && !(bringingCart && key==Keys.LButton)) return;
-                else if(key==Keys.Tab) MapOpen=Tower;
+                else if(key==Keys.Tab) MapOpen=Tower && !(Client.ToggleOverlays && MapOpen);
                 else
                 {
                     if(key==Keys.LButton)

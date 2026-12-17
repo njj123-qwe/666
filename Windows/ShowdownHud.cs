@@ -128,7 +128,7 @@ namespace OffDuty.Desktop
             int weapon=k.Weapon==Weapon.Stapler?Blue:k.Weapon==Weapon.Cannon?Coral:k.Weapon==Weapon.Shredder?Lilac:k.Weapon==Weapon.Pan?Gold:White;
             Key("1",x+22,y+15,24,19,weapon);
             Type(StampBook.Title(StampBook.Gun(k.Weapon)),x+43,y+16,16,weapon,0,limit:93);
-            Type(Driving?"推车":hand!=null?"滑送":"右键",x+160,y+16,15,hand==null?Paper:Gold);
+            Type(Driving?"—":hand!=null?"滑椅":"右键",x+160,y+16,15,Driving?0x7d989d:hand==null?Paper:Gold);
             if(k.ReadyAt>state.Tick)
                 Box(x+43,y+26,134*(k.ReadyAt-state.Tick)/Math.Max(1.0,k.ReadyAt-k.FiredAt),2,weapon);
             Key("2",x+22,y+40,24,19,Lilac);

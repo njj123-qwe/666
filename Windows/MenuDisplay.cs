@@ -99,7 +99,7 @@ namespace OffDuty.Desktop
                 Box(-144,-23,288,50,Deep,13,.4);
                 Box(-144,-26,288,49,Deep,13,.97);
                 Key("B",-92,-2,32,27,Gold);
-                Type("按住",-124,-2,15,Paper);
+                Type(flow.Client.ToggleOverlays?"按键":"按住",-124,-2,15,Paper);
                 Type("下班收藏册",-10,-2,20,White);
                 Type(StampBook.Size(flow.AlbumMask)+" / 30",94,-2,19,Gold);
                 int grade=StampBook.Level(flow.AlbumMask);
@@ -199,9 +199,10 @@ namespace OffDuty.Desktop
                 string grip=flow.Settings.TapMode?"点左键拖人，再点放下或装车":"按住左键拖人，松开放下或装车";
                 Type(grip,640,150,20,Ink);
                 Type("右键扔纸团或开火   ·   拖人时右键滑送",640,185,20,0x087162);
-                Type("按住 Tab 看图和性格   ·   蓝梯按 F 换楼",640,217,19,0x175b86);
+                string hold=flow.Client.ToggleOverlays?"按 ":"按住 ";
+                Type(hold+"Tab 看图和性格   ·   蓝梯按 F 换楼",640,217,19,0x175b86);
                 Type("站请假单，红圈一锁就跑   ·   直播间按 E 搭滑轨",640,552,18,0x9b4332);
-                Type("1 换武器   ·   2 换装备   ·   G 用道具   ·   按住 B 收藏册",640,595,18,Ink);
+                Type("1 换武器   ·   2 换装备   ·   G 用道具   ·   "+hold+"B 收藏册",640,595,18,Ink);
                 Type("空格刹车   ·   长按 R 扶正   ·   绿梯停稳 1 秒送达",640,625,18,Ink);
                 Type(online?"达标后房主在绿梯长按 E 收工，队友按 Q 取消":
                     "达标后在绿梯面板长按 E 收工，也能继续接人",640,659,18,0x087162);
