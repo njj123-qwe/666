@@ -99,6 +99,14 @@ namespace OffDuty.Play
             return kits[slot].Stride(tick);
         }
 
+        private int ConnectedCount()
+        {
+            int connected = 0;
+            for (int i = 0; i < active.Length; ++i)
+                if (active[i]) ++connected;
+            return connected > 0 ? connected : Math.Max(1, people.Length);
+        }
+
         private bool ValidPlayer(int slot)
         {
             return slot >= 0 && slot < kits.Length;

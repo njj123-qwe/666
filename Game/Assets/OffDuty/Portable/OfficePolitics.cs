@@ -13,7 +13,8 @@ namespace OffDuty.Play
         private Deputy Hire(Role role, bool right)
         {
             var at = new PlanPoint(right ? 20.25 : 3.75, 17.5);
-            int hp = 3 + people.Length / 3;
+            int n = ConnectedCount();
+            int hp = 3 + n / 3;
             return new Deputy { Role = role, Body = new Manager { Health = hp, Maximum = hp,
                 Wakes = now + (right ? 114 : 76), Ready = now + (right ? 132 : 98),
                 Position = at, Aim = at, Yaw = right ? -1.32 : 1.32 } };

@@ -10,7 +10,8 @@ namespace OffDuty.Play
         private Manager Spawn(int floor, bool chief)
         {
             var map = layout.For(floor);
-            int health = chief ? 6 + (people.Length - 1) * 2 : 2 + people.Length / 3;
+            int n = ConnectedCount();
+            int health = chief ? 6 + (n - 1) * 2 : 2 + n / 3;
             var at = chief ? new PlanPoint(12.32, 11.6) :
                 new PlanPoint(map.Layout == 0 ? 8.55 : 15.45, 7.85);
             int delay = floor == 0 && !chief ? 138 : chief ? 55 : 85;

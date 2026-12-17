@@ -46,9 +46,15 @@ namespace OffDuty.Rules
         internal void Complete(Score score, RoundInput[] inputs, bool mustRelease)
         {
             if (score.AllHome) Reason = RoundEnd.AllHome;
-            else if (Remaining == 0) Reason = RoundEnd.Timeout;
+            else if (Remaining <= 0) Reason = RoundEnd.Timeout;
             else if (VoteRemaining > 0)
             {
+                if (Connected.Count <= 1)
+                {
+                    VoteRemaining = 0;
+                    Reason = RoundEnd.ClockOut;
+                    return;
+                }
                 for (int i = 1; i < inputs.Length; ++i)
                 {
                     if (!inputs[i].Cancel) continue;
@@ -66,7 +72,7 @@ namespace OffDuty.Rules
                     ? HoldTicks + 1 : 0;
                 if (HoldTicks < Round.ClockOutTicks) return;
                 HoldTicks = 0;
-                if (inputs.Length == 1) Reason = RoundEnd.ClockOut;
+                if (Connected.Count <= 1) Reason = RoundEnd.ClockOut;
                 else VoteRemaining = Round.VoteTicks;
             }
         }
