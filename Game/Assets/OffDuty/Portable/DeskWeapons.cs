@@ -56,10 +56,7 @@ namespace OffDuty.Play
 
         private static bool Cross(PlanPoint from, PlanPoint to, PlanPoint p, double radius)
         {
-            var d = to - from;
-            var a = p - from;
-            double f = (a.X * d.X + a.Y * d.Y) / Math.Max(1e-8, d.X * d.X + d.Y * d.Y);
-            return (from + d * Math.Max(0, Math.Min(1, f))).DistanceTo(p) <= radius;
+            return HitShapes.SegmentHitsCircle(from, to, p, radius);
         }
 
         private bool Connect(ref PaperShot p, PlanPoint to)

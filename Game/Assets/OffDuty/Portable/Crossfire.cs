@@ -69,14 +69,11 @@ namespace OffDuty.Play
                 if (j == by || !a.Active(now) || !map.Visible(start, a.Position)) continue;
                 if (seal)
                 {
-                    if (a.Position.DistanceTo(aim) > 2.45 || !map.Visible(aim, a.Position)) continue;
+                    if (!HitShapes.InCircle(map, aim, a.Position, ShowdownTuning.SealRadius)) continue;
                 }
                 else
                 {
-                    var d = a.Position - start;
-                    double along = d.X * axis.X + d.Y * axis.Y;
-                    if (along < -.28 || along > 13 ||
-                        Math.Abs(d.X * axis.Y - d.Y * axis.X) > .84 + Math.Max(0, along) * .096) continue;
+                    if (!HitShapes.InReportCone(start, axis, a.Position)) continue;
                 }
                 TripUp(f, by, j, seal ? Mishap.Seal : Mishap.Photo, seal ? 126 : 83);
             }

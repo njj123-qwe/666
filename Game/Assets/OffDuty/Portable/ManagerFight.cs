@@ -5,7 +5,7 @@ namespace OffDuty.Play
 {
     internal sealed partial class ShowdownPlay
     {
-        private readonly int[] attacks = new int[4];
+        private readonly int[] attacks;
 
         private Manager Spawn(int floor, bool chief)
         {
@@ -112,16 +112,13 @@ namespace OffDuty.Play
                         if (!On(i, floor) || Sheltered(i)) continue;
                         var pos = people[i].Position;
                         if (!map.Visible(start, pos)) continue;
-                        var d = pos - start;
                         if (move == Strike.Seal)
                         {
-                            if (pos.DistanceTo(aim) > 2.45 || !map.Visible(aim, pos)) continue;
+                            if (!HitShapes.InCircle(map, aim, pos, ShowdownTuning.SealRadius)) continue;
                         }
                         else
                         {
-                            double along = d.X * axis.X + d.Y * axis.Y;
-                            if (along < -.28 || along > 13 ||
-                                Math.Abs(d.X * axis.Y - d.Y * axis.X) > .84 + Math.Max(0, along) * .096) continue;
+                            if (!HitShapes.InReportCone(start, axis, pos)) continue;
                         }
                         Hurt(floor, i, move);
                     }

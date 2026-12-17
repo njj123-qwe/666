@@ -43,7 +43,7 @@ namespace OffDuty.Play
 
     internal sealed partial class ShowdownPlay
     {
-        private readonly int[] podiumTicks = new int[4];
+        private readonly int[] podiumTicks;
         private bool Call(int floor, int slot, bool all)
         {
             int closest = -1;
@@ -123,7 +123,7 @@ namespace OffDuty.Play
             if (kind == 16)
                 for (int i = 0; i < kits.Length; ++i)
                 {
-                    if (!On(i, floor)) continue;
+                    if (!On(i, floor)) { podiumTicks[i] = 0; continue; }
                     if (people[i].Position.DistanceTo(point) > 1.22 || people[i].Velocity.Length > .3)
                         podiumTicks[i] = 0;
                     else ++podiumTicks[i];

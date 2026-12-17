@@ -11,7 +11,7 @@ namespace OffDuty.Play
         private readonly TowerLayout layout;
         private readonly StaffKit[] kits;
         private readonly TapeStrip[] strips;
-        private readonly DepartmentState[] rooms = new DepartmentState[4];
+        private readonly DepartmentState[] rooms = new DepartmentState[ShowdownTuning.FloorCount];
         private readonly PaperShot[] shots = new PaperShot[ShowdownFrame.Limit];
         private readonly int[] repeat, burst, lastBash, lastMat, lastGust;
         private readonly double[] burstYaw;
@@ -37,12 +37,22 @@ namespace OffDuty.Play
             repeat = new int[people.Length];
             burst = new int[people.Length];
             burstYaw = new double[people.Length];
+            signing = new int[people.Length];
+            looking = new int[people.Length];
+            wasUsing = new bool[people.Length];
+            podiumTicks = new int[people.Length];
             lastBash = new int[riders.Length];
             lastMat = new int[riders.Length];
             lastGust = new int[riders.Length];
             wingCalls = new int[riders.Length];
             callBy = new int[riders.Length];
-            way = new Pursuit[8 + riders.Length];
+            backAtDesk = new int[riders.Length];
+            detours = new Pursuit[riders.Length];
+            destinations = new PlanPoint[riders.Length];
+            attacks = new int[ShowdownTuning.FloorCount];
+            pursuit = new Pursuit[ShowdownTuning.DeputySlots];
+            provoked = new int[ShowdownTuning.DeputySlots];
+            way = new Pursuit[ShowdownTuning.FloorCount * 2 + riders.Length];
             for (int i = 0; i < way.Length; ++i) way[i] = new Pursuit();
             Open(0);
         }
@@ -154,7 +164,7 @@ namespace OffDuty.Play
             for (int i = 0; i < people.Length; ++i)
             {
                 int f = people[i].Floor;
-                if (!On(i, f)) { burst[i] = signing[i] = kits[i].RailAt = 0; wasUsing[i] = false; continue; }
+                if (!On(i, f)) { burst[i] = signing[i] = podiumTicks[i] = kits[i].RailAt = 0; wasUsing[i] = false; continue; }
                 var cmd = commands[i];
                 RequestLeave(i, f);
                 Dolly(i, f, cmd);

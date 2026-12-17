@@ -6,8 +6,8 @@ namespace OffDuty.Play
     internal sealed partial class ShowdownPlay
     {
         private int personalities, entourage;
-        private readonly Pursuit[] detours = new Pursuit[7];
-        private readonly PlanPoint[] destinations = new PlanPoint[7];
+        private readonly Pursuit[] detours;
+        private readonly PlanPoint[] destinations;
 
         private void Cast(int floor, int mix, ref DepartmentState room)
         {
