@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下班了，捞人！ · 反加班试玩版</title>
+<style>
+:root{--ink:#112f39;--navy:#0a232e;--dark:#113b43;--muted:#557079;--gold:#ffcb4b;--green:#00a281;--mint:#73f3c3;--paper:#fbf6e8;--line:#cfcab8;--cream:#fffdf6}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.65 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;background:var(--paper)}
+a{color:inherit;text-underline-offset:5px}
+button{color:inherit;font:inherit;cursor:pointer;background:none;padding:0;border:0}
+a:focus-visible,button:focus-visible,video:focus-visible{outline:4px solid #ff8248;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,button,.brand,.kicker,.cta{font-weight:900}
+img,video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+svg{display:block}
+.wrap{width:min(1200px,91vw);margin-inline:auto}
+.top{background:var(--navy);color:var(--cream)}
+nav,.brand,.links,.row,.kicker,.cta,.tabs,.tools,.flip,.controls>div,.note{display:flex;align-items:center}
+nav{height:74px;justify-content:space-between}
+.brand{font-size:21px;gap:12px;white-space:nowrap;letter-spacing:.3px}
+.brand svg{height:38px;width:38px}
+.brand span{border-left:1px solid #43616b;padding-left:17px;font-size:14px;color:#b8d5d5;font-weight:600;letter-spacing:.7px}
+.links{gap:26px;font-size:14px}
+.links a{text-decoration:none;color:#c1dada}
+.links a:hover,.links a[aria-current]{color:var(--gold)}
+.mast{position:relative;background:var(--dark);isolation:isolate;color:#fff;padding:56px 0 62px;overflow:hidden}
+.mast:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,transparent 0 47px,#89ffe809 47px 48px),repeating-linear-gradient(0deg,transparent 0 47px,#89ffe809 47px 48px),radial-gradient(ellipse at 70% 50%,#1d6462,#113b43 72%)}
+.mast:after{content:"";height:8px;position:absolute;inset:auto 0 0;background:repeating-linear-gradient(-55deg,var(--navy) 0 15px,var(--gold) 15px 30px)}
+.hero{display:grid;grid-template-columns: minmax(0,.82fr) minmax(0,1.47fr);gap:clamp(28px,4vw,70px);align-items:center}
+.kicker{font-size:14px;letter-spacing:1.6px;gap:9px;color:var(--mint)}
+.kicker i{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 5px #73f3c318}
+h1{font-size:clamp(46px,4.6vw,68px);line-height:1.16;letter-spacing:-.05em;margin:19px 0 20px}
+h1 em{color:var(--gold);font-style:normal}
+.intro p{max-width:400px;color:#d4eeee;font-size:17px;line-height:1.85}
+.cta{margin-top:24px;width:fit-content;background:var(--gold);border:2px solid #0a2432;box-shadow:0 4px #0a2432;border-radius:12px;padding:12px 19px;gap:11px;color:var(--navy);text-decoration:none;font-size:18px;white-space:nowrap}
+.cta small{border-left:1px solid #8e6e2d70;font-size:13px;font-weight:700;padding-left:11px}
+.cta:hover{background:#ffdf89;transform:translateY(-1px)}
+.cta:active{transform:translateY(2px);box-shadow:0 2px var(--navy)}
+.intro .tip{color:#c3dfda;font-size:13.5px;margin-top:17px}
+.reel{min-width:0;background:#08222c;border:1px solid #598186;border-radius:17px;box-shadow:0 10px 0 #03192377;overflow:hidden}
+video{background:#061a21}
+.chapters{display:grid;grid-template-columns:repeat(5,1fr);padding:11px 8px;gap:4px}
+.chapters button{padding:7px 0 8px;text-align:center;border-radius:8px;white-space:nowrap;color:#c6e7e5;font-size:14px}
+.chapters time{font:600 12px/1.8 Consolas,monospace;display:block;color:#81b4b1}
+.chapters button:is(:hover,[aria-pressed=true]){background:#234952;color:#fff}
+.chapters button[aria-pressed=true] time{color:var(--gold)}
+.controls{display:grid;grid-template-columns:repeat(5,1fr);padding:27px 0;border-bottom:1px solid var(--line);gap:10px}
+.controls>div{justify-content:center;gap:10px;font-size:15px;font-weight:700}
+.controls>div:not(:first-child){border-left:1px dashed #b6b5a7}
+kbd{font:800 15px/1.4 "Microsoft YaHei UI",system-ui,sans-serif;color:var(--ink);background:white;border:1.7px solid var(--ink);padding:2px 8px;min-width:31px;text-align:center;border-radius:6px;box-shadow:0 2px var(--ink)}
+.section{padding:52px 0 56px}
+.row{justify-content:space-between;gap:18px;flex-wrap:wrap}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.32;letter-spacing:-.035em}
+.row p{margin-top:9px;font-size:15px;color:var(--muted)}
+.tabs{padding:4px;background:#e6e2d3;border-radius:12px}
+.tabs button{font-size:15px;min-width:74px;padding:7px 15px;border-radius:8px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--cream)}
+.tabs button:hover:not([aria-pressed=true]){background:#f8f6ec}
+.gallery{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.88fr);gap:26px;margin-top:27px;align-items:start}
+.shot{display:block;border:2px solid var(--ink);border-radius:15px;overflow:hidden;background:var(--navy);box-shadow:0 5px #d4cbb4}
+.detail{display:flex;flex-direction:column;min-width:0}
+.choices{display:grid;gap:7px}
+.choice{background:var(--cream);padding:12px 16px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:left;gap:13px;border:1.4px solid var(--line);border-radius:10px;color:var(--ink);font-size:16px}
+.choice b,.choice small{font-weight:800;font-family:Consolas,"Microsoft YaHei UI",sans-serif;font-size:14px;color:var(--muted)}
+.choice b{background:#e7e8da;min-width:45px;padding:1px 5px;text-align:center;border-radius:6px}
+.choice[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+.choice[aria-pressed=true] b{color:var(--ink);background:var(--gold)}
+.choice[aria-pressed=true] small{color:var(--mint)}
+.choice:hover{border-color:var(--ink)}
+.note{gap:13px;background:#f4e3b8;padding:15px 18px;font-size:15px;font-weight:600;min-height:84px;align-items:center;border-radius:10px;margin-top:12px}
+.note svg{width:24px;height:24px;flex-shrink:0}
+.play{background:var(--ink);padding:38px 0 40px;color:var(--cream)}
+.play .row{margin-bottom:20px}
+.play a{color:var(--gold)}
+.guide{display:grid;grid-template-columns:repeat(3,1fr);gap:37px}
+.guide h3{font-size:19px;color:var(--mint)}
+.guide p{color:#d5e5e2;font-size:15px;margin-top:7px;line-height:1.85}
+footer{padding:19px 0;color:#52666b;font-size:13px}
+footer .links a{color:var(--ink);text-decoration:underline}
+[hidden]{display:none!important}
+@media(min-width:1051px){ .gallery[data-size="6"] .choice{padding:9px 15px} }
+@media(max-width:1050px){.hero{grid-template-columns:1fr 1.33fr;gap:26px}.gallery{grid-template-columns:1.3fr 1fr}.intro p{font-size:16px}.controls>div{gap:7px}.choice{padding:10px 12px}.mast{padding-block:40px 49px}.chapters button{font-size:13px}.links{gap:16px}}
+@media(max-width:840px){nav{height:64px}.brand span,.top .links a:nth-child(n+2){display:none}.mast{padding:32px 0 41px}.hero,.gallery{grid-template-columns:1fr}.intro p{max-width:none}.intro h1{font-size:clamp(35px,6.8vw,52px);margin:13px 0}.intro h1 br{display:none}.cta{margin-top:15px}.intro .tip{margin-top:13px}.controls{grid-template-columns:repeat(3,1fr);row-gap:19px}.controls>div:nth-child(4){border:none}.choices{grid-template-columns:repeat(2,minmax(0,1fr))}.guide{gap:21px}.gallery{gap:20px}.section{padding:33px 0 36px}.note{min-height:0}}
+@media(max-width:560px){.wrap{width:91%}.brand{font-size:18px;gap:7px}.brand svg{width:30px;height:30px}.links{font-size:13px;gap:11px}.kicker{font-size:12px}.hero{gap:20px}.intro h1{font-size:clamp(39px,10.5vw,47px)}.intro h1 br{display:block}.intro p{font-size:15px}.cta{font-size:16px;padding:11px 14px;gap:9px}.cta small{font-size:12px}.chapters{padding:6px 4px;gap:2px}.chapters button{font-size:12px}.chapters time{font-size:11px}.controls{grid-template-columns:1fr 1fr;column-gap:5px;row-gap:14px;padding-block:22px}.controls>div:nth-child(n){border:none;justify-content:start;font-size:14px}.controls>div:last-child{grid-column:1/-1}.tabs{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}.tabs button{padding:8px 0;min-width:0;font-size:14px}.choice{grid-template-columns:auto 1fr;gap:8px;font-size:14px;padding:10px 9px}.choice b{min-width:32px;font-size:12px;padding-inline:3px}.choice small{display:none}.guide{grid-template-columns:1fr}.gallery{gap:15px;margin-top:16px}.note{padding:13px;font-size:14px}.play{padding-block:29px}footer .links{flex-wrap:wrap}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}.cta,.choice,.tabs button{transition:background .15s ease,transform .15s ease}}
+</style>
+</head>
+<body>
+<header class="top">
+<nav class="wrap" aria-label="页面导航">
+<div class="brand">
+<svg viewBox="0 0 42 42" aria-hidden="true"><rect x="1" y="1" width="40" height="40" fill="#ffca49" rx="12"/><path d="M12 12h18a2 2 0 0 1 2 2v17H10V14a2 2 0 0 1 2-2" fill="#10323c"/><rect x="16" y="7" width="10" height="8" rx="2.5" fill="#113b43" stroke="#ffca49" stroke-width="2"/><path d="m15 22 4 4 8-8" stroke="#fff9df" fill="none" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+下班了，捞人！ <span>四层公司 · 反加班试玩版</span>
+</div>
+<div class="links"><a href="#explore">看看玩法</a><a href="#first">第一局</a><a href="../Windows/四层公司试玩说明.txt">按键说明 ↗</a></div>
+</nav>
+</header>
+<main>
+<section class="mast" aria-label="Windows 试玩版与实机视频">
+<div class="wrap hero">
+<div class="intro">
+<div class="kicker"><i></i> 0.4.0 试玩版　/　1—4 人</div>
+<h1>他画大饼，<br><em>你甩金锅。</em></h1>
+<p>下班铃响了，老板还在堵门。捡起订书机打断他，抢走金锅，再把打瞌睡的同事连人带椅送进电梯。</p>
+<a class="cta" download href="下班了捞人-Windows试玩版-v0.4.0-preview.zip">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+下载 Windows 试玩包 <small>1.02 MB</small>
+</a>
+<p class="tip">完整解压后双击 <b>OffDuty.exe</b>，按 Enter 开门。<br>单人离线可玩，也能在可信局域网组队。</p>
+</div>
+<div class="reel">
+<video id="film" controls playsinline preload="metadata" poster="../qa/evidence/反加班复验/attack.png" aria-label="46 秒实机演示，深夜食堂反击老板、送人和探索暗室" src="实机/33-反加班-老板甩锅与暗室.mp4">
+<a href="实机/33-反加班-老板甩锅与暗室.mp4">打开 46 秒实机录像</a>
+</video>
+<div class="chapters" role="group" aria-label="跳到实机录像里的片段">
+<button data-time="0" aria-pressed="false"><time>00:00</time>开门捡枪</button>
+<button data-time="5.2" aria-pressed="false"><time>00:05</time>小报告</button>
+<button data-time="10" aria-pressed="false"><time>00:10</time>黄金甩锅</button>
+<button data-time="16" aria-pressed="false"><time>00:16</time>遥控接人</button>
+<button data-time="32" aria-pressed="false"><time>00:32</time>暗室寻宝</button>
+</div>
+</div>
+</div>
+</section>
+<div class="wrap">
+<div class="controls" aria-label="战斗和收集按键">
+<div><kbd>右键</kbd>空手攻击</div>
+<div><kbd>1</kbd>换武器</div>
+<div><kbd>2</kbd>换装备</div>
+<div><kbd>G</kbd>用道具</div>
+<div><kbd>B</kbd>按住看收藏</div>
+</div>
+<section id="explore" class="section">
+<div class="row"><div><h2>这趟先去哪儿？</h2><p>六个部门随机抽四层。进了办公室，再看今天能玩出什么花样。</p></div>
+<div class="tabs" role="group" aria-label="选择实机图集">
+<button aria-pressed="true">六个部门</button><button aria-pressed="false">武器</button><button aria-pressed="false">捡装备</button><button aria-pressed="false">收藏</button>
+</div></div>
+<div class="gallery" data-size="6">
+<a id="full" class="shot" href="../qa/evidence/反加班复验/floor-8-0-inlet.png" target="_blank" rel="noopener" title="打开原图">
+<img id="photo" width="1280" height="720" alt="快递部，拖着打瞌睡的同事对准分拣口" src="../qa/evidence/反加班复验/floor-8-0-inlet.png">
+</a>
+<div class="detail">
+<div class="choices" role="group" aria-label="实机截图"></div>
+<div class="note"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16 11 20 20 6M4 8H2m3-4L4 3m6 2 1-3"/></svg><p id="desc" aria-live="polite">按住左键拖到分拣口，朝入口点右键。同事会从绿梯前的签收口滑出来。</p></div>
+</div>
+</div>
+</section>
+</div>
+<section class="play" id="first">
+<div class="wrap">
+<div class="row"><h2>第一局，记住两扇门</h2><a href="../Windows/四层公司试玩说明.txt">完整按键和联机说明 ↗</a></div>
+<div class="guide">
+<div><h3>01　绿梯送人</h3><p>WASD 移动，鼠标转头。瞄准同事按住左键拖到绿梯，停稳一秒等盖章。想滑椅，抓着人时点右键。</p></div>
+<div><h3>02　蓝梯换层</h3><p>空手进蓝梯按 F，坐完一圈还能回来。按住 Tab 看图，金星是你没收过的东西。局内看图和翻收藏册都会继续计时。</p></div>
+<div><h3>03　够数就收工</h3><p>单人 180 秒内四选三，够数后到绿梯面板长按 E 一秒。也能继续送完所有人。联机可分头跑，最多四人。</p></div>
+</div>
+</div>
+</section>
+</main>
+<footer class="wrap row"><span>Windows 64 位　·　.NET Framework 4.8　·　OpenGL　·　联机请使用相同版本</span>
+<div class="links"><a href="实机/33-反加班-老板甩锅与暗室.mp4">单独看录像</a><a href="../docs/反加班试玩.md">试玩指南</a><a href="四层公司-v0.4.0-SHA256.txt">文件校验</a></div>
+</footer>
+<script>
+'use strict';
+const collections=[
+[
+['03F','深夜食堂','回转夜宵','floor-3-0-effect','抓住绕着食堂跑的夜宵盘。身边的队友也会加速，趁热送走一位同事。'],
+['08F','快递部','本人拒收','floor-8-0-inlet','按住左键拖到分拣口，朝入口点右键。同事会从绿梯前的签收口滑出来。'],
+['12F','午休中心','集体午休','floor-12-0-pad','踩一下月亮，反派就地睡六秒。赶紧推上车，从他身边溜过去。'],
+['16F','大会场','一键散会','floor-16-0-pad','在讲台标记上站定片刻，把空闲同事叫去绿梯前。别忘了去门口接人。'],
+['23F','直播间','直播同框','floor-23-0-effect','把同事带进移动的取景框，全层一起获得反弹盾。老板的大饼可以原路奉还。'],
+['38F','空中花园','顺风下班','floor-38-0-effect','踩开风道，在中间过道朝绿梯滑送。椅子会搭风冲出去，朋友还能在半路接住。']
+],
+[
+['01','废稿纸团','开局自带','open','松开左键，点右键把纸团扔出去。扔向中了减速的队友，能帮他恢复速度。'],
+['02','连发订书机','一发三钉','attack','趁告密精拿起手机前瞄准他，一次打三钉。打断他，老板就少了一次来查岗的机会。'],
+['03','公章重炮','范围攻击','gun-Cannon','等两名反派靠近再开火。直接命中能打掉三格血，还能波及旁边那位。'],
+['04','碎纸喷筒','近身散射','gun-Shredder','一次喷出五发碎纸，近距离更容易多发命中。赶时间可以绕开老板。'],
+['05','黄金甩锅','老板掉落','pan','打跑老板，走近金锅自动捡起。出去能打人，回来还能再打一次。每个人都有自己的一份。']
+],
+[
+['找','文件柜暗室','后排问号','secret','按住 Tab 找后排的问号，留意黄黑地标。每层一间暗室，里面有装备、备用道具和一份档案。'],
+['穿','三件装备','按 2 切换','gear','疾行跑鞋让你跑得快，铁饭碗工牌能自动挡一下，快拆手套让你更快开火。一次只穿一件。'],
+['用','四种道具','按 G 使用','found','传送胶带让滑椅加速，遥控器把同事叫过来。回弹盾和咖啡都能帮同层队友解除减速。只能带一份道具。'],
+['躲','老板盖章','快出红圈','stamp-warning','大章举起时，横着走或后退，马上离开地上的红圈。老板会朝原来的位置盖下去。'],
+['闪','老板盖空','回头看一眼','seal','成功避开了。红印只是落章的痕迹，走回去也没事。就算中招也只会短暂减速。']
+],
+[
+['Tab','找金星','本层地图','map','金星是你还没收过的东西。暗室开门前看不到里面藏的东西，没去过的楼层也会保密。'],
+['B','看线索','按住翻阅','clues','薄荷绿底是本层线索，金底是这局的新章。局内查看时计时继续，单人想细看可以先按 Esc 暂停。'],
+['28','单人目标','留下两枚','delivery','拿齐武器、装备、道具和档案，再去挑战反弹攻击、用椅子撞反派、送走全部同事。单人一共能收 28 枚。'],
+['30','全勤收藏家','展示全收集','complete','和朋友完成“替你解围”和“同事签收”。累计拿到 5、12、20、28、30 枚章，会依次解锁新称号和手套徽章。']
+]
+];
+const one=s=>document.querySelector(s), tabs=[...document.querySelectorAll('.tabs button')];
+const selected=[1,4,0,1];
+function choose(which,id){
+  const item=collections[which][id]; selected[which]=id;
+  const path='../qa/evidence/反加班复验/'+item[3]+'.png';
+  one('#photo').src=path; one('#full').href=path; one('#photo').alt=item[1]+' · '+item[2]+'实机截图';
+  one('#desc').textContent=item[4];
+  document.querySelectorAll('.choice').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===id)));
+}
+function category(which){
+  tabs.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===which)));
+  const list=one('.choices'); list.replaceChildren(); one('.gallery').dataset.size=collections[which].length;
+  collections[which].forEach((item,id)=>{
+    const row=document.createElement('button'); row.type='button'; row.className='choice';
+    const b=document.createElement('b'), t=document.createElement('span'), small=document.createElement('small');
+    b.textContent=item[0]; t.textContent=item[1]; small.textContent=item[2];
+    row.append(b,t,small); row.addEventListener('click',()=>choose(which,id)); list.append(row);
+  });
+  choose(which,selected[which]);
+}
+tabs.forEach((el,i)=>el.addEventListener('click',()=>category(i)));category(0);
+const film=one('#film'),chapters=[...document.querySelectorAll('.chapters button')];
+function showTime(){
+  chapters.forEach((b,i)=>b.setAttribute('aria-pressed',String(!film.ended && film.currentTime>=Number(b.dataset.time) && (!chapters[i+1] || film.currentTime<Number(chapters[i+1].dataset.time)))));
+}
+chapters.forEach(b=>b.addEventListener('click',()=>{
+  film.currentTime=Number(b.dataset.time);
+  film.play().catch(()=>{location.href=film.src;});
+}));
+['play','seeked','timeupdate','ended'].forEach(evt=>film.addEventListener(evt,showTime));
+</script>
+</body>
+</html>

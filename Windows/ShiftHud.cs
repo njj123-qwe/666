@@ -188,7 +188,7 @@ namespace OffDuty.Desktop
             Symbol("clock",x+31,y+29,31,low?Gold:Green);
             int seconds=(state.Remaining+49)/50;
             Type((seconds/60).ToString("00")+":"+(seconds%60).ToString("00"),x+103,y+28,33,digits,limit:108);
-            if(practice)
+            if(practice && (local==null || !local.MapOpen))
             {
                 double tip=Top+70+(Driving?87:0);
                 Plate(Right-164,tip,164,36);

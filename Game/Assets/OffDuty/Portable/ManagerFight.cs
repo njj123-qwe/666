@@ -22,17 +22,18 @@ namespace OffDuty.Play
         {
             var p = people[slot];
             var map = layout.For(p.Floor);
+            if (kits[slot].RailAt > 0) return true;
             if (map.Delivery.Contains(p.Position) || map.BlueLift.Contains(p.Position)) return true;
             return p.Position.Y > 28.4 && Math.Abs(p.Position.X - map.Annex.HiddenDoor.X) < 5.85;
         }
 
-        private int Target(int floor, PlanPoint from)
+        private int Target(int floor, PlanPoint from, bool chief = false)
         {
             int best = -1;
             double near = double.MaxValue;
             for (int i = 0; i < kits.Length; ++i)
             {
-                if (!On(i, floor) || Sheltered(i)) continue;
+                if (!On(i, floor) || Sheltered(i) || chief && Concealed(i)) continue;
                 var pos = people[i].Position;
                 double d = pos.DistanceTo(from);
                 if (!layout.For(floor).Visible(from, pos)) d += 7;
@@ -50,13 +51,19 @@ namespace OffDuty.Play
                 var r = riders[i];
                 if (!r.Active || r.Floor != floor || !r.Rolling || r.Velocity.Length < 2.3 ||
                     lastBash[i] == r.SlideTick || !Free(i, floor)) continue;
-                bool chief = room.Boss.Alive && r.Position.DistanceTo(room.Boss.Position) < 1.03;
-                if (!chief && (!room.Snitch.Alive || r.Position.DistanceTo(room.Snitch.Position) >= .9)) continue;
-                if (!layout.For(floor).Visible(r.Position, chief ? room.Boss.Position : room.Snitch.Position)) continue;
+                int hit = -1;
+                for (int j = 0; j < 4; ++j)
+                {
+                    int rival = j < 2 ? 1 - j : j;
+                    var foe = room.Actor(rival);
+                    if (foe.Alive && r.Position.DistanceTo(foe.Position) < (rival == 1 ? 1.03 : .90) &&
+                        layout.For(floor).Visible(r.Position, foe.Position)) { hit = rival; break; }
+                }
+                if (hit < 0) continue;
                 lastBash[i] = r.SlideTick;
                 Gain(r.SlideSlot, StampBook.Chair);
                 Tell(r.SlideSlot, Bulletin.ChairHit);
-                Damage(floor, chief, r.SlideSlot, 4);
+                HitActor(floor, hit, r.SlideSlot, 4, false);
                 // Hitting a manager never steals the momentum needed for a bank shot.
             }
             Hunt(floor, false, ref room.Snitch);
@@ -68,8 +75,9 @@ namespace OffDuty.Play
             foe.Walking = false;
             if (!foe.Active(now) || foe.Stunned > now) return;
             var map = layout.For(floor);
-            int target = Target(floor, foe.Position);
-            if (target < 0)
+            int signer = chief ? Applicant(floor) : -1;
+            int target = signer >= 0 ? signer : Target(floor, foe.Position, chief);
+            if (target < 0 && !(foe.Attack == Strike.Seal && OnForm(floor, foe.Aim)))
             {
                 foe.Attack = Strike.Waiting;
                 foe.Ready = Math.Max(foe.Ready, now + 22);
@@ -97,6 +105,8 @@ namespace OffDuty.Play
                 else
                 {
                     var axis = PlanPoint.Forward(foe.Yaw);
+                    if (move == Strike.Seal && OnForm(floor, aim)) Approve(floor, false);
+                    FriendlyFire(floor, move, start, aim, axis);
                     for (int i = 0; i < kits.Length; ++i)
                     {
                         if (!On(i, floor) || Sheltered(i)) continue;
@@ -125,7 +135,7 @@ namespace OffDuty.Play
             if (range > .001) foe.Yaw = Math.Atan2(delta.X, -delta.Y);
             if (now >= foe.Ready && clear && range < (chief ? 12 : 11.5))
             {
-                foe.Attack = !chief ? Strike.Report :
+                foe.Attack = !chief ? Strike.Report : signer >= 0 ? Strike.Seal :
                     (attacks[floor]++ % 2 == 0 && range > 2.5 ? Strike.Pie : Strike.Seal);
                 foe.WindUp = now;
                 foe.Aim = goal;
@@ -141,7 +151,7 @@ namespace OffDuty.Play
             foe.Yaw = Math.Atan2(next.X - before.X, before.Y - next.Y);
         }
 
-        private void Hurt(int floor, int slot, Strike cause)
+        private void Hurt(int floor, int slot, Strike cause, int source = -1)
         {
             var kit = kits[slot];
             if (kit.HurtAt > 0 && now - kit.HurtAt < 46) return;
@@ -155,7 +165,7 @@ namespace OffDuty.Play
                 {
                     Gain(slot, StampBook.Reflect);
                     Tell(slot, Bulletin.Rebound);
-                    Damage(floor, cause != Strike.Report, slot, 2);
+                    HitActor(floor, source >= 0 ? source : cause == Strike.Report ? 0 : 1, slot, 2, false);
                 }
                 else
                 {
@@ -167,7 +177,8 @@ namespace OffDuty.Play
             // At 2.6 m/s even a carrier can clear the next 2.45 m circle
             // during its wind-up once a preceding seal wears off.
             kits[slot].SlowUntil = now + (cause == Strike.Report ? 90 : cause == Strike.Seal ? 98 : 70);
-            Tell(slot, cause == Strike.Report ? Bulletin.Reported : Bulletin.Hit);
+            Tell(slot, source < 0 ? (cause == Strike.Report ? Bulletin.Reported : Bulletin.Hit) :
+                cause == Strike.Report ? Bulletin.Camera : Bulletin.Dash);
             // Reinforcements arrive once. Reporting a player can never bring
             // back a defeated boss or spawn a second one over a first one.
             if (cause == Strike.Report && rooms[floor].Boss.Maximum == 0)

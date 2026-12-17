@@ -45,7 +45,8 @@ namespace OffDuty.Play
         // Initialize actual movement and aim together before the first tick.
         public static OfficeSimulation Open(Shift shift, long roundId)
         {
-            return new OfficeSimulation(shift, roundId, -28 * Math.PI / 180);
+            bool rehearsal = shift != null && shift.Tower != null && shift.Practice;
+            return new OfficeSimulation(shift, roundId, rehearsal ? Math.PI * .5 : -28 * Math.PI / 180);
         }
 
         public OfficeSimulation(Shift shift, long roundId) : this(shift, roundId, 0) { }
@@ -83,7 +84,9 @@ namespace OffDuty.Play
             for (int i = 0; i < people.Length; ++i)
             {
                 lastSequence[i] = -1;
-                people[i] = new PlayerBody { Position = OfficeLayout.PlayerStart + offsets[i], Yaw = yaw, Pitch = -.10 };
+                people[i] = new PlayerBody { Position = shift.Practice && shift.Tower != null ?
+                    new PlanPoint(11.45,17.1) : OfficeLayout.PlayerStart + offsets[i], Yaw = yaw,
+                    Pitch = shift.Practice && shift.Tower != null ? -.274 : -.10 };
             }
             Cart = new CartBody { Position = OfficeLayout.CartStart };
             motor = new CartMotor(shift.Gear);

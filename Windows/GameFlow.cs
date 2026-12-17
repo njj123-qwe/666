@@ -31,6 +31,7 @@ namespace OffDuty.Desktop
         public bool Playing {get{return focused && Page==GamePage.Playing && !Exiting;}}
         public bool RetryGrip {get;private set;}
         public bool MapOpen {get;private set;}
+        public bool Rehearsal {get{return Tower && Session.Shift!=null && Session.Shift.Practice;}}
         public bool AlbumOpen {get;private set;}
         public int AlbumMask {get{return profile.Album.Mask;}}
         public int NewStamps {get;private set;}
@@ -47,6 +48,7 @@ namespace OffDuty.Desktop
         internal bool ScoreFailed {get;private set;}
         internal string StorageNotice {get;private set;}
         internal readonly bool PracticeOnly;
+        internal bool OnLesson {get;private set;}
         internal bool Pressing {get{return pressed>=0 && pressed==Selection;}}
         internal bool Touched {get{return touched;}}
         internal int PromptTick {get{return promptTick;}}
@@ -78,6 +80,7 @@ namespace OffDuty.Desktop
         {
             pendingSlide=0;
             MapOpen=AlbumOpen=false;
+            OnLesson=false;
             Page=page;
             Notice="";
             Selection=selected;
@@ -190,6 +193,7 @@ namespace OffDuty.Desktop
         private void SaveResult(Snapshot state)
         {
             var shift=Session.Shift;
+            if(Rehearsal) {Best=null;return;}
             var history=profile.History;
             if(shift.Tower==null)
             {
@@ -231,7 +235,7 @@ namespace OffDuty.Desktop
         private void Observe(Snapshot before,Snapshot state,OfficeEffects fx,PlayerBody p,CartBody cart,
             int slot,bool grab,bool slide,bool gripConfirmed=true,bool launched=false)
         {
-            if(fx.Showdown!=null)
+            if(fx.Showdown!=null && !Rehearsal)
             {
                 int earned=fx.Showdown.Kit(slot).Album & ~profile.Album.Mask;
                 if(earned!=0)
@@ -372,6 +376,13 @@ namespace OffDuty.Desktop
             if(AlbumOpen)
             {
                 if(key==Keys.Escape) AlbumOpen=false;
+                return;
+            }
+            if(key==Keys.V && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
+            {
+                Session.Rehearse();
+                Begin(Session.Simulation.Current.RoundId);
+                Present(null);
                 return;
             }
             if(Playing)
@@ -527,6 +538,7 @@ namespace OffDuty.Desktop
         {
             if(!focused || Playing || Exiting || AlbumOpen) return;
             var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost);
+            OnLesson=Tower && !PracticeOnly && layout.OnRehearsal(x,y);
             if(dragging) {Drag(layout.LocalX(x));return;}
             int next=layout.Hit(x,y);
             if(next>=0 && pressed<0) Select(next);
@@ -539,7 +551,8 @@ namespace OffDuty.Desktop
             if(!held) down.Remove(Keys.LButton);
             if(AlbumOpen) return;
             var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost);
-            int next=layout.Hit(x,y);
+            bool lesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
+            int next=lesson?-2:layout.Hit(x,y);
             if(held)
             {
                 if(!down.Add(Keys.LButton)) return;
@@ -555,6 +568,7 @@ namespace OffDuty.Desktop
             int from=pressed;
             pressed=-1;
             if(dragging) {dragging=false; Drag(layout.LocalX(x));Mixer.Select(true);return;}
+            if(lesson && from==next) {Key(Keys.V,true); Key(Keys.V,false); return;}
             if(next!=from || next<0) return;
             if(Page==GamePage.Settings && (next==0 || next==1 || next==4))
                 Adjust(layout.LocalX(x)<MenuLayout.BarX?-1:1);

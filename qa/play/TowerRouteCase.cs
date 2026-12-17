@@ -281,7 +281,9 @@ namespace OffDuty.Play.Tests
                     grip.GrabHeld=grip.GrabPressed=true;
                     yield return grip;
                     Expect(State.Holders.ContainsKey(slot) && State.Holders[slot]==rider.Id,
-                        "Missed grab "+rider.Id+" at "+rider.Position+" from "+sim.Player(slot).Position);
+                        "Missed grab "+rider.Id+" at "+rider.Position+" from "+sim.Player(slot).Position+
+                        " now at "+sim.Passenger(index).Position+" detour="+sim.Passenger(index).Detour+
+                        " cast="+sim.Effects.Showdown.Floor(rider.Floor).Left.Role+"/"+sim.Effects.Showdown.Floor(rider.Floor).Right.Role);
                     if (index==0) route.Insert(0,Hall);
                     if (index==0 && ignorePhone)
                     {

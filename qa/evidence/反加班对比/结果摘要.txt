@@ -1,0 +1,29 @@
+PASS matching floor order, layout, stations, actors, hazard and cart in all 360 baseline pairs
+runs 870 all scored 300, 50 ticks/s
+old distance median 107.71 current 111.185
+old time median 40.88 current 43.42 paired difference 1.64
+first deliveries on tick 255 360
+direct runs with features 161
+direct runs with arms 103
+direct runs with tools 232
+direct runs with openedRooms 0
+direct runs with lockers 0
+direct runs with slow 337
+direct runs with wing 111
+locker 360 faster 0 time delta s 10.58 distance delta m 52.58 slow delta s 0.4 more slowed 191
+Shoes 118 faster 0 time delta s 6.09 distance delta m 52.34 slow delta s 1.64 more slowed 81
+Badge 142 faster 0 time delta s 10.92 distance delta m 52.735 slow delta s -1.4 more slowed 27
+Gloves 100 faster 0 time delta s 12.6 distance delta m 52.915 slow delta s 1.8 more slowed 83
+remote 96 faster 96 time delta s -7.67 distance delta m -37.28 slow delta s 2.8 more slowed 89
+bonus 54 faster 3 time delta s 3.77 distance delta m 18.905 slow delta s 3.36 more slowed 50
+bonus any 54 vs direct: faster 3 median delta 3.77 vs locker: faster 53 median delta -6.8
+bonus Badge 12 vs direct: faster 0 median delta 3.06 vs locker: faster 12 median delta -7.38
+bonus Shoes 16 vs direct: faster 3 median delta 0.94 vs locker: faster 15 median delta -5.82
+bonus Gloves 26 vs direct: faster 0 median delta 4.38 vs locker: faster 26 median delta -7.97
+floor 3 features 26 out of 180
+floor 8 features 0 out of 180
+floor 12 features 44 out of 180
+floor 16 features 0 out of 180
+floor 23 features 68 out of 180
+floor 38 features 41 out of 180
+PASS checked all 870 records, 12 plans, 360 first floors, 96 remote and 54 combined runs

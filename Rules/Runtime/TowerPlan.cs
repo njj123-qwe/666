@@ -60,7 +60,24 @@ namespace OffDuty.Rules
         public readonly ReadOnlyCollection<TowerFloor> Floors;
         public readonly ReadOnlyCollection<TowerPlace> Places;
 
-        public TowerPlan(TowerFloor[] floors, TowerPlace[] places)
+        // A separate solo rehearsal. It does not draw from, reveal or alter
+        // the next public itinerary and cannot be restored as a ranked ticket.
+        public static Shift StudioRehearsal()
+        {
+            var floors = new[] {
+                new TowerFloor(23, 0, 1, ToyKind.Sofa, 1), new TowerFloor(16, 1, 0, ToyKind.Belt, 1),
+                new TowerFloor(8, 0, 1, ToyKind.Fan, 0), new TowerFloor(12, 0, 0, ToyKind.Fan, 1)
+            };
+            var places = new[] {
+                new TowerPlace(0, 6), new TowerPlace(1, 2), new TowerPlace(2, 1), new TowerPlace(3, 5)
+            };
+            return new Shift("studio", "ABCD", "K", 1, Roster.TowerRevision, true, "studio",
+                new TowerPlan(floors, places, 6));
+        }
+
+        public TowerPlan(TowerFloor[] floors, TowerPlace[] places) : this(floors, places, 0) {}
+
+        private TowerPlan(TowerFloor[] floors, TowerPlace[] places, int firstDesk)
         {
             if (floors == null || floors.Length != 4) throw new ArgumentException("Expected four floors", "floors");
             if (places == null || places.Length < 4 || places.Length > 7)
@@ -73,7 +90,7 @@ namespace OffDuty.Rules
                 if (Floors[i] == null) throw new ArgumentException("Missing floor", "floors");
                 for (int n = 0; n < i; ++n)
                     if (Floors[n].Number == Floors[i].Number) throw new ArgumentException("Repeated floor", "floors");
-                if (Places[i].Floor != i || (Places[i].Station == 0) != (i == 0))
+                if (Places[i].Floor != i || (i == 0 ? Places[i].Station != firstDesk : Places[i].Station == 0))
                     throw new ArgumentException("Expected one primary place per floor, starting nearby", "places");
             }
             var extra = new bool[4];

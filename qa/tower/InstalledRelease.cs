@@ -109,7 +109,7 @@ namespace OffDuty.Desktop.Tests
                 Tap(window,Keys.Enter);
                 var shift = game.Session.Shift;
                 var sim = game.Session.Simulation;
-                Check.That(game.Playing && !shift.Practice && shift.Revision == "0.4" &&
+                Check.That(game.Playing && !shift.Practice && shift.Revision == "0.5" &&
                     sim.Layout != null && sim.Current.Need == 3 && sim.Current.Total == 4 &&
                     sim.Current.Remaining == 9000 && sim.Current.Points == 0,
                     "Default launch did not open a fresh four-floor solo round");
@@ -152,7 +152,7 @@ namespace OffDuty.Desktop.Tests
                 }
                 Check.That(guest.Refused && guest.Reason == Refusal.Version && guest.Frame == null &&
                     host.Room.Count == 1 && host.Session.Shift == null, "0.2 client did not receive a version refusal");
-                Console.WriteLine("PASS loopback 0.4 host rejects 0.2 handshake before draw");
+                Console.WriteLine("PASS loopback 0.5 host rejects 0.2 handshake before draw");
             }
         }
     }

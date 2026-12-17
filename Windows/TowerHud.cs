@@ -135,11 +135,11 @@ namespace OffDuty.Desktop
                         top=AvoidParcel(a.File,x,w,top,height,cutoff);
                 }
                 if((room.ItemMask&bit)==0) top=AvoidParcel(a.Tool,x,w,top,height,cutoff);
-                for(int i=0;i<2;++i)
+                for(int i=0;i<4;++i)
                 {
-                    var foe=i==0?room.Snitch:room.Boss;
+                    var foe=room.Actor(i);
                     PointF projected;
-                    if(!foe.Alive || !G.Camera.Project(V3.At(foe.Position,i==0?1.41:1.88),
+                    if(!foe.Alive || !G.Camera.Project(V3.At(foe.Position,i==1?1.88:1.41),
                         G.Width,G.Height,out projected)) continue;
                     double radius=Math.Min(96,W*.235/Math.Max(1,player.Position.DistanceTo(foe.Position)));
                     double u=projected.X/Scale,v=projected.Y/Scale;

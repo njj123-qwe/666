@@ -5,7 +5,7 @@ namespace OffDuty.Desktop
 {
     internal sealed partial class TowerAudio
     {
-        internal void Showdown(OfficeEffects fx,int slot,int from)
+        internal void Showdown(OfficeEffects fx,int slot,PassengerBody[] bodies,int from)
         {
             // GameMixer provides the first tick newer than the last observed
             // packet. The listener never replays shots from an old floor.
@@ -23,7 +23,8 @@ namespace OffDuty.Desktop
                kit.StoryAt>=first && (kit.Story==Bulletin.Archive || kit.Story==Bulletin.Jackpot))
                 Start(TowerSounds.Find,.62,.18);
             double pan;
-            if(room.DoorTick>=first)
+            ComedySignals(room,kit,bodies,first);
+            if(room.DoorTick>=first && room.DoorTick!=room.SignedAt)
             {
                 double d=Direction(fx.Tower.Map(ear.Floor).Annex.HiddenDoor,out pan);
                 Start(TowerSounds.Drawer,.76*d,pan);

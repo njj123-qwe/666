@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>下班了，捞人！ · 0.1 美术与样件归档</title>
+<link rel="stylesheet" href="preview/book.css"><link rel="icon" href="data:,"></head>
+<body>
+<nav><strong><i class="clock"></i> 下班了，捞人！</strong><a href="#play">玩法</a><a href="#cast">角色</a><a href="#level">地图</a><a href="#kit">模型</a><a href="#style">音效</a><a href="#dev">排期</a><a href="玩法与迭代路线.html">新版玩法 ↗</a></nav>
+<main>
+<aside class="archive-note"><span>0.1 美术归档</span>　旧规则仅供参考。<a href="玩法与迭代路线.html">看 0.2 玩法 ↗</a></aside>
+<section class="cover">
+<div class="hero"><img src="art/keyart.png" alt="穿青绿夹克的阿青把两位睡着的同事推向电梯"><div class="flag"><i class="clock"></i> 18:00　准点撤离</div></div>
+<div class="mast"><div><p class="tiny">游戏开发与美术提案　 /　概念阶段　 V0.1</p><h1>下班了，<em>捞人！</em></h1></div>
+<div class="strap"><b>公司可以倒闭，今天必须全员下班。</b><p>第一人称物理喜剧　 /　计划支持 1–4 人合作<br>Windows · Steam 买断方向　 /　2026.12.15</p></div></div>
+</section>
+<section id="play">
+<header><h2>最后一趟，你敢多带一个吗？</h2><span>01　/　玩法与视角</span></header>
+<div class="pov"><img src="art/office.png" alt="推车的第一人称视角概念图，前方是绿色的电梯">
+<div class="hud"><small>已送达</small> 1 / 4</div><div class="timer">01:46</div><div class="hint">空格　刹车</div><small class="watermark">第一人称概念图 · 叠加界面示意</small></div>
+<div class="trio">
+<article><b><em>01</em>　捞起熟睡的同事</b><p>对准肩膀，按住左键拖走。靠近平板车松手，车上的空位会接住他。</p></article>
+<article><b><em>02</em>　推车，还是再捞一个？</b><p>一车两人省一趟。转弯时车身抖动，松开前进键、踩刹车，免得外侧乘客滑落。</p></article>
+<article><b><em>03</em>　赶在开会前送上电梯</b><p>在绿区停稳 1 秒，工牌盖章。广播一响，最爱加班的林姐可能自己跑回去。</p></article>
+</div>
+</section>
+<section id="cast">
+<header><h2>看轮廓就知道，谁又要加班</h2><span>02　/　角色设定</span></header>
+<div class="lineup"><img src="art/lineup.png" alt="角色概念从左至右是阿青、小方、袁叔、林姐"></div>
+<div class="castnames"><article><b>阿青　<small>玩家</small></b><p>短发、橙色手套。推车时双手跟着车把转，镜头保持稳定。</p></article>
+<article><b>小方　<small>程序员</small></b><p>方眼镜、橙领带。睡着也抱着电脑。第一位教学乘客。</p></article>
+<article><b>袁叔　<small>财务</small></b><p>圆轮廓、紫背心。上车后惯性变大，熟悉刹车就能独自运走。</p></article>
+<article><b>林姐　<small>项目经理</small></b><p>丸子头、红西装。听到开会就醒。按 E 把手机调成免打扰。</p></article></div>
+<p class="foot">四人造型概念　/　共用一套骨架的设计目标　/　角色模型、绑定和动作待制作</p>
+</section>
+<section id="level">
+<header><h2>十六楼，今晚不加班</h2><span>03　/　首关平面图</span></header>
+<div class="split">
+<figure><img src="art/plan.svg" alt="24米乘16米办公室俯视图，中央主通道直达北面电梯"><figcaption>每格 1 米　　<span class="green">━━ 首趟</span>　　<span class="green">┄┄ 其他接人路线</span>　　<em>┄┄ 林姐返岗</em></figcaption></figure>
+<aside>
+<h3>180 秒 <em>·</em> 送走 3 人</h3>
+<p>单人局有 4 名乘客。送满 3 人即可收工，也可以冒险再跑一趟，争取全员下班。</p>
+<div class="rule"></div>
+<b>A + B　两名程序员</b><p>先从门口接 A，沿主通道直走。B 躲在茶水间旁，多绕一圈才能接上。</p>
+<b>C　袁叔</b><p>右侧横道仅宽 2 米。提前减速抄近路，或走南边宽道。</p>
+<b>D　林姐</b><p>第 35、80 秒老板要开会。提示亮起后 4 秒内，靠近她按 E。赶不上就去工位接她。</p>
+</aside>
+</div>
+</section>
+<section id="kit">
+<header><h2>第一批能拿来搭场景的道具</h2><span>04　/　实物模型预览</span></header>
+<div id="gallery"></div>
+<p class="foot"><span class="online">点模型可旋转查看，方向键也能转动。　</span>OBJ + MTL　/　实尺静态模型　/　已独立读入检查，Unity 导入与碰撞待验证</p>
+</section>
+<section id="style">
+<header><h2>暖色是下班，薄荷绿是出口</h2><span>05　/　美术与声音</span></header>
+<div class="palette">
+<div style="--c:#15494F">深青<small>#15494F</small></div><div style="--c:#0F8886">队服<small>#0F8886</small></div><div style="--c:#72F8C0">送达<small>#72F8C0</small></div><div style="--c:#FF742B">可操作<small>#FF742B</small></div><div style="--c:#F8544F">返岗预警<small>#F8544F</small></div><div style="--c:#FFF1CF">暖白<small>#FFF1CF</small></div>
+</div>
+<div class="pair">
+<div><h3>像玩具一样，轮廓要一眼认得出</h3>
+<p>厚手套、粗车轮、宽门框。办公桌的颜色压低一档，让车把、同事和出口从背景里跳出来。</p>
+<p>夕阳从左边的百叶窗打进来。阴影偏青，睡着的同事有轻微呼吸起伏。急转弯时头发和领带慢半拍。</p>
+<p>色彩之外再做一层提示。电梯有大箭头，返岗有对话气泡，打滑时屏幕两侧出现斜纹。</p>
+</div>
+<div class="sounds"><h3>五个声音，一局的节奏</h3>
+<button data-sfx="OffDuty">下班铃<small>开局　/　1.80 s</small></button>
+<button data-sfx="Load">上车轻响<small>占位　/　0.46 s</small></button>
+<button data-sfx="Skid">车轮打滑<small>急转　/　0.59 s</small></button>
+<button data-sfx="Recall">广播预警<small>返岗　/　1.14 s</small></button>
+<button data-sfx="Delivered">送达盖章<small>入梯　/　1.53 s</small></button>
+</div></div>
+<p class="foot"><span class="online">点击右侧按钮试听。　</span>原创合成样音　/　单声道 WAV　/　48 kHz，16 位　/　后续补录推车滚动与人声</p>
+</section>
+<section id="dev">
+<header><h2>先让一辆车好玩，再做一层楼</h2><span>06　/　制作顺序</span></header>
+<div class="timeline">
+<article><time>第 1 周</time><div><h3>一个人、一辆车、一部电梯</h3><p>用方块搭路，临时人偶做乘客。实现移动、拖拽、装车、过弯和送达。同步做双机抓取小测试。</p></div><aside>连续送达 10 次，不卡墙、不重复计分。</aside></article>
+<article><time>第 2 周</time><div><h3>单人完整一局</h3><p>加入四名乘客、广播返岗、提前下班与重开。记录急转弯丢人和找不到出口的次数。</p></div><aside>5 位新玩家中至少 4 位在 60 秒内独立送出第一人。</aside></article>
+<article><time>第 3–4 周</time><div><h3>双人抢车，再到四人协作</h3><p>先做局域网。解决两人同时抓一个人、推车者掉线、返岗与入梯同时发生时的判定。</p></div><aside>模拟延迟和丢包，10 局内送达数一致，车把能释放。</aside></article>
+<article><time>第 5–6 周</time><div><h3>把试玩变成能给别人看的版本</h3><p>替换主角手臂和乘客，补完灯光与声音，录制真实玩法。验证两台机器的邀请与连接。</p></div><aside>收集 10 人试玩反馈，检查帧率、眩晕与再来一局的意愿。</aside></article>
+</div>
+<p class="foot">以一名熟练开发者全职、美术有人配合为前提的试玩版估算。全职单人兼美术先预留 8–12 周，第一周后重估。</p>
+</section>
+<section>
+<header><h2>软趴趴的同事，稳稳的联机</h2><span>07　/　技术取舍</span></header>
+<div class="flow"><div>玩家操作<small>抓人　推车　刹车</small></div><b>→</b><div>房主统一裁定<small>乘客位置　谁握车把　计分</small></div><b>→</b><div>各自电脑表现<small>胳膊摆动　工牌晃动　音效</small></div></div>
+<div class="pair tech"><div>
+<h3>复杂动作留给画面</h3>
+<p>先让一个简化身体负责碰撞。上车后用两个座位固定重心，四肢照样摇摆。急转弯只允许外侧一位乘客滑落，避免整车飞走。</p>
+<h3>一切都能救回来</h3><p>车翻了可以按住 R 扶正。乘客掉出地图回到最近安全点。已经盖章的人永不返岗。</p>
+</div>
+<div>
+<h3>把最难的风险提前试</h3><p>暂选 Unity 6.3、URP 和 Netcode for GameObjects。首周先测两端争抢与释放，稳定以后才扩大到四人。</p>
+<h3>卡住时保留退路</h3><p>先确保单人离线可玩。连接方式单独验证，房主退出回大厅并明确提示。暂缓中途加入、主机迁移和跨平台。</p>
+</div></div>
+<p class="foot">Windows 首发方向　/　1080p、60 帧为测试目标　/　实际性能、网络和 Steam 接入仍待实测</p>
+</section>
+<section class="last">
+<header><h2>什么情况下，值得继续做？</h2><span>08　/　试玩与发行</span></header>
+<div class="closing"><div><p class="tiny">首条实机短片　·　15 秒脚本</p><h3>“谁在车上回了个收到？”</h3>
+<p><strong>0–3 秒</strong>　两人满载，电梯近在眼前。</p>
+<p><strong>3–8 秒</strong>　广播响起，林姐突然坐直。</p>
+<p><strong>8–12 秒</strong>　林姐跳车冲回工位，队友追错了人。</p>
+<p><strong>12–15 秒</strong>　另一名同事到站，工牌盖章。</p></div>
+<aside><h3>先让 10 个人自由试玩</h3>
+<p>观察有几个人主动重开，能否说出刚才哪一幕最好笑。如果大多数人在和操作较劲，就先改抓取与转向。</p>
+<p>建议门槛为至少 6 人主动再玩，至少 5 人能说出一段意外。小样本只用来决定下一轮投入。</p></aside></div>
+<div class="bottom"><b>抖音发实机片段，Steam 先放试玩，再测试买断价格。</b><p>首版只做一层办公室。多人、成长与内容量合适后再评估定价。暂不购买素材、投放广告或支付上架费。</p></div>
+<p class="foot">提案中的主视觉、人物设定和第一人称画面均为 AI 概念图。模型由脚本生成。当前未发布游戏。</p>
+</section>
+</main>
+<footer><a href="output/pdf/下班了捞人-开发与美术提案.pdf">0.1 PDF ↗</a><a href="docs/开发执行方案.md">0.1 方案 ↗</a><a href="docs/美术制作规范.md">美术制作规范 ↗</a><a href="docs/素材台账.csv" download>素材台账 ↓</a><a href="kit/素材检查.txt">独立检查报告 ↗</a></footer>
+<dialog aria-label="道具旋转预览"><div class="tools"><h2>模型</h2><button id="close" aria-label="关闭">×</button></div><canvas width="980" height="640" tabindex="0" aria-label="拖动或按左右键旋转模型"></canvas><p id="spec"></p>
+<div class="tools"><button id="prev">上一个</button><button id="reset">重置视角</button><button id="next">下一个</button></div><p>拖动模型旋转　·　下载 <a id="obj" download>OBJ</a> 与 <a id="mtl" download>MTL</a></p></dialog>
+<script src="preview/data.js"></script><script src="preview/props.js"></script></body></html>

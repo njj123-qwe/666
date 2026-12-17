@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('All','Route','Trip','Together','Performance','Movie','Showdown')]
+    [ValidateSet('All','Route','Trip','Together','Performance','Movie','Showdown','Leave')]
     [string] $Case='All',
     [string] $Folder,
     [string] $Encoder
@@ -37,7 +37,7 @@ $test = Join-Path $copy 'Tower tests.exe'
 $files = @(Get-ChildItem -LiteralPath (Join-Path $root 'qa/tower') -File -Filter '*.cs' |
     Sort-Object FullName | Select-Object -ExpandProperty FullName)
 $files += Join-Path $root 'qa/play/TowerRouteCase.cs'
-$files += 'PackCase','FrameCapture','C1Keys','C2Room','W4bTrip','TowerTripCase','TowerTogetherCase','TowerPerformanceCase','ShowdownSceneCase','ShowdownTour','ShowdownBranches','ShowdownTogetherCase','ShowdownCollection' |
+$files += 'PackCase','FrameCapture','C1Keys','C2Room','W4bTrip','TowerTripCase','TowerTogetherCase','TowerPerformanceCase','ShowdownSceneCase','ShowdownTour','ShowdownBranches','ShowdownTogetherCase','ShowdownCollection','LeaveSceneCase' |
     ForEach-Object { Join-Path $root "qa/desktop/$_.cs" }
 $encoding = [Console]::OutputEncoding
 Push-Location -LiteralPath $frames

@@ -8,6 +8,9 @@ namespace OffDuty.Play
     {
         public readonly PlanPoint HiddenDoor, Locker, Tool, Armory, Spare, Switch, File;
         public readonly int Number;
+        public readonly PlanPoint Form, SideDoor;
+        public readonly CameraRail Rail;
+        public const double SignRadius = 1.42;
         public static double Side(int number, int layout)
         {
             return ((number % 3 == 0) == (layout == 0)) ? -1 : 1;
@@ -18,6 +21,9 @@ namespace OffDuty.Play
             Number = floor.Number;
             double side = Side(Number, floor.Layout);
             HiddenDoor = new PlanPoint(12 + side * 18, 28.25);
+            Form = new PlanPoint(16, 17.1);
+            SideDoor = new PlanPoint(12 + side * 12.4, 33.6);
+            if (Number == 23) Rail = new CameraRail(side);
             Locker = HiddenDoor + new PlanPoint(0, 4.45);
             Spare = HiddenDoor + new PlanPoint(-side * 2.45, 2.35);
             File = HiddenDoor + new PlanPoint(side * 2.39, 2.52);

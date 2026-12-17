@@ -399,8 +399,20 @@ namespace OffDuty.Desktop.Tests
             Check.That(!normal.SequenceEqual(quiet),"Motion setting ignored");
             Check.That(normal.SequenceEqual(Shot(wind,across,"gust-again")),"Draw advanced the wind or passenger");
             wind.Wait(150);
-            Check.That(wind.Rider.OnChair && !wind.Rider.Rolling,"Expected parked chair");
-            Shot(wind,Facing(wind,-2.3,1.8),"park");
+            Check.That(wind.Rider.Detour==Detour.Credit && wind.Rider.Velocity.Y<0 &&
+                wind.State.Delivered.Count==0,"08F's credit thief missed a slowing fan pass");
+            Shot(wind,Facing(wind,-2.3,1.8),"stolen");
+
+            // The other belt department has no thief. Keep checking that a
+            // free chair actually parks and still draws after its fan ride.
+            var park=new TowerTrip(1,3,ToyKind.Fan);
+            park.LineUp();
+            park.Slide();
+            for(int i=0;i<40 && !park.Sim.Effects.Tower.Feedback.Any(t=>t.Kind==ToyCue.Fan);i++) park.Wait(1);
+            Check.That(park.Sim.Effects.Tower.Feedback.Any(t=>t.Kind==ToyCue.Fan),"Missed fan before parking");
+            park.Wait(150);
+            Check.That(park.Rider.OnChair && !park.Rider.Rolling,"Expected parked chair");
+            Shot(park,Facing(park,-2.3,1.8),"park");
             var trip=new TowerTrip();
             trip.LineUp();
             trip.Slide();

@@ -20,14 +20,14 @@ namespace OffDuty.Play
 
         internal static void Clear(ref PassengerBody rider)
         {
-            rider.SlideTick = rider.SlideSlot = 0;
+            rider.RailAt = rider.SlideTick = rider.SlideSlot = 0;
             rider.SlideMetres = 0;
             rider.Velocity = new PlanPoint();
         }
 
         // Integrate constant rolling resistance using the average speed.
         // Re-evaluate the brake and wall tangent every eight centimetres.
-        internal static void Move(ref PassengerBody rider, FloorMap map)
+        internal static void Move(ref PassengerBody rider, FloorMap map, int tick = 0)
         {
             var start = rider.Position;
             double speed = rider.Velocity.Length;
@@ -38,7 +38,8 @@ namespace OffDuty.Play
             for (int step = 0; step < steps && speed > 0; ++step)
             {
                 var from = rider.Position;
-                double brake = map.Delivery.Contains(from) ? LiftBrake : Friction;
+                double brake = map.Delivery.Contains(from) ? LiftBrake :
+                    rider.Trait == Trait.Racer && rider.Showing(tick) ? Friction * .54 : Friction;
                 double next = Math.Max(0, speed - brake * dt);
                 double distance = (speed + next) * .5 * dt;
                 var delta = direction * distance;

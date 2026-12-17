@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="764" height="524" viewBox="-22 -22 764 524">
+<title>十六楼办公室首关平面图，每格一米</title>
+<defs>
+<pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#cddfd7" stroke-width="1.25"/></pattern>
+<pattern id="glass" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="7" height="13" fill="#fec172"/></pattern>
+<g id="island" stroke="#557671" stroke-width="1.8"><rect width="120" height="60" rx="5" fill="#d2e3db"/><path d="M60 0V60M0 30H120"/><path d="M21 21H39M81 21H99M21 39H39M81 39H99" stroke-width="6" stroke-linecap="round"/></g>
+<marker id="green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.3" markerHeight="3.3" orient="auto-start-reverse"><path fill="#008579" d="M0 0L10 5 0 10Z"/></marker>
+<marker id="red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.3" markerHeight="3.3" orient="auto"><path fill="#df5341" d="M0 0L10 5 0 10Z"/></marker>
+</defs>
+<rect width="720" height="480" rx="12" fill="#f3f6eb"/>
+<rect width="720" height="480" rx="12" fill="url(#grid)" stroke="#173e40" stroke-width="7"/>
+<path d="M0 46V434" stroke="url(#glass)" stroke-width="12"/>
+<path d="M302 1H418V73H302Z" fill="#98edc7" stroke="#173e40" stroke-width="5"/><path d="M329 73H391" stroke="#98edc7" stroke-width="6"/>
+<rect x="310" y="77" width="100" height="32" fill="#a2e8c8" rx="4"/>
+<g fill="#e1e9df" stroke="#78908e" stroke-width="2.5">
+<rect x="30" y="22" rx="7" width="198" height="60"/><rect x="495" y="20" rx="6" width="195" height="48"/>
+<rect x="30" y="375" rx="7" width="156" height="76"/><rect x="515" y="380" rx="7" width="171" height="71"/></g>
+<use href="#island" x="180" y="150"/><use href="#island" x="180" y="270"/><use href="#island" x="420" y="150"/><use href="#island" x="420" y="270"/>
+<g font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="18" fill="#234e4e" text-anchor="middle">
+<text x="360" y="44">电梯</text><text x="129" y="59">茶水间</text><text x="595" y="51">林姐的工位</text><text x="108" y="421">打印区</text>
+<text x="601" y="422">小会议室</text><text x="36" y="248" transform="rotate(-90 36 248)" fill="#9b5b20">西　窗</text>
+<text x="360" y="461">出发</text><text x="448" y="426">推车</text><text x="464" y="95" fill="#ac4935">广播</text>
+<text x="229" y="248" fill="#51716e" font-size="15">2 m 横道</text><text x="365" y="200" transform="rotate(90 365 200)" font-size="15" fill="#51716e">4 m 主通道</text></g>
+<g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M358 420Q260 420 300 360Q342 367 342 320V127" stroke="#008579" marker-end="url(#green)"/>
+<path d="M120 120L300 120Q322 120 331 105M592 300Q604 240 560 240H418Q387 240 387 206V127" stroke-dasharray="9 10" stroke="#008579" marker-end="url(#green)"/>
+<path d="M400 114L542 114Q573 114 581 76" stroke="#df5341" stroke-dasharray="10 10" marker-end="url(#red)"/></g>
+<g font-family="Arial,sans-serif" font-weight="bold" font-size="21" text-anchor="middle" fill="#fff">
+<circle cx="300" cy="360" r="19" fill="#1a6571" stroke="white" stroke-width="3"/><text x="300" y="367">A</text>
+<circle cx="120" cy="120" r="19" fill="#1a6571" stroke="white" stroke-width="3"/><text x="120" y="127">B</text>
+<circle cx="592" cy="300" r="19" fill="#7963a6" stroke="white" stroke-width="3"/><text x="592" y="307">C</text>
+<circle cx="620" cy="114" r="19" fill="#dc503f" stroke="white" stroke-width="3"/><text x="620" y="121">D</text>
+</g><path fill="#ff8234" stroke="#a74917" stroke-width="2" d="M360 396L375 428 360 422 345 428Z"/>
+<rect x="401" y="395" width="28" height="41" rx="4" fill="#0b827b" stroke="#ff8234" stroke-width="4"/><path stroke-width="6" stroke="#233f44" d="M399 432H431"/>
+<path d="M431 56H440L454 45V79L440 68H431Z" fill="#df5341"/><path d="M459 54Q469 62 459 70M465 48Q482 62 465 76" stroke="#df5341" stroke-width="3" fill="none"/></svg>

@@ -45,7 +45,7 @@ namespace OffDuty.Play.Tests
         private static void BlindDoorBytesAreIndependentOfTheDraw()
         {
             var content = Session.ForTower(Csv);
-            byte[] greeting = Encoding.ASCII.GetBytes("\u0045\u0001\u00050.4" + content.ContentHash);
+            byte[] greeting = Encoding.ASCII.GetBytes("\u0045\u0001\u00060.5" + content.ContentHash);
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
             try
@@ -85,7 +85,7 @@ namespace OffDuty.Play.Tests
             }
             Check.Eq(3, events.Distinct().Count());
             Check.Eq(true, names.Distinct().Count() > 1);
-            foreach (byte version in new byte[] { 1, 2, 3, 4, 6 })
+            foreach (byte version in new byte[] { 1, 2, 3, 4, 5, 7 })
             using (var host = LanHost.Listen(content, IPAddress.Loopback, 0))
             using (var wire = new TcpClient())
             {
@@ -110,7 +110,7 @@ namespace OffDuty.Play.Tests
                 malformed[offset] = value;
                 Check.Eq(null, ViewWire.Read(malformed, null), "invalid opening field at " + offset);
             };
-            // v5, four players, no stamps. Byte 50 is the start of the
+            // v6, four players, no stamps. Byte 50 is the start of the
             // ushort history, byte 323 the floor directory after all poses.
             reject(51, 1);    // no team catch before the first tick
             reject(51, 2);    // unassigned story bit
@@ -120,9 +120,10 @@ namespace OffDuty.Play.Tests
             reject(328, 4);   // department outside the roster
             reject(329, 2);   // invalid corridor
             reject(331, 0);   // two identical pads
-            reject(333, 4);   // fifth floor
-            reject(334, 1);   // cart in transit without driver
-            reject(345, 99);  // unbounded reason text
+            reject(333, 2);   // invalid side gate
+            reject(334, 4);   // fifth floor
+            reject(335, 1);   // cart in transit without driver
+            reject(346, 99);  // unbounded reason text
             walk.Walk(12, 12);
             walk.Grab(0);
             var launch = walk.Input();
@@ -200,7 +201,7 @@ namespace OffDuty.Play.Tests
             Check.Eq(Roster.TowerRevision, tower.Revision);
             Check.Eq(false, tower.ContentHash == classic.ContentHash);
             var greeting = Wire.Greeting(tower);
-            Check.Eq((byte)5, greeting[2]);
+            Check.Eq((byte)6, greeting[2]);
             Check.Eq(70, greeting.Length);
             var old = greeting.Skip(1).ToArray();
             old[1] = 3;

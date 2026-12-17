@@ -14,7 +14,7 @@ namespace OffDuty.Play
         private readonly List<PlanPoint> stations = new List<PlanPoint> { new PlanPoint(10, 12) };
         private readonly List<PlanPoint> signs = new List<PlanPoint>();
 
-        internal static FloorMap Build(TowerFloor floor)
+        internal static FloorMap Build(TowerFloor floor, bool approved = false)
         {
             var room = new DepartmentLayout();
             bool a = floor.Layout == 0;
@@ -29,7 +29,7 @@ namespace OffDuty.Play
                 default: throw new ArgumentOutOfRangeException("floor");
             }
 
-            room.Annex(floor);
+            room.Annex(floor, approved);
             // The first arrow crosses the hall. The second catches it and turns
             // north towards the green lift. Each variant shifts its own target.
             double side = floor.Number == 3 || floor.Number == 12 || floor.Number == 23 ? 1 : -1;
@@ -38,7 +38,7 @@ namespace OffDuty.Play
             var toys = new[] {
                 new ToyPad(floor.MainKind, floor.MainVariant, main, new PlanPoint(side, 0)),
                 new ToyPad(floor.SecondKind, floor.SecondVariant, second, new PlanPoint(0, -1)) };
-            return new FloorMap(floor, room.blocks, room.stations, toys, room.signs);
+            return new FloorMap(floor, room.blocks, room.stations, toys, room.signs, approved);
         }
 
         private DepartmentLayout()
@@ -65,7 +65,7 @@ namespace OffDuty.Play
 
         // A loop past the old south windows. The filing stacks conceal a walk-in
         // supply room at one end. The other end has its own sorting islands.
-        private void Annex(TowerFloor floor)
+        private void Annex(TowerFloor floor, bool approved)
         {
             double sign = AnnexPlan.Side(floor.Number, floor.Layout);
             double center = 12 + sign * 18;
@@ -73,10 +73,16 @@ namespace OffDuty.Play
             Add(BlockKind.Archive, center - 5.85, 28, center - 1.94, 28.5, 3.16);
             Add(BlockKind.Archive, center + 1.94, 28, center + 5.85, 28.5, 3.16);
             double wall = center - sign * 5.6;
-            Add(BlockKind.Archive, wall - .25, 28.5, wall + .25, South, 3.16);
+            if (!approved) Add(BlockKind.Archive, wall - .25, 28.5, wall + .25, South, 3.16);
+            else
+            {
+                Add(BlockKind.Archive, wall - .25, 28.5, wall + .25, 31.95, 3.16);
+                Add(BlockKind.Archive, wall - .25, 35.25, wall + .25, South, 3.16);
+            }
             Add(BlockKind.Cabinet, center - 4.9, 35.36, center + 4.9, 36, 1.55);
-            Add(BlockKind.Crate, center - 4.8, 30, center - 3.6, 32, 1.22);
-            Add(BlockKind.Crate, center + 3.6, 31.4, center + 4.8, 33.65, 1.48);
+            // The crate next to the side entrance is always north of the track.
+            Add(BlockKind.Crate, center - 4.8, sign > 0 ? 30 : 31.4, center - 3.6, sign > 0 ? 32 : 33.65, 1.22);
+            Add(BlockKind.Crate, center + 3.6, sign > 0 ? 31.4 : 30, center + 4.8, sign > 0 ? 33.65 : 32, 1.48);
 
             // The wide, uncluttered return aisle fits the full turning circle.
             Add(BlockKind.Crate, other - 4.15, 29, other - 1.75, 31, 1.65);

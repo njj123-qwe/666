@@ -85,9 +85,17 @@ namespace OffDuty.Play
                     rider.Velocity = toy.Drift + ejection[index];
                     ejection[index] = new PlanPoint();
                 }
-                if (toy != null && toy.HitPad >= 0) rider.Velocity = toy.Boost(rider.Velocity, false);
+                if (toy != null && toy.HitPad >= 0)
+                {
+                    rider.Velocity = toy.Boost(rider.Velocity, false);
+                    if (rider.OnChair && rider.Trait == Trait.Racer && map.Toys[toy.HitPad].Kind == ToyKind.Sofa)
+                    {
+                        rider.TraitAt = state.Tick + 1;
+                        rider.Velocity = GroundMotion.Limit(rider.Velocity * 1.53, 12.95);
+                    }
+                }
                 external = rider.Velocity.Length > 0;
-                ChairSlide.Move(ref rider, map);
+                ChairSlide.Move(ref rider, map, state.Tick + 1);
                 if (!rider.OnChair) toy.Drift = rider.Velocity;
             }
             else

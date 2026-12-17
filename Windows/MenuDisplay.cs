@@ -110,6 +110,17 @@ namespace OffDuty.Desktop
                 }
                 Back();
             }
+            if(flow.Tower && !flow.PracticeOnly)
+            {
+                At(836,472,-.048);
+                Box(-159,-36,324,85,Deep,13,.44);
+                Box(-162,-41,324,84,Ink,12);
+                Box(-157,-36,314,74,flow.OnLesson?0xffefac:0xffd06a,9);
+                Key("V",-119,-3,42,38,Ink,Paper);
+                Type("骗老板批假",24,-11,25,Ink);
+                Type("直播间练习  ·  不计纪录",24,16,16,0x68401f);
+                Back();
+            }
             Button(0,flow.PracticeOnly?"单人练习":"一人下班","play",true);
             Button(1,"一起玩","team");
             Button(2,"设置","settings");
@@ -188,7 +199,8 @@ namespace OffDuty.Desktop
                 string grip=flow.Settings.TapMode?"点左键拖人，再点放下或装车":"按住左键拖人，松开放下或装车";
                 Type(grip,640,150,20,Ink);
                 Type("右键扔纸团或开火   ·   拖人时右键滑送",640,185,20,0x087162);
-                Type("按住 Tab 看图    ·    蓝梯按 F 换楼",640,220,20,0x175b86);
+                Type("按住 Tab 看图和性格   ·   蓝梯按 F 换楼",640,217,19,0x175b86);
+                Type("站请假单，红圈一锁就跑   ·   直播间按 E 搭滑轨",640,552,18,0x9b4332);
                 Type("1 换武器   ·   2 换装备   ·   G 用道具   ·   按住 B 收藏册",640,595,18,Ink);
                 Type("空格刹车   ·   长按 R 扶正   ·   绿梯停稳 1 秒送达",640,625,18,Ink);
                 Type(online?"达标后房主在绿梯长按 E 收工，队友按 Q 取消":
@@ -314,7 +326,12 @@ namespace OffDuty.Desktop
                     "同人数随机局最好    "+Time(best.FastestTicks)+"     /     "+best.HighScore+" 分";
                 string note=closed?flow.Notice:r.ExtraTicks>0?r.BonusNotice:
                     !r.Passed?"本局未达标，不计纪录":guest?"可和房主一起再开一局":"已保存本局复测单";
-                if(!string.IsNullOrEmpty(flow.StorageNotice)) note=flow.StorageNotice;
+                if(flow.Rehearsal)
+                {
+                    record="直播间练习  ·  不计成绩和收藏";
+                    note="再来一局会进入随机四层，回主菜单按 V 可重练";
+                }
+                else if(!string.IsNullOrEmpty(flow.StorageNotice)) note=flow.StorageNotice;
                 else if(flow.SaveFailed) note="设置未保存，请检查存储空间和写入权限";
                 Type(record,640,489,19,0x365856,limit:615);
                 Type(note,640,518,17,flow.SaveFailed?0x9e3529:0x476665,limit:615);

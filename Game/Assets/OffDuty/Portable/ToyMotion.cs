@@ -17,13 +17,14 @@ namespace OffDuty.Play
 
         internal void Contact(FloorMap map, PlanPoint position, int tick, bool enabled, bool controlled)
         {
-            if (previous != map)
+            if (previous == null || previous.Number != map.Number || previous.Layout != map.Layout ||
+                previous.IsTower != map.IsTower)
             {
-                previous = map;
                 spent = 0;
                 Array.Clear(ready, 0, ready.Length);
                 Drift = new PlanPoint();
             }
+            previous = map;
             HitPad = -1;
             bool clear = true;
             for (int i = 0; i < map.Toys.Count; ++i)

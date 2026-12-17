@@ -43,6 +43,11 @@ namespace OffDuty.Desktop
                 }
                 return;
             }
+            int driver=hand==null && state.Connected.Count>1?Reach.Owner(state,Reach.Handle):-1;
+            var floor=fx.Tower==null?OfficeLayout.Classic:fx.Tower.Map(player.Floor);
+            bool nearDriver=LocalCart && driver>=0 && Reach.Near(player.Position,cart.Handle,floor) &&
+                Math.Abs(PlayHints.Direction(player,cart.Handle))<.8;
+            if(tower && !Driving && fx.Showdown!=null && LeavePrompt(y,nearDriver)) return;
             if(tower && hints.SlideHelp)
             {
                 Hint(hints.Prompt,y,Gold);
@@ -58,10 +63,6 @@ namespace OffDuty.Desktop
             int color=Paper;
             bool mouse=false;
             bool retry=local!=null && local.RetryGrip;
-            int driver=hand==null && state.Connected.Count>1?Reach.Owner(state,Reach.Handle):-1;
-            var floor=fx.Tower==null?OfficeLayout.Classic:fx.Tower.Map(player.Floor);
-            bool nearDriver=LocalCart && driver>=0 && Reach.Near(player.Position,cart.Handle,floor) &&
-                Math.Abs(PlayHints.Direction(player,cart.Handle))<.8;
             if(tower && (f.Hand==HandAction.Seat || f.Hand==HandAction.Release))
             {
                 action=hints.Prompt;

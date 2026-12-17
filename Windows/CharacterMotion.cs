@@ -100,6 +100,13 @@ namespace OffDuty.Desktop
                 bool ejected=drop.DroppedId==b.Id && owner<0 && seat<0 && !running;
                 int age=tick-drop.Tick;
                 m.Slip=ejected?1-Smooth(age/28.0):0;
+                // The rail has a seat even while a colleague is in hand. Only
+                // animate the copy, leaving catches and delivery with the host.
+                if(owner>=0 && fx.Showdown!=null && fx.Showdown.Kit(owner).RailAt>0)
+                {
+                    b.SlideTick=fx.Showdown.Kit(owner).RailAt;
+                    b.SlideMetres=Math.Max(0,tick-b.SlideTick-9)*CameraRail.Step;
+                }
                 if(fx.Tower!=null) m.Chair.Advance(b,fx,dt,first);
                 m.Touched|=owner>=0 || seat>=0 || running || ejected || b.Yaw!=0 || b.OnChair;
                 double yaw=m.Touched?b.Yaw:AtRest[i];

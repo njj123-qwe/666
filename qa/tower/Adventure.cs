@@ -6,9 +6,11 @@ namespace OffDuty.Desktop.Tests
 {
     internal static partial class Record
     {
-        private static void Adventure(string encoder)
+        private static void Adventure(string encoder,bool lesson=false)
         {
-            const string title="33-after-hours";
+            string title=lesson?"34-paid-leave":"33-after-hours";
+            Action<OfficeAssets,Action<GameFlow,short[]>,string> run=ShowdownSceneCase.Record;
+            if(lesson) run=ShowdownSceneCase.Lesson;
             var assets=OfficeAssets.Load();
             Directory.CreateDirectory(title);
             string audio=Path.Combine(title,"play.wav");
@@ -18,8 +20,8 @@ namespace OffDuty.Desktop.Tests
             using(var cues=new StreamWriter(Path.Combine(title,"play.csv")))
             {
                 wav.Write(new byte[44]);
-                cues.WriteLine("time,tick,x,y,weapon,wear,tool,evidence,reporter,boss,attack,story");
-                ShowdownSceneCase.Record(assets,(g,mix)=>
+                cues.WriteLine("time,tick,x,y,weapon,wear,tool,evidence,reporter,boss,attack,story,left,right,clash,signed,rail,guard,points");
+                run(assets,(g,mix)=>
                 {
                     var game=g.Session.Simulation;
                     if(game!=null)
@@ -27,9 +29,10 @@ namespace OffDuty.Desktop.Tests
                         var k=game.Effects.Showdown.Kit(0);
                         var p=game.Player(0);
                         var room=game.Effects.Showdown.Floor(p.Floor);
-                        cues.WriteLine("{0:F2},{1},{2:F3},{3:F3},{4},{5},{6},{7},{8},{9},{10},{11}",
+                        cues.WriteLine("{0:F2},{1},{2:F3},{3:F3},{4},{5},{6},{7},{8},{9},{10},{11},{12},{13},{14},{15},{16},{17},{18}",
                             ticks*.02,game.Current.Tick,p.Position.X,p.Position.Y,k.Weapon,k.Wear,k.Item,k.Album,
-                            room.Snitch.Health,room.Boss.Health,room.Boss.Attack,k.Story);
+                            room.Snitch.Health,room.Boss.Health,room.Boss.Attack,k.Story,room.Left.Role,
+                            room.Right.Role,room.Clash,room.SignedAt,k.RailAt,k.GuardUntil,game.Current.Points);
                     }
                     Buffer.BlockCopy(mix,0,bytes,0,bytes.Length);
                     wav.Write(bytes);
@@ -49,7 +52,7 @@ namespace OffDuty.Desktop.Tests
             {
                 var game=new GameFlow[1];
                 wav.BaseStream.Position=44;
-                ShowdownSceneCase.Record(assets,(g,mix)=>
+                run(assets,(g,mix)=>
                 {
                     Buffer.BlockCopy(mix,0,bytes,0,bytes.Length);
                     Check.That(wav.ReadBytes(bytes.Length).SequenceEqual(bytes),"Sound diverged during film");

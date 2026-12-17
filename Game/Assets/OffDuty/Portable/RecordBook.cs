@@ -20,7 +20,7 @@ namespace OffDuty.Play
     public sealed class RecordBook
     {
         // v0.3 and v0.4 have different layouts, generation and input rules.
-        private const string TripFile = "last-tower-trip-04.txt";
+        private const string TripFile = "last-tower-trip-05.txt";
         private readonly PlayerFiles files;
         internal RecordBook(PlayerFiles files) { this.files = files; }
 

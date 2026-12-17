@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src file: 'self'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>下班了，捞人！ · 四层公司试玩指南</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#10343b;--green:#00675c;--paper:#fffaf0;--yellow:#ffcb54;--shade:#082a32;--muted:#456265;--thin:#ccbfa4;color-scheme:light}
+body{margin:0;background:#f6efd9;color:var(--ink);font:16px/1.65 "Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+html{scroll-padding-top:18px}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+button,input{font:inherit}
+button,summary,label{cursor:pointer}details:not([open])>:not(summary){display:none}
+button{color:inherit}
+svg{display:block}
+h1,h2,h3,p{margin:0}
+a,button,summary{touch-action:manipulation}
+:focus-visible{outline:3px solid #db4939;outline-offset:4px}
+.mast :focus-visible,dialog :focus-visible,footer :focus-visible{outline-color:#80ffd8}
+.wrap{width:min(1100px,91%);margin:auto}
+.mast{background:#10373c;color:#fff4d6;position:relative;padding-bottom:24px;border-bottom:5px solid #082c34}
+header,.flex,nav,.actions,.tools,.tag{display:flex;align-items:center}
+header,.flex{justify-content:space-between}
+header{height:68px;border-bottom:1px solid #386064;font-weight:bold}
+.brand{display:flex;align-items:center;font-size:17px;gap:12px}
+.brand svg{height:32px;width:32px}
+.vr{font:700 12px/1.4 Consolas,monospace;color:#8ce7ce;letter-spacing:1px}
+nav{gap:26px;font-size:14px}
+nav a{text-decoration:none}
+nav a:hover,.filmlink:hover{color:#ffd871}
+.hero{display:grid;grid-template-columns:1.04fr 1fr;gap:2%;align-items:center;padding:24px 0 17px}
+.art{width:100%;height:auto}
+.tag{gap:7px;font-size:14px;font-weight:700;color:#9be7ce;letter-spacing:.07em;margin-bottom:12px}
+.tag:before{content:"";width:21px;height:7px;transform:skewX(-22deg);background:repeating-linear-gradient(90deg,#ff9262 0 5px,transparent 5px 8px)}
+h1{font-size:clamp(43px,5.1vw,64px);letter-spacing:-.045em;line-height:1.25;color:#fff0c8;font-weight:1000;transform:skew(-6deg);text-shadow:0 4px #a85530,0 8px #082a32}
+h1 b{color:var(--yellow);font-weight:inherit}
+.lead{margin:21px 0 24px;color:#fffbeb;font-size:clamp(16px,1.4vw,18px)}
+.actions{gap:19px;flex-wrap:wrap}
+.btn,.filmlink,.linkPack,.copy{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-weight:800;text-decoration:none}
+.btn,.copy{border:2px solid #071f27;border-radius:12px;color:#0b3036;background:#ffca50;box-shadow:0 4px 0 #b9642e,0 6px 0 #06232b;padding:12px 19px;font-size:17px;min-height:48px}
+.btn:hover,.copy:hover{background:#ffdf80}
+.btn:active,.copy:active{transform:translateY(3px);box-shadow:none}
+.btn small{font:700 13px Consolas,monospace}
+.filmlink{border:0;background:none;color:#fef2cc;padding:8px 0;font-size:15px}
+.filmlink svg{width:29px;height:29px}
+.local{margin-top:24px;color:#bcdbd6;font-size:14px}
+.local summary{width:fit-content;text-decoration:underline;text-underline-offset:4px;color:#9eecd1;font-weight:600}
+.local p{padding:9px 0 6px}
+.tools{gap:8px}
+input[type=text]{min-width:0;flex:1;background:#06282f;border:1px solid #709890;padding:9px 10px;color:#fff3cf;border-radius:7px;font-size:14px}
+.copy{white-space:nowrap;box-shadow:none;padding:6px 12px;font-size:14px;min-height:40px}
+main{padding:32px 0}
+.pass{border:2px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 #d9c9a7;background:var(--paper);overflow:hidden}
+.pass .flex{padding:17px 26px;gap:18px;background:#ffe8a6;border-bottom:2px solid var(--ink)}
+h2{font-size:clamp(21px,2vw,25px);font-weight:850;line-height:1.4}
+.mode{display:flex;gap:6px}
+.mode label{position:relative}
+.mode input{position:absolute;height:1px;width:1px;margin:0;opacity:0}
+.mode span{display:block;background:#fff6da;border:1px solid var(--ink);border-radius:10px;line-height:42px;width:78px;text-align:center;font-weight:800;box-shadow:0 2px var(--ink)}
+.mode label:hover span{background:white}
+.mode input:checked+span{background:var(--ink);color:#fff7d9;box-shadow:0 2px var(--ink)}
+.mode input:focus-visible+span{outline:3px solid #bd4120;outline-offset:3px}
+.plan{display:grid;grid-template-columns:1fr 2.4fr;gap:20px;padding:24px 27px;align-items:center}
+.clock{padding:0 24px 0 0;border-right:2px dashed var(--thin)}
+.clock small{font-weight:bold;font-size:14px;color:var(--green)}
+.clock strong{display:block;font:800 clamp(38px,4.4vw,53px)/1.13 Consolas,monospace;letter-spacing:-.045em}
+#quota{font-size:18px;font-weight:bold;display:block;margin-top:3px}
+#action{font-weight:700;font-size:17px}
+#how{margin:7px 0 0;color:var(--muted);font-size:15px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);margin:0 27px;gap:28px;padding:20px 0 22px;border-top:2px dashed var(--thin)}
+.stephead{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:900}
+.pin{font-size:20px;display:grid;place-items:center;width:34px;height:34px;background:#02765e;color:white;line-height:1;border-radius:10px}
+.blue{background:#196098}
+.orange{background:#ffc54e;color:var(--ink)}
+.steps p{font-size:15px;margin-top:8px}
+kbd{font:700 .94em/1.5 Consolas,"Microsoft YaHei",monospace;border:1px solid #c5b99c;border-bottom:2px solid #b2a689;background:#f6edd6;border-radius:5px;padding:1px 5px;white-space:nowrap}
+.bottom{background:#f1ead6;padding:13px 27px;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;font-size:14px;color:#35575a}
+.bottom a{font-weight:700}
+.instructions{margin:28px 0}
+.instructions summary{font-weight:800;font-size:18px;line-height:44px}
+.instructions div{padding:10px 22px 4px;max-width:890px}
+.instructions p{margin-bottom:12px}
+#more{margin-top:36px;border-top:2px solid #b8b098;padding-top:24px}
+#more>p{margin-top:8px;font-size:14px;color:var(--muted)}
+.links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:18px}
+.links article{display:flex;flex-direction:column;align-items:flex-start;padding:21px;background:#fffbef;border:1px solid #ccbfa2;border-top:5px solid var(--green);border-radius:4px 4px 14px 14px}
+.links article:nth-child(2){border-top-color:#bd673b}
+.links article:nth-child(3){border-top-color:#336888}
+h3{font-size:21px}
+.items{margin:10px 0 22px;display:flex;flex-wrap:wrap;gap:6px 15px;align-content:flex-start;font-size:15px}
+.items a{line-height:2;color:#17625a;font-weight:bold}
+.linkPack{font-size:14px;justify-content:space-between;margin-top:auto;border-top:1px dashed #d1c6a9;padding-top:13px;width:100%;color:#214851}
+.linkPack:hover{color:#954022}
+.linkPack span{font-size:13px;white-space:nowrap}
+footer{padding:25px 0;color:#d7e6de;background:var(--ink);font-size:14px}
+footer .flex{flex-wrap:wrap;gap:12px}
+dialog{background:var(--shade);border:1px solid #416967;width:min(94vw,560px);max-width:100%;max-height:97dvh;border-radius:18px;color:#fff4d7;padding:15px 20px;box-shadow:0 22px 90px #06141c80}
+dialog::backdrop{background:#03161bde}
+dialog h2{font-size:19px}
+dialog button{background:#18494e;border:1px solid #95c2bd;border-radius:7px;font-weight:700;padding:8px 12px}
+dialog video{display:block;background:#03161b;margin:10px auto;aspect-ratio:9/16;width:min(100%,37vh);max-height:67vh}
+dialog p{font-size:14px;text-align:center}
+@media(max-width:980px){
+.hero{grid-template-columns:1.15fr 1fr;padding:30px 0 21px}
+.actions{gap:16px}.btn{font-size:16px;padding:11px 14px}
+.btn small{display:none}.plan{grid-template-columns:1fr 2fr}
+.links{gap:14px}.links article{padding:17px}.linkPack{flex-wrap:wrap;gap:3px 8px}
+}
+@media(max-width:760px){
+.wrap{width:92%}.hero{grid-template-columns:1fr;padding:26px 0 0;gap:20px}.art{max-width:430px;margin:auto}.lead{margin:17px 0 20px}
+header{height:58px}.brand{font-size:16px;gap:8px}.vr{font-size:11px}.tag{margin-bottom:7px}
+h1{font-size:clamp(37px,9vw,54px)}
+nav{gap:15px}nav a:first-child{display:none}
+.pass .flex{padding:15px 19px;flex-wrap:wrap;gap:11px}.mode span{width:63px;font-size:15px}
+.plan{grid-template-columns:1fr;padding:18px 19px;gap:14px}
+.clock{border:0;display:grid;align-items:center;grid-template-columns:auto 1fr;gap:2px 20px;padding:0}
+.clock small{grid-column:2;grid-row:1}.clock strong{grid-row:1/3}.clock span{grid-row:2;grid-column:2}
+#quota{font-size:16px;margin:0}
+.steps{grid-template-columns:1fr;margin:0 19px;gap:18px}
+.steps p{margin:4px 0 0 45px}
+.bottom{padding:14px 19px}.links{grid-template-columns:1fr}
+.mast{padding-bottom:10px}main{padding:22px 0}
+.items{margin:6px 0 12px}.instructions div{padding:8px 0}
+.linkPack{padding-top:10px;min-height:42px}
+}
+@media(max-width:460px){
+nav a:nth-child(2){display:none}
+.actions{gap:14px}.filmlink{font-size:14px;gap:5px}.filmlink svg{width:22px;height:22px}.btn{font-size:15px;gap:7px}
+.btn svg{width:19px}.mode{width:100%}.mode label{flex:1}.mode span{width:auto}.local{margin-top:18px}.hero{gap:12px}.art{max-width:335px}
+}
+@media(max-width:354px){.brand .vr{display:none}.clock{gap:3px 10px}.btn{padding:9px 10px}.actions{gap:12px}.steps p{margin-left:0}.tools{align-items:stretch;flex-direction:column}.copy{align-self:flex-start}}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+@media print{.mast{color:#10343b;background:white}.mast h1,.mast h1 b,.mast .tag,.mast .lead{color:inherit;text-shadow:none}.mast header,.actions,.local,footer,.bottom,#more,.instructions,.art{display:none}.hero{display:block}main{padding:0}.pass{box-shadow:none}.mode input:not(:checked)+span{display:none}.mode input:checked+span{background:white;color:var(--ink)}.pass{break-inside:avoid}}</style>
+</head>
+<body>
+<div class="mast">
+<div class="wrap">
+<header><div class="brand"><svg aria-hidden="true" viewBox="0 0 34 34"><rect x="1" y="1" width="32" height="32" rx="9" fill="#ffca50"/><rect x="8" y="9" width="18" height="20" rx="3" fill="#0b3239"/><rect x="13" y="5" width="8" height="6" rx="2" fill="#0b3239"/><path d="M12 19l4 4 7-9" stroke="#fff9dc" stroke-width="3" fill="none"/></svg>四层公司 <span class="vr">v0.3.0</span></div>
+<nav aria-label="页面导航"><a href="#team">开局指南</a><a href="四层公司-实机选集.html">实机选集</a><a href="#more">附件与素材</a></nav></header>
+<div class="hero">
+<div>
+<div class="tag">Windows 试玩版 · 单人或 2–4 人联机</div>
+<h1>下班了，<b>捞人！</b></h1>
+<p class="lead">同事睡着了，捞上转椅送他下班。<br>六个部门随机抽四层，开门才知道去哪儿。</p>
+<div class="actions">
+<a id="game" class="btn" href="下班了捞人-Windows试玩版-v0.3.0-preview.zip" download><svg width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>保存试玩包 <small>0.98 MB</small></a>
+<button class="filmlink" id="watch" type="button" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 30 30" fill="none"><circle cx="15" cy="15" r="13.5" stroke="currentColor" stroke-width="2"/><path d="M12 9l9 6-9 6z" fill="currentColor"/></svg>看 8 秒实机</button>
+</div>
+<details class="local"><summary>这台电脑已解压，怎么直接玩？</summary>
+<p>按 <b>Win + E</b> 打开文件资源管理器，把下面的路径贴到地址栏，按回车。找到 <b>OffDuty.exe</b>，双击运行。</p>
+<div class="tools"><input type="text" readonly id="folder" aria-label="游戏目录" spellcheck="false"><button class="copy" id="copy" type="button">复制路径</button></div><span id="copyResult" role="status"></span>
+</details>
+</div>
+<svg class="art" aria-hidden="true" focusable="false" viewBox="0 0 510 324" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="glass" x2="0" y2="1"><stop stop-color="#6df2d1"/><stop offset="1" stop-color="#16877e"/></linearGradient>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#fb7875"/><stop offset=".5" stop-color="#ffb365"/><stop offset="1" stop-color="#ffe7a2"/></linearGradient>
+<pattern id="grid" width="23" height="27" patternUnits="userSpaceOnUse"><path d="M3 5h9v13H3z" fill="#ffdb8d" opacity=".55"/></pattern>
+<clipPath id="window"><path d="M16 20h431v219H16z"/></clipPath>
+</defs>
+<g clip-path="url(#window)">
+<path d="M16 20h431v219H16z" fill="url(#sky)"/>
+<circle cx="128" cy="142" r="52" fill="#fff1bc"/>
+<path d="M3 81h73M58 88h50m15-33h105m-74 7h30" stroke="#ffe0a6" stroke-width="4" stroke-linecap="round"/>
+<path d="M4 175h35v-34h35v26h68v-38h32v29h28v-50h38v54h42v90H4z" fill="#c47b70"/>
+<path d="M0 164h63v29h41v-16h52v29h28v-53h46v33h45v60H0z" fill="#865e69"/>
+<path d="M0 164h63v29h41v-16h52v29h28v-53h46v33h45v60H0z" fill="url(#grid)"/>
+<path d="M27 63h253M27 52h253M27 41h253M27 30h253" stroke="#9e5139" stroke-width="6" stroke-linecap="square"/>
+<path d="M34 28v208M207 28v208M16 215h441" stroke="#18474d" stroke-width="10"/>
+</g>
+<rect x="14" y="18" width="427" height="222" rx="8" stroke="#0a2931" stroke-width="9"/>
+<path d="M9 238h447l53 67H0z" fill="#286268"/>
+<path d="M91 240l-69 64M184 244l-40 61M274 243l-7 61M400 242l41 63M15 267h466" stroke="#36787b" stroke-width="3"/>
+<path d="M258 32h197l23 13v201l-25 6H252z" fill="#0b3239" stroke="#0a2931" stroke-width="5"/>
+<rect x="247" y="30" width="213" height="221" rx="8" fill="#38b79e" stroke="#082b35" stroke-width="6"/>
+<path d="M252 38h202v24H252z" fill="#74e9c2"/>
+<path d="M270 65h168v181H270z" fill="url(#glass)" stroke="#0a4246" stroke-width="7"/>
+<path d="M353 68v176M274 205h159" stroke="#128376" stroke-width="5"/>
+<path d="M273 73v161M433 73v161M277 71h151" stroke="#c3ffdc" stroke-width="5"/>
+<rect x="307" y="12" width="96" height="43" rx="8" fill="#073b41" stroke="#ffda83" stroke-width="4"/>
+<path d="M341 33l10 9 18-19" stroke="#76ffc2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M316 108l26 24 48-49" stroke="#e2ffcf" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="445" y="135" width="20" height="53" rx="5" fill="#0a3e45"/><circle cx="455" cy="150" r="5" fill="#ffca53"/><circle cx="455" cy="171" r="5" fill="#68eaba"/>
+<path d="M274 244h159l41 47H230z" fill="#3aedb0" opacity=".42"/>
+<path d="M405 282l-13-15h-17l19-15 33 15h-16l15 15" fill="#dbffbc"/>
+<ellipse cx="227" cy="293" rx="142" ry="15" fill="#0b3038" opacity=".6"/>
+<g stroke="#132f37" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<path d="M195 237l2 38-64 8m64-8 61 10m-61-10-13 18" stroke-width="13"/>
+<path d="M190 240l2 32" stroke="#aec4bb" stroke-width="7"/>
+<g fill="#234c55"><circle cx="128" cy="287" r="10"/><circle cx="261" cy="288" r="10"/><circle cx="183" cy="296" r="10"/></g>
+<g transform="rotate(-9 216 185)">
+<path d="M105 149q-9-33 20-40l53-6q20-2 28 20l22 101-96 7z" fill="#d34939"/>
+<path d="M113 145q-8-29 17-34l53-6q20-1 26 21l17 80-93 14z" fill="#ff865a"/>
+<path d="M121 213q5-11 20-10h99q31 0 27 21-4 18-30 17l-100-4q-24-2-16-24z" fill="#e15339"/>
+<path d="M145 218h106" stroke="#ffb45d" stroke-width="11"/>
+<path d="M184 184l102-6q18 1 32-19l23 18q-38 49-58 51l-77-5" fill="#546188"/>
+<path d="M312 160l15-18q19-16 30 3l8 13-27 31q-24-3-26-29z" fill="#6a433b"/>
+<path d="M183 197l87-1q12 0 25 10l32 23-19 25-41-22-68 1q-24-3-25-24z" fill="#364a75"/>
+<path d="M319 221l24-4q16-2 22 17l-3 13-46 17-15-13z" fill="#704641"/>
+<path d="M149 142q28-29 65-10l26 20q26 20 24 48-41 19-93 3-37-15-22-61Z" fill="#fff0cd"/>
+<path d="M176 151l26-21 17 42-19-2-22 12z" fill="#fff9ed"/>
+<path d="M212 157l9 12-10 14-13-14z" fill="#ff9256"/>
+<path d="M211 183q-18 25-70 22l-24-11 24-11q38 8 70 0" fill="#fd6449"/>
+<path d="M151 158q-24 13-1 36 21 15 71 3l-5-23-40 1-3-12" fill="#ffbf83"/>
+<path d="M165 148q-22 0-28 15l8 17 37-8-4-12" fill="#ffecbe"/>
+<path d="M235 174q21-2 25 17 0 12-29 13l-15-11-3-17z" fill="#ffbd7c"/>
+<path d="M210 174q20-7 25 4m-21 2q2 15 16 15" stroke="#c97b50" stroke-width="3"/>
+<g transform="rotate(-14 169 111)">
+<path d="M131 121q-29 2-23-20 1-9 12-10-1-37 47-42 45-6 59 32l7 16q17 7 11 19l-10 6q-8 31-58 25-33-1-45-26z" fill="#ffc388"/>
+<path d="M118 91q-11-36 19-48l6 10 10-19 15 9q38-19 65 17-8 24-46 20l3-14q-15 18-40 17l-12-9-4 24z" fill="#543431"/>
+<path d="M158 99q7 8 15 0m31-7q8 6 13-2" stroke="#422b2e" stroke-width="5"/>
+<path d="M190 99l5 8-7 2" stroke="#ce754a" stroke-width="4"/>
+<ellipse cx="206" cy="121" rx="12" ry="8" fill="#9e4742" stroke-width="4"/>
+<path d="M216 126q11 0 7 12" stroke="#c3ffef" stroke-width="6"/>
+<path d="M163 114l9 1" stroke="#ff9570" stroke-width="7"/>
+</g></g>
+<path d="M41 225h38m-7 19h35m-84 6h25M70 274h19" stroke="#ffd574" stroke-width="5"/>
+<path d="M276 97h16l-16 18h16m-4-52h20l-20 23h21" stroke="#092d34" stroke-width="8"/>
+<path d="M276 97h16l-16 18h16m-4-52h20l-20 23h21" stroke="#fff4cc" stroke-width="4"/>
+</g>
+</svg>
+</div>
+</div></div>
+<main class="wrap">
+<section class="pass" id="team" aria-labelledby="teamHead">
+<div class="flex">
+<h2 id="teamHead">今天几个人下班？</h2>
+<div class="mode" role="radiogroup" aria-labelledby="teamHead">
+<label><input name="players" value="1" type="radio" checked><span>1 人</span></label>
+<label><input name="players" value="2" type="radio"><span>2 人</span></label>
+<label><input name="players" value="3" type="radio"><span>3 人</span></label>
+<label><input name="players" value="4" type="radio"><span>4 人</span></label>
+</div>
+</div>
+<div class="plan" aria-live="polite" aria-atomic="true">
+<div class="clock"><small id="kind">单人离线</small><strong id="seconds">03:00</strong><span id="quota">4 位同事，任选 3 位</span></div>
+<div><p id="action">完整解压，双击 OffDuty.exe，按 Enter 开门。</p><p id="how">保留程序旁边的 Data 文件夹。第一位同事可以先留着，坐蓝梯去别的楼层看看，绕一圈还能回来。</p></div>
+</div>
+<div class="steps">
+<section><h3 class="stephead"><span class="pin" aria-hidden="true">✓</span>绿梯送人</h3><p>靠近同事，瞄准后按住左键拖进绿区。停稳一秒，看到盖章就送到了。</p></section>
+<section><h3 class="stephead"><span class="pin blue" aria-hidden="true">↕</span>蓝梯换楼</h3><p>空手走进蓝梯，按一次 <kbd>F</kbd>。到站先松开再按 <kbd>WASD</kbd>。按住 <kbd>Tab</kbd> 看图。</p></section>
+<section><h3 class="stephead"><span class="pin orange" aria-hidden="true">★</span>够数收工</h3><p id="finish">在任一绿梯面板前长按 <kbd>E</kbd> 一秒。想接齐所有人也行，全员到齐自动下班。</p></section>
+</div>
+<div class="bottom"><span>用 <b>WASD</b> 走路，鼠标转头。按 <b>Esc</b> 查看玩法。</span><a href="../Windows/四层公司试玩说明.txt">随包按键说明 ↗</a></div>
+</section>
+<details class="instructions"><summary>想试滑椅接力、推车，或和朋友组队？</summary>
+<div>
+<p><b>滑椅接力</b>　左键抓住同事，对准方向点一下右键。同层朋友可以用左键接住。传送带会送他一程，风机会把他吹偏，沙发还能把他弹回来。</p>
+<p><b>推车过弯</b>　把同事拖到车边，看到“装车”再放手。抓车把开车。黄斜纹一亮，松开前进和转向，按空格刹车，继续握住车把。过蓝梯要清空座位、停稳。</p>
+<p><b>局域网组队</b>　每人一台电脑，在同一可信局域网解压相同版本，选“一起玩”。房主选“创建房间”，选和朋友同一网络的地址，私下发完整地址和端口。队友点“加入房间”，粘贴后按 Enter，再点“准备”。房主等大家准备好再开门。房间没有密码，请勿把地址发到公开群或开放到公网。</p>
+<p><b>画面和声音</b>　需要 64 位 Windows、.NET Framework 4.8 和支持 OpenGL 的显卡。先用默认窗口，卡顿时可以缩到约 960 × 540。设置里能开字幕、静音、减少动态和点按抓取。联机中按 Esc 计时仍会继续。</p>
+</div></details>
+<section id="more"><h2>玩过一局，再来拆盲盒</h2><p>下面的内容会透露楼层。玩游戏只需要上面的 Windows 试玩包。</p>
+<div class="links">
+<article><h3>看实机</h3>
+<div class="items"><a href="四层公司-实机选集.html">七段实机选集</a><a href="实机/31-四层公司-四层同时盖章.mp4">四人同屏</a><a href="实机/28-四层公司-晚了零点六八秒.mp4">晚了 0.68 秒</a></div>
+<a class="linkPack" href="下班了捞人-四层公司实机选集-v0.3.0-preview.zip" download>↓ 保存实机选集 <span>317.52 MB</span></a>
+</article>
+<article><h3>翻素材</h3>
+<div class="items"><a href="../kit/tower/六部门模型.html">六个部门模型</a><a href="../kit/tower/actors/滑椅动作册.html">六段滑椅动作</a><a href="../kit/tower/sound/音效试听室.html">32 段音效</a></div>
+<a class="linkPack" href="下班了捞人-六部门美术素材-v0.3.0-preview.zip" download>↓ 保存美术音效 <span>29.11 MB</span></a>
+</article>
+<article><h3>研究走法</h3>
+<div class="items"><a href="四层公司-近路对照.html">近路对照</a><a href="四层公司-滑椅慢放室.html">滑椅慢放</a><a href="四层公司-自动走位复查.html">自动走位</a><a href="四层公司-试玩记录卡.html">试玩记录卡</a></div>
+<a class="linkPack" href="下班了捞人-源代码与验收-v0.3.0-preview.zip" download>↓ 保存源码与验收 <span>262.94 MB</span></a>
+</article>
+</div></section>
+</main>
+<footer><div class="wrap flex"><span>本地试玩指南 · 离线可用，请和项目文件放在一起</span><a href="四层公司-v0.3.0-SHA256.txt">核对四个压缩包</a></div></footer>
+<dialog id="movie" aria-labelledby="movieTitle"><div class="flex"><h2 id="movieTitle">同一招，差了 18 米</h2><button id="close" type="button" autofocus>关闭</button></div>
+<video id="clip" playsinline controls muted preload="none" data-src="实机/32-四层公司-同一招差十八米.mp4" aria-label="上下两局对照，袁叔被沙发弹回绿梯，换成风机就错过了门"></video>
+<p>两局同一拍出手。看沙发和风机怎么改变落点。</p>
+<p><a href="实机/32-四层公司-同一招差十八米.mp4">打开原片</a>　·　<a href="四层公司-实机选集.html">看完整选集</a></p>
+</dialog>
+<script>
+'use strict'
+const get=id=>document.getElementById(id)
+const guides=[
+ ['03:00','单人离线','完整解压，双击 OffDuty.exe，按 Enter 开门。','保留程序旁边的 Data 文件夹。第一位同事可以先留着，坐蓝梯去别的楼层看看，绕一圈还能回来。'],
+ ['02:25','双人局域网','各自解压并打开 OffDuty.exe，选“一起玩”。','房主创建房间，队友加入并准备。可以分开跑，也可以一个人把同事滑出去，另一个在绿梯前接住。'],
+ ['02:00','三人局域网','各自解压并打开 OffDuty.exe，选“一起玩”。','房主创建房间，队友加入并准备。一个人推车接两位，另外两人乘梯探路。按住 Tab 能看到队友在哪一层。'],
+ ['01:45','四人局域网','各自解压并打开 OffDuty.exe，选“一起玩”。','房主创建房间，队友加入并准备。可以一人负责一层。想分开走，第一个留在首层，其他人依次坐 1、2、3 次蓝梯。']
+]
+const solo=get('finish').innerHTML
+function update(){
+ const n=Number(document.querySelector('input[name=players]:checked').value)
+ const data=guides[n-1]
+ ;['seconds','kind','action','how'].forEach((id,i)=>get(id).textContent=data[i])
+ get('quota').textContent=(n+3)+' 位同事，任选 '+(n+2)+' 位'
+ get('finish').innerHTML=n===1?solo:'房主到绿梯面板长按 <kbd>E</kbd> 一秒。队友可在三秒内按 <kbd>Q</kbd> 取消。全员到齐自动收工。'
+}
+document.querySelectorAll('input[name=players]').forEach(r=>r.addEventListener('change',update))
+window.addEventListener('pageshow',update)
+update()
+const folder=get('folder')
+let dir=decodeURIComponent(new URL('../build/Windows/四层公司-0.3.0/',location.href).pathname)
+if(/^\/[a-z]:\//i.test(dir))dir=dir.slice(1).replaceAll('/','\\')
+folder.value=dir
+folder.addEventListener('click',()=>folder.select())
+get('copy').addEventListener('click',async()=>{
+ folder.select()
+ try{
+  await navigator.clipboard.writeText(folder.value)
+  get('copyResult').textContent='已复制游戏目录，去文件资源管理器粘贴即可。'
+ }catch(e){folder.focus();folder.select();get('copyResult').textContent='已选中路径，按 Ctrl + C 复制。'}
+})
+const dlg=get('movie'),v=get('clip')
+get('watch').addEventListener('click',()=>{
+ dlg.showModal()
+ if(!v.getAttribute('src'))v.src=v.dataset.src
+ v.currentTime=0
+ v.play().catch(()=>{})
+})
+get('close').addEventListener('click',()=>dlg.close())
+dlg.addEventListener('click',e=>{if(e.target===dlg){let box=dlg.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dlg.close()}})
+dlg.addEventListener('close',()=>{v.pause();get('watch').focus({preventScroll:true})})
+</script>
+</body></html>

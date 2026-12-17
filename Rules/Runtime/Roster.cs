@@ -37,7 +37,7 @@ namespace OffDuty.Rules
     public sealed class Roster
     {
         public const string DefaultRevision = "0.2";
-        public const string TowerRevision = "0.4";
+        public const string TowerRevision = "0.5";
         private static readonly string[] Columns = { "key", "near", "west", "east", "north", "hazard" };
         // Published keys keep their meaning. Later revisions can introduce new keys.
         private static readonly Dictionary<string, string> ReleaseSlots = new Dictionary<string, string>

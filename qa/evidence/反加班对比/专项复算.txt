@@ -1,0 +1,4 @@
+PASS hall, 60 direct controls compared with 60 podium trips. Faster 52 median saved s 4.92
+PASS concept only, 23F layout 0 station 6, route m 57.75 sampled min wall clearance m 1.60
+No gameplay was added. Static clearance excludes motion, turning, rivals, other players and moving props.
+PASS 6 matching 23F floor layouts x 2 positions x 2 response delays, 24 actual seals, 0 hits on operator. Aisle 2.20 s, rear 7.74 s, including 1.44 s telegraph.

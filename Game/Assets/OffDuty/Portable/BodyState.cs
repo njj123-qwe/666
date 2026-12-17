@@ -41,6 +41,15 @@ namespace OffDuty.Play
         // Yaw and Velocity are the actual heading and planar speed of the chair.
         public int SlideTick { get; internal set; }
         public double SlideMetres { get; internal set; }
+        public Trait Trait { get; internal set; }
+        public int TraitAt { get; internal set; }
+        public int RailAt { get; internal set; }
+        public Detour Detour { get; internal set; }
+        public int DetourUntil { get; internal set; }
+        public bool Showing(int tick)
+        {
+            return Active && TraitAt > 0 && tick - TraitAt < OfficeComedy.Display(Trait);
+        }
         public bool OnChair { get { return SlideTick > 0; } }
         public bool Rolling { get { return OnChair && Velocity.Length > 0; } }
         internal int SlideSlot { get; set; }

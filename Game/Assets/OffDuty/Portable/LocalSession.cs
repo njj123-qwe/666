@@ -62,6 +62,12 @@ namespace OffDuty.Play
             return Shift;
         }
 
+        public void Rehearse()
+        {
+            if (deck.IsTower && Stage == SessionStage.Door)
+                Begin(TowerPlan.StudioRehearsal(), checked(lastRound + 1));
+        }
+
         // Explicit host openings use the room's already confirmed selection.
         internal void Begin(Shift shift, long id)
         {

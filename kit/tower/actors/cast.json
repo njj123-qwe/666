@@ -1,0 +1,196 @@
+{
+  "player": "cc17e54c667b3c71e2207c1ee4c01afe68206ad4a346d4df959f7d8e2644aa83",
+  "stepHz": 50,
+  "clips": [
+    {
+      "actor": "D",
+      "person": "林姐",
+      "floor": 3,
+      "place": "深夜食堂",
+      "file": "03F-D.glb",
+      "sha256": "9ee57b511c387e8cfa52656b48c44149bce0e35fb6c9414b42b1a8b125ac6596",
+      "parts": 32,
+      "triangles": 16230,
+      "sample": 48,
+      "count": 156,
+      "events": [
+        {
+          "frame": 26,
+          "kinds": [
+            "Launch"
+          ]
+        },
+        {
+          "frame": 29,
+          "kinds": [
+            "Belt"
+          ]
+        },
+        {
+          "frame": 58,
+          "kinds": [
+            "Sofa",
+            "Relay"
+          ]
+        }
+      ],
+      "seed": 29111
+    },
+    {
+      "actor": "E",
+      "person": "小叶",
+      "floor": 8,
+      "place": "快递部",
+      "file": "08F-E.glb",
+      "sha256": "d8cd51d3af7f45da6bb4bd373beb55b4f86fcf6821e6e3e794b9ed64dea8f7ec",
+      "parts": 31,
+      "triangles": 15528,
+      "sample": 48,
+      "count": 156,
+      "events": [
+        {
+          "frame": 26,
+          "kinds": [
+            "Launch"
+          ]
+        },
+        {
+          "frame": 29,
+          "kinds": [
+            "Belt"
+          ]
+        },
+        {
+          "frame": 58,
+          "kinds": [
+            "Fan",
+            "Relay"
+          ]
+        }
+      ],
+      "seed": 29140
+    },
+    {
+      "actor": "C",
+      "person": "袁叔",
+      "floor": 12,
+      "place": "午休中心",
+      "file": "12F-C.glb",
+      "sha256": "42b69e37813b0c1fff79e20a9f5f935116ccbe8411afd07c4324fe25441bdcc8",
+      "parts": 31,
+      "triangles": 14404,
+      "sample": 48,
+      "count": 156,
+      "events": [
+        {
+          "frame": 26,
+          "kinds": [
+            "Launch"
+          ]
+        },
+        {
+          "frame": 29,
+          "kinds": [
+            "Sofa"
+          ]
+        },
+        {
+          "frame": 56,
+          "kinds": [
+            "Belt",
+            "Relay"
+          ]
+        }
+      ],
+      "seed": 29219
+    },
+    {
+      "actor": "A",
+      "person": "小方",
+      "floor": 16,
+      "place": "大会场",
+      "file": "16F-A.glb",
+      "sha256": "f7a3ded81f68f9ca53b04f4f4975b04b94f0a0a4c44f0a1ae29686813fb3b55d",
+      "parts": 36,
+      "triangles": 15518,
+      "sample": 48,
+      "count": 156,
+      "events": [
+        {
+          "frame": 26,
+          "kinds": [
+            "Launch"
+          ]
+        },
+        {
+          "frame": 27,
+          "kinds": [
+            "Fan"
+          ]
+        }
+      ],
+      "seed": 29112
+    },
+    {
+      "actor": "B",
+      "person": "阿蓝",
+      "floor": 23,
+      "place": "直播间",
+      "file": "23F-B.glb",
+      "sha256": "ded4c4f15e15b3c8afff58ca7af2735bd46d45900191080fb73628446178e350",
+      "parts": 36,
+      "triangles": 15984,
+      "sample": 48,
+      "count": 156,
+      "events": [
+        {
+          "frame": 26,
+          "kinds": [
+            "Launch"
+          ]
+        },
+        {
+          "frame": 29,
+          "kinds": [
+            "Fan"
+          ]
+        },
+        {
+          "frame": 50,
+          "kinds": [
+            "Sofa",
+            "Relay"
+          ]
+        }
+      ],
+      "seed": 29162
+    },
+    {
+      "actor": "C",
+      "person": "袁叔",
+      "floor": 38,
+      "place": "空中花园",
+      "file": "38F-C.glb",
+      "sha256": "c4ee0737cda139d65bf6be8e9a59276fc253caea4231cb761784d2a3fcb0ea93",
+      "parts": 33,
+      "triangles": 16134,
+      "sample": 48,
+      "count": 156,
+      "events": [
+        {
+          "frame": 26,
+          "kinds": [
+            "Launch"
+          ]
+        },
+        {
+          "frame": 27,
+          "kinds": [
+            "Sofa"
+          ]
+        }
+      ],
+      "seed": 29082
+    }
+  ]
+}

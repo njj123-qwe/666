@@ -6,19 +6,22 @@ namespace OffDuty.Desktop
     using Mesh=Canvas3D.DrawList;
     public sealed partial class OfficeCast
     {
-        private readonly RivalCostume[,] bosses=new RivalCostume[2,2];
+        private readonly RivalCostume[,] bosses=new RivalCostume[8,2];
         private void StaffWardrobe()
         {
             for(int i=0;i<2;++i)
-            for(int j=0;j<2;++j) bosses[i,j]=new RivalCostume(i==1,j==1,Bake);
+            for(int j=0;j<2;++j) bosses[i,j]=new RivalCostume(i==1?Role.Boss:Role.Snitch,j==1,Bake);
             ModelSupplies();
+            MakeQuirks();
         }
 
         private void ShowdownFigures(PlayerBody[] players,ShowdownFrame world,int tick,int viewer,bool reduced)
         {
             var room=world.Floor(activeFloor);
-            Rival(room.Snitch,false,tick,reduced);
-            Rival(room.Boss,true,tick,reduced);
+            Rival(room.Snitch,Role.Snitch,tick,reduced,false);
+            Rival(room.Boss,Role.Boss,tick,reduced,room.Applause(tick));
+            Rival(room.Left.Body,room.Left.Role,tick,reduced,room.Left.Working(tick));
+            Rival(room.Right.Body,room.Right.Role,tick,reduced,room.Right.Working(tick));
             if(room.Boss.Impact>0 && room.Boss.Impact==room.Boss.WindUp+Manager.Duration(Strike.Seal) &&
                 tick-room.Boss.Impact<26)
             {
@@ -30,32 +33,37 @@ namespace OffDuty.Desktop
             Supplies(world,players,tick,viewer,reduced);
         }
 
-        private void Rival(Manager f,bool boss,int tick,bool reduce)
+        private void Rival(Manager f,Role job,int tick,bool reduce,bool active)
         {
             if(f.Maximum==0 || (!f.Alive && (reduce || tick-f.OutAt>=48))) return;
             var at=V3.At(f.Position,0);
             int lod;
             if(!InView(at,false,out lod)) return;
-            var model=bosses[boss?1:0,lod];
+            bool boss=job==Role.Boss;
+            int id=boss?1:job==Role.Snitch?0:(int)job+1;
+            var model=bosses[id,lod];
+            if(model==null) model=bosses[id,lod]=new RivalCostume(job,lod>0,Bake);
+            bool running=job==Role.Overtime;
+            bool clap=job==Role.Flatter;
             double strength=reduce?.25:1;
             double outTime=f.Alive?0:(tick-f.OutAt)/48.0;
             double fade=1-Smooth(outTime);
             double hit=f.HitAt==0?0:Math.Max(0,1-(tick-f.HitAt)/12.0);
-            double scale=(boss?1.18:.87)*fade;
-            double girth=boss?1.04:.75;
-            double p=tick*(boss?.185:.214);
+            double scale=(boss?1.18:job==Role.Credit?.95:job==Role.Meeting?1.014:job==Role.Flatter?.82:.87)*fade;
+            double girth=boss?1.04:job==Role.Blame?1.12:job==Role.Monitor?.99:running?.71:.8;
+            double p=tick*(boss?.185:running && active?.447:.214);
             bool sleep=f.Stunned>tick;
             bool warning=f.Attack!=Strike.Waiting;
             double t=warning?Math.Min(1,(tick-f.WindUp)/(double)Manager.Duration(f.Attack)):0;
             double back=f.Impact!=0?Math.Max(0,1-(tick-f.Impact)/18.0):0;
-            double build=Smooth(Math.Min(1,t*3.1));
+            double build=active?1:Smooth(Math.Min(1,t*3.1));
             double step=f.Walking?Math.Sin(p):0;
             double bob=(Math.Abs(step)*.047+Math.Sin(tick*.086)*.012)*strength;
             double squash=(hit*.119+build*.046)*strength;
             var rig=Joint.At(at+new V3(0,outTime*.95,0),f.Yaw)
                 .Turn(7.5*outTime).Size(scale*(1+squash*.75),scale*(1-squash),scale*(1+squash*.75));
-            var chest=rig.Move(0,.728+bob-(sleep?.065:0),0)
-                .Nod((boss?-.043:.064)+(sleep?.264:0)-hit*.25*strength+back*.093)
+            var chest=rig.Move(0,.728+bob-(sleep?.065:0)-(running && warning?.197*build:0),0)
+                .Nod((boss?-.043:.064)+(running?build*.41:0)+(sleep?.264:0)-hit*.25*strength+back*.093)
                 .Lean((step*.038+hit*.105)*strength).Turn(step*.055);
             var torso=chest.Size(girth,1,1);
             torso.Place(matrix,model.Jacket);
@@ -80,13 +88,21 @@ namespace OffDuty.Desktop
                 Segment(model.Shin,knee,ankle,rig.Z,scale*girth);
                 Shade(foot.P.X,.013,foot.P.Z,.148*scale,.211*scale,0x491727,.45*(1-offset));
 
-                bool show= boss ? (side<0 ? f.Attack==Strike.Pie:f.Attack==Strike.Seal) : side<0;
+                bool show= boss ? (side<0 ? f.Attack==Strike.Pie:f.Attack==Strike.Seal) : side<0 || clap;
                 double up=show ? build : 0;
                 var shoulder=chest.Point(.344*side*girth,.503,0);
                 var elbow=chest.Point((.474+up*.067)*side*girth,.22+up*(boss?.41:.174),.026-step*side*.051);
                 double hold=boss?.354:side<0?.435:.285;
                 double y=(side<0?.344:.227)+up*(boss?.60:.49)-(sleep?.18:0)+back*.04;
-                var palm=chest.Move((.438-.052*up)*side*girth,y,hold+back*.222+.023*step*side);
+                double spread=.438-.052*up;
+                if(clap && (warning || active))
+                {
+                    spread=.27+.122*(reduce?0:Math.Cos(tick*.57));
+                    y=.52+build*.11;
+                    hold=.512;
+                }
+                if(running) { hold=.311-step*side*.223; y=.243+side*step*.142; }
+                var palm=chest.Move(spread*side*girth,y,hold+back*.222+.023*step*side);
                 Segment(model.UpperArm,shoulder,elbow,rig.Z,scale*girth);
                 Segment(model.Cuff,elbow,palm.P,rig.Y,scale*girth);
                 palm.Turn(.087*side).Place(matrix,model.Hand);
@@ -94,6 +110,8 @@ namespace OffDuty.Desktop
                     palm.Move(0,.111,0).Nod(.332+.37*up).Turn(tick*.023).Place(matrix,model.Pie);
                 else if (boss)
                     palm.Move(0,-.078,.005).Lean(.14+.24*up).Place(matrix,model.Stamp);
+                else if (clap)
+                    palm.Lean(-.13*side).Place(matrix,side<0?model.Phone:model.Clipboard);
                 else if (side<0)
                     palm.Move(0,.139,.04).Nod(.14-.23*up).Lean(-.17+.18*up).Place(matrix,model.Phone);
                 else palm.Move(-.021,.096,.061).Nod(-.15).Lean(.28).Place(matrix,model.Clipboard);

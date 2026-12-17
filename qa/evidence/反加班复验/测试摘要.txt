@@ -1,0 +1,242 @@
+﻿《下班了，捞人！》  0.4.0-preview  ·  2026-12-17
+以下摘自同机自动测试日志。省略本机路径、过程输出和重复项。
+
+1. ./tools/Test-Rules.ps1 -Case All
+PASS CartRisk
+PASS Deck
+PASS Incident
+PASS Ownership
+PASS Quota
+PASS Round
+PASS Slide
+PASS TowerDraw
+PASS Update
+
+2. ./tools/Test-Play.ps1 -Case All
+PASS Carry
+PASS CartRisk
+PASS Chair
+PASS Deck
+PASS Disconnect
+PASS Drive
+PASS Effects
+PASS Episode
+PASS Floor
+PASS Foley
+PASS Hands
+PASS Hints
+PASS Incident
+PASS Kit
+PASS LanRoom
+PASS Lift
+PASS Ownership
+PASS Profile
+PASS Quota
+PASS Relay
+PASS Return
+PASS Reveal
+PASS RoomFrame
+PASS Round
+PASS Session
+OK inventory · 4 personal pickups · 3 approaches · 4 floors
+OK all six department actions
+OK shots · report · dodge · interrupt · pie · seal · chair · wear · tools
+OK 3440 confirmed frames · largest 729 bytes · 12 shots · 1784 warning frames
+OK album reload, merge, mask, unavailable and damaged storage
+PASS Showdown
+PASS Slide
+PASS TowerDraw
+PASS TowerMap
+PASS TowerMove
+PASS TowerRecord
+PASS TowerRoom
+PASS TowerRoute
+PASS TowerWire
+PASS Toy
+PASS Transfer
+PASS Update
+
+3. ./tools/Test-Desktop.ps1 -Case All
+RUN AssetsCase
+RUN C1Case
+RUN C1PaceCase
+RUN C1ProcessCase
+RUN C2DelayCase
+RUN C2ExitCase
+RUN C2NewsCase
+RUN C2PaceCase
+RUN C2VoteCase
+RUN ChairPoseCase
+RUN DepartmentCase
+RUN DrawingCase
+RUN HostCase
+PASS hidden window lifetime, work area, no focus/capture, ESC shutdown
+RUN OfficeCullingCase
+PASS 72000 section tests, 32960 real and 32832 mirrored samples, 60788 sections skipped
+RUN ShowdownSceneCase
+RUN ShowdownTogetherCase
+RUN TowerHudCase
+RUN TowerKeysCase
+RUN TowerPerformanceCase
+RUN TowerSceneCase
+RUN TowerSoundCase
+  Weapon Cannon listener 0 t+0: projected RMS=3112.8
+  Weapon Cannon listener 1 t+0: projected RMS=1534.3
+  Weapon Cannon listener 2 t+0: projected RMS=0.0
+  Weapon Cannon listener 3 t+0: projected RMS=0.0
+4 players. Pass RMS L/R=148.2/1136.9 then 621.0/131.1, stereo errors=0, muted shorts=230400
+RUN TowerTogetherCase
+RUN TowerTripCase
+RUN W1Case
+RUN W2Case
+RUN W2SamplesCase
+RUN W3Case
+RUN W3PlaybackCase
+RUN W4AudioCase
+RUN W4Case
+RUN W4ClockCase
+RUN W4DeviceCase
+RUN W4HostCase
+PASS hidden window opens and pauses without stealing focus, releases its context
+RUN W4InputCase
+PASS door secrecy, taps, early press, focus reset, settings and exit, timeout/rematch edges
+RUN W4LayoutCase
+RUN W4RideCase
+RUN W4SignalsCase
+RUN W4bBoundariesCase
+RUN W4bControlsCase
+RUN W4bFoleyCase
+RUN W4bMixCase
+RUN W4bRoomAudioCase
+RUN W4cContactCase
+RUN W4cDriverCase
+RUN W4cPaceCase
+RUN W4cReleaseCase
+RUN W4cSeatCase
+PASS desktop 47 case(s). Output
+
+4. ./tools/Test-Tower.ps1 -Case All -Folder $player
+PASS Windows x64 0.4.0-preview, original resources, no developer files
+GPU AMD Radeon(TM) 610M / GL 4.6.0 Compatibility Profile Context 25.10.30.34.260902
+COLD 1920x1080 requested=2 actual=2 assets=23.469 attach=942.372 draw=126.885 totalDoor=1092.726 Enter=340.129 first=8F Tab=27.663 ms
+D11-1920-2 arrive 23F closed25=69.785 next26=13.049 open35=16.947 ms
+D11-1920-2 arrive 12F closed25=74.016 next26=14.773 open35=14.780 ms
+D11-1920-2 arrive 38F closed25=76.087 next26=7.485 open35=7.381 ms
+D11-1920-2 arrive 16F closed25=111.592 next26=7.124 open35=15.172 ms
+D11-1920-2 measuredFrames=5040 inBudget=4294 themes=6 ended=16:46:47.533
+D11-1920-4 arrive 23F closed25=83.570 next26=14.191 open35=21.049 ms
+D11-1920-4 arrive 12F closed25=58.012 next26=18.464 open35=33.353 ms
+D11-1920-4 arrive 38F closed25=77.708 next26=28.793 open35=19.732 ms
+D11-1920-4 measuredFrames=3040 inBudget=587 themes=4 ended=16:48:15.574
+D11-1280-2 3F warm=50 n=500 median=8.321 p95=16.020 max=25.198 inBudget=485
+D11-1280-2 arrive 23F closed25=62.256 next26=6.647 open35=23.803 ms
+D11-1280-2 23F warm=50 n=500 median=7.924 p95=16.032 max=24.236 inBudget=481
+D11-1280-2 arrive 12F closed25=53.789 next26=13.339 open35=8.111 ms
+D11-1280-2 12F warm=50 n=500 median=7.889 p95=15.491 max=23.749 inBudget=491
+D11-1280-2 arrive 38F closed25=53.620 next26=6.211 open35=12.679 ms
+D11-1280-2 38F warm=50 n=500 median=7.848 p95=15.752 max=24.535 inBudget=480
+D11-1280-2 measuredFrames=3040 inBudget=2940 themes=4 ended=16:48:54.053
+runs=261 desks=672 missedStations=0 leavesChecked=22 falseWins=0 four-player all-home ticks=1575..3057 departments=6 incidents=WTM gears=PK
+D11-solo frames=2527 tick=2311 split=0 rides=3 slides=1 catches=0 stamps=3 score=300 outcome=ClockOut peak=14969 guestPeak=0 stereoFrames=703 story=顺风打卡，头发乱了
+D11-quiet frames=2527 tick=2311 split=0 rides=3 slides=1 catches=0 stamps=3 score=300 outcome=ClockOut peak=0 guestPeak=0 stereoFrames=0 story=顺风打卡，头发乱了
+D11-duo frames=2885 tick=2669 split=606 rides=6 slides=2 catches=1 stamps=5 score=600 outcome=AllHome peak=17930 guestPeak=21110 stereoFrames=846 story=队友半路接住了
+D11-veto frames=3490 tick=3274 split=1252 rides=6 slides=2 catches=1 stamps=5 score=600 outcome=AllHome peak=18042 guestPeak=19289 stereoFrames=1067 story=队友半路接住了
+rematches=9 differentOutcomes=0 retries=1276 maxLag=9
+Locker 0 number 3 at (30, 32.7)
+Locker 1 number 12 at (-6, 32.7)
+PASS loopback: guest Stapler + Remote; two stops Shoes/Badge; tick 2005; personal album 2/4
+Department 3/0 seed 39 tick 61 effect 61 stamps 0
+Department 3/1 seed 14 tick 61 effect 61 stamps 0
+Department 8/0 seed 22 tick 377 effect 216 stamps 1
+Department 8/1 seed 3 tick 377 effect 216 stamps 1
+Department 12/0 seed 5 tick 121 effect 88 stamps 0
+Department 12/1 seed 30 tick 110 effect 77 stamps 0
+Department 16/0 seed 19 tick 203 effect 116 stamps 0
+Department 16/1 seed 13 tick 196 effect 105 stamps 0
+Department 23/0 seed 2 tick 145 effect 145 stamps 0
+Department 23/1 seed 27 tick 145 effect 145 stamps 0
+Department 38/0 seed 8 tick 473 effect 88 stamps 1
+Department 38/1 seed 6 tick 466 effect 77 stamps 1
+PASS 12 keyboard department runs
+PASS seal dodged by backing up, ink at (12, 14) tick 403
+Shelf 3F layout 0 Stapler Remote Shoes album 14
+Shelf 3F layout 1 Stapler Remote Shoes album 14
+Shelf 8F layout 0 Stapler Remote Shoes album 15
+Shelf 8F layout 1 Shredder Coffee Shoes album 17
+Shelf 12F layout 0 Stapler Coffee Gloves album 19
+Shelf 12F layout 1 Shredder Coffee Gloves album 19
+Shelf 16F layout 0 Stapler Coffee Gloves album 20
+Shelf 16F layout 1 Cannon Bubble Badge album 23
+Shelf 23F layout 0 Stapler Tape Gloves album 24
+Shelf 23F layout 1 Cannon Tape Shoes album 24
+Shelf 38F layout 0 Cannon Bubble Gloves album 25
+Shelf 38F layout 1 Cannon Bubble Shoes album 25
+PASS 28/30 stamps by solo play
+PASS 30/30 on one reopened profile via keyboard/mouse + two LAN stamps
+PASS 6 installed-player checks
+PASS All
+
+5. ./qa/tower/VerifyRelease.ps1 -Folder $player
+PASS Windows x64 0.4.0-preview, original resources, no developer files
+PASS 22 file paths, lengths and SHA256 hashes in
+Temporary ZIP SHA256 5A9BBB2B20C987D448DF6E27AFDB3E2A43784E0116AA64AC1FA7703EA2CC239F
+app-16: 16px, transparent=14, amber=26, teal=172
+app-32: 32px, transparent=67, amber=137, teal=692
+app-48: 48px, transparent=208, amber=330, teal=1541
+app-256: 256px, transparent=6940, amber=9811, teal=44494
+PASS rejected Missing shipped resource Data/shifts.csv
+PASS rejected Unexpected entry in release QA.exe
+PASS rejected Expected 四层公司 0.4.0-preview. Found 0.2.0-preview
+PASS rejected Shipped resource differs from source Data/shifts.csv
+PASS 6 parsed models, sRGB, 7 WAVs, strict roster
+PASS 12 blind door openings, four distinct departments, consecutive draws, reset
+PASS loopback 0.4 host rejects 0.2 handshake before draw
+PASS broken roster, offline practice, LAN blocked, no save
+PASS missing roster, offline practice, LAN blocked, no save
+PASS 四层公司 0.4.0-preview
+
+6. ./tools/Test-Tower.ps1 -Case Showdown -Folder $player -Encoder $ffmpeg
+Playthrough verified 2299 frames
+Adventure gameplay 2299 frames · 45.98 seconds · stereo PCM matched
+PASS 1 installed-player checks
+
+7. ./qa/evidence/反加班复验/Test-Openings.ps1
+03F n=6083 gun=1888/2265/1930 gear=1844/1950/2289 tool=1991/1548/1776/768 hidden=3016/3067 sets=14
+08F n=6022 gun=2264/1491/2267 gear=1529/2613/1880 tool=1920/725/1495/1882 hidden=3060/2962 sets=16
+12F n=5946 gun=2233/1475/2238 gear=2260/1882/1804 tool=395/2211/1096/2244 hidden=2972/2974 sets=15
+16F n=5949 gun=2565/2257/1127 gear=1882/1866/2201 tool=726/2232/1453/1538 hidden=2919/3030 sets=16
+23F n=6043 gun=1914/1861/2268 gear=2226/2637/1180 tool=1519/1177/2260/1087 hidden=3057/2986 sets=15
+38F n=5957 gun=1866/2217/1874 gear=1856/2641/1460 tool=1485/1809/1484/1179 hidden=3037/2920 sets=15
+All n=36000 gun=12730/11566/11704 gear=11597/13589/10814 tool=8036/9702/9564/8698 hidden=18061/17939 sets=62
+tickets=36000 routes=360 first floor configurations=96 desks=42
+PASS 36000 openings, no repeated first stop or consecutive identical floor set, no premature disclosure
+
+8. 解压源码包后复测
+BUILT 551 source files
+SHA256 46075CB6C31A890B0FD8C84CC06562D63EE574CFF24DE0CBF1F564ABD9517A81
+PASS repeatable source archive
+PASS Showdown
+PASS 30/30 on one reopened profile via keyboard/mouse + two LAN stamps
+PASS clean source build, play, installed and package checks
+
+9. 检查 Unity 原型源码
+PASS serialized Floor16, shifts, input, 7 clips, 6 meshes and materials, URP. No import or PlayMode.
+Editor 6000.3.25f1_e1dba0a9aba4. Template com.unity.template.3d-cross-platform-17.0.14
+COMPILED OffDuty.Rules (16 source files)
+COMPILED OffDuty.Game (78 source files)
+COMPILED OffDuty.Editor (2 source files)
+COMPILED OffDuty.Tests (7 source files)
+PASS batch build method signature. No Unity player was built.
+
+10. Edge 离线页面
+web [ 1440, 1440, 1718, 731.34375, 524.21875 ]
+metadata [ 1280, 720, 45.98 ]
+PASS web offline 20 photos 5 chapters zip SHA256 matches 下班了捞人-Windows试玩版-v0.4.0-preview.zip
+mobile [ 390, 390, 2251, 352.890625, 359.6875 ]
+metadata [ 1280, 720, 45.98 ]
+PASS mobile offline 20 photos 5 chapters zip SHA256 matches 下班了捞人-Windows试玩版-v0.4.0-preview.zip
+xs [ 320, 320, 2257, 296.28125, 382.90625 ]
+tablet [ 768, 768, 2318, 696.875, 337.28125 ]
+small [ 1024, 1024, 1576, 515.0625, 426.25 ]
+lap [ 1280, 1280, 1707, 712.859375, 510.46875 ]
+PASS offline portal 6 sizes

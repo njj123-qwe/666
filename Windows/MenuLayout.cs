@@ -66,6 +66,12 @@ namespace OffDuty.Desktop
             }
         }
 
+        internal bool OnRehearsal(int x,int y)
+        {
+            double u=x/Scale-X-836,v=y/Scale-Y-472;
+            return Page==GamePage.Door && Math.Abs(u-.048*v)<=162 && Math.Abs(v+.048*u)<=42;
+        }
+
         internal double LocalX(int x) { return x/Scale-X; }
         internal int Hit(int x,int y)
         {

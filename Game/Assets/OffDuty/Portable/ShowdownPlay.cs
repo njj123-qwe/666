@@ -75,6 +75,7 @@ namespace OffDuty.Play
             room.Spare = (Supply)(1 + ((int)room.Item + draw.Next(3)) % 4);
             if (floor != 1) room.Snitch = Spawn(floor, false);
             if (floor == 1 || floor == 3) room.Boss = Spawn(floor, true);
+            Cast(floor, mix, ref room);
             rooms[floor] = room;
         }
 
@@ -116,6 +117,7 @@ namespace OffDuty.Play
 
         internal void Complete(Snapshot next, List<ChairAction> chairs)
         {
+            FinishJokes(next);
             if (chairs != null)
                 for (int i = 0; i < chairs.Count; ++i)
                 {
@@ -152,8 +154,10 @@ namespace OffDuty.Play
             for (int i = 0; i < people.Length; ++i)
             {
                 int f = people[i].Floor;
-                if (!On(i, f)) { burst[i] = 0; continue; }
+                if (!On(i, f)) { burst[i] = signing[i] = kits[i].RailAt = 0; wasUsing[i] = false; continue; }
                 var cmd = commands[i];
+                RequestLeave(i, f);
+                Dolly(i, f, cmd);
                 var position = people[i].Position;
                 PickUp(i, position, layout.For(f), ref rooms[f]);
                 if ((cmd.Kit & KitKeys.Weapon) != 0) Cycle(i, true);
@@ -167,7 +171,9 @@ namespace OffDuty.Play
             {
                 if (rooms[f].Number == 0) continue;
                 Department(f, ref rooms[f]);
+                Personalities(f, ref rooms[f]);
                 Encounter(f, ref rooms[f]);
+                Politics(f, ref rooms[f]);
             }
             Flight();
         }

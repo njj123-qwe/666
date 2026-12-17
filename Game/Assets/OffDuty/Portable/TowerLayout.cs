@@ -28,6 +28,12 @@ namespace OffDuty.Play
             return maps[floor];
         }
 
+        // Replace, never edit, an already published collision map.
+        internal void Unlock(int floor)
+        {
+            if (!maps[floor].SideOpen) maps[floor] = DepartmentLayout.Build(plan.Floors[floor], true);
+        }
+
         public PlanPoint Home(int passengerIndex)
         {
             var place = plan.Places[passengerIndex];

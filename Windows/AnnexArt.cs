@@ -149,7 +149,12 @@ namespace OffDuty.Desktop
                 if((d.LockerMask&bit)==0) SupplySign(a.Locker,3+(int)d.Wear,0x77ffd1,tick,reduced);
                 if((d.SpareMask&bit)==0) SupplySign(a.Spare,6+(int)d.Spare,0xffcc48,tick,reduced);
             }
+            RequestSlip(map,d,tick,reduced);
             ShowFeature(d,map,tick,reduced);
+            Plot(d.Left,map,tick,reduced);
+            Plot(d.Right,map,tick,reduced);
+            if(d.Applause(tick)) RingAt(d.Boss.Position,1.06,.091,.063,0xff6fa4,.96,32,3,reduced?0:tick*.051);
+            Burst(d.ClashHere,d.ClashAt,tick,0xff90bc,reduced);
             for(int i=0;i<scene.Count;++i)
             {
                 var strip=scene.Strip(i);
@@ -164,7 +169,7 @@ namespace OffDuty.Desktop
                 g.Pop();
             }
             Threat(map,d.Snitch,false,tick,reduced);
-            Threat(map,d.Boss,true,tick,reduced);
+            Threat(map,d.Boss,true,tick,reduced,d.SignedAt);
             Burst(d.Effect,d.EffectAt,tick,0xffe684,reduced);
             Burst(d.Impact,d.ImpactAt,tick,0xff753d,reduced);
             if(viewer>=0 && viewer<scene.Count && scene.Kit(viewer).Item==Supply.Tape)

@@ -4,7 +4,7 @@ using OffDuty.Play;
 
 namespace OffDuty.Net
 {
-    // Protocol 5. Values are full confirmed poses. Quantization is display-only:
+    // Protocol 6. Values are full confirmed poses. Quantization is display-only:
     // cm for coordinates and 1/10000 rad for headings. Never feed these back
     // into the host. Unknown floors do not occupy a record in the stream.
     internal static class ShowdownWire
@@ -57,18 +57,18 @@ namespace OffDuty.Net
             Put(w, b.Aim);
             w.Write((short)Math.Round(b.Yaw * 10000));
         }
-        private static Manager ManagerPose(BinaryReader r, int tick, bool chief, int n, FloorMap map)
+        private static Manager ManagerPose(BinaryReader r, int tick, bool chief, int n, FloorMap map, bool deputy = false)
         {
             var b = new Manager { Maximum = ViewWire.Byte(r, 12) };
             if (b.Maximum == 0) return b;
-            ViewWire.Require(b.Maximum == (chief ? 6 + (n - 1) * 2 : 2 + n / 3));
+            ViewWire.Require(b.Maximum == (deputy ? 3 + n / 3 : chief ? 6 + (n - 1) * 2 : 2 + n / 3));
             b.Health = ViewWire.Byte(r, b.Maximum);
-            b.Attack = (Strike)ViewWire.Byte(r, (int)Strike.Seal);
+            b.Attack = (Strike)ViewWire.Byte(r, (int)Strike.Trick);
             b.Walking = ViewWire.Flag(r);
             b.Wakes = Time(r, tick + 138);
             b.WindUp = Time(r, tick);
             b.Stunned = Time(r, tick + 310);
-            b.Ready = Time(r, tick + 325);
+            b.Ready = Time(r, tick + 345);
             b.HitAt = Time(r, tick);
             b.OutAt = Time(r, tick);
             b.Impact = Time(r, tick);
@@ -77,8 +77,24 @@ namespace OffDuty.Net
             b.Yaw = Angle(r);
             ViewWire.Require(map.CanStand(b.Position,.30) && b.Alive == (b.OutAt == 0) &&
                 (b.Attack == Strike.Waiting || b.Active(tick) && b.Stunned <= tick && b.WindUp > 0 &&
-                 b.ImpactAt > tick && (chief != (b.Attack == Strike.Report))));
+                 b.ImpactAt > tick && (deputy ? b.Attack == Strike.Trick : chief ?
+                 b.Attack == Strike.Pie || b.Attack == Strike.Seal : b.Attack == Strike.Report)));
             return b;
+        }
+
+        private static void Assistant(BinaryWriter w, Deputy a)
+        {
+            w.Write((byte)a.Role);
+            w.Write((ushort)a.Until);
+            ManagerPose(w, a.Body);
+        }
+
+        private static Deputy Assistant(BinaryReader r, int tick, int n, FloorMap map)
+        {
+            var a = new Deputy { Role = (Role)ViewWire.Byte(r, (int)Role.Overtime),
+                Until = Time(r, tick + 275), Body = ManagerPose(r, tick, false, n, map, true) };
+            ViewWire.Require(a.Role != Role.None && a.Body.Maximum > 0);
+            return a;
         }
 
         internal static void Write(BinaryWriter w, OfficeEffects fx)
@@ -94,6 +110,7 @@ namespace OffDuty.Net
                 w.Write((ushort)kit.SlowUntil); w.Write((ushort)kit.ArmorReady);
                 w.Write((ushort)kit.StoryAt); w.Write((ushort)kit.HitAt);
                 w.Write((ushort)kit.FoundAt); w.Write((byte)kit.Story);
+                w.Write((ushort)kit.RailAt);
                 var strip = a.Strip(i);
                 bool present = strip.Until > fx.Tick;
                 w.Write(present);
@@ -119,6 +136,15 @@ namespace OffDuty.Net
                 w.Write((ushort)d.ImpactAt); Put(w, d.Impact);
                 ManagerPose(w, d.Snitch);
                 ManagerPose(w, d.Boss);
+                Assistant(w, d.Left);
+                Assistant(w, d.Right);
+                w.Write((ushort)d.SignedAt);
+                w.Write(d.Forged);
+                w.Write((ushort)d.ClashAt);
+                w.Write((byte)d.Clash);
+                w.Write((byte)d.Instigator);
+                w.Write((byte)d.Victim);
+                Put(w, d.ClashHere);
             }
             w.Write((byte)a.ShotCount);
             for (int i = 0; i < a.ShotCount; ++i)
@@ -142,7 +168,7 @@ namespace OffDuty.Net
                     ReadyAt = Time(r, tick + 56), HurtAt = Time(r, tick), GuardUntil = Time(r, tick + 400),
                     RushUntil = Time(r, tick + 400), SlowUntil = Time(r, tick + 98), ArmorReady = Time(r, tick + 510),
                     StoryAt = Time(r, tick), HitAt = Time(r, tick), FoundAt = Time(r, tick),
-                    Story = (Bulletin)ViewWire.Byte(r, (int)Bulletin.Jackpot) };
+                    Story = (Bulletin)ViewWire.Byte(r, (int)Bulletin.Dash), RailAt = Time(r, tick) };
                 int old = before == null ? 0 : before.Kit(i).Album;
                 ViewWire.Require((k.Album & ~StampBook.Valid) == 0 && (k.Album & old) == old &&
                     (k.Weapon == Weapon.Paper || k.Has(StampBook.Gun(k.Weapon))) &&
@@ -181,6 +207,24 @@ namespace OffDuty.Net
                 d.ImpactAt = Time(r, tick); d.Impact = Point(r);
                 d.Snitch = ManagerPose(r, tick, false, n, maps[f]);
                 d.Boss = ManagerPose(r, tick, true, n, maps[f]);
+                d.Left = Assistant(r, tick, n, maps[f]);
+                d.Right = Assistant(r, tick, n, maps[f]);
+                d.SignedAt = Time(r, tick);
+                d.Forged = ViewWire.Flag(r);
+                d.ClashAt = Time(r, tick);
+                d.Clash = (Mishap)ViewWire.Byte(r, (int)Mishap.Disguise);
+                d.Instigator = (Role)ViewWire.Byte(r, (int)Role.Boss);
+                d.Victim = (Role)ViewWire.Byte(r, (int)Role.Boss);
+                d.ClashHere = Point(r);
+                ViewWire.Require(d.Left.Role != d.Right.Role && maps[f].SideOpen == d.Approved &&
+                    (!d.Approved || d.Found && d.SignedAt >= d.DoorTick) && (!d.Forged || d.Approved) &&
+                    (d.Clash == Mishap.None) == (d.ClashAt == 0));
+                if (before != null && before.Floor(f).Number != 0)
+                {
+                    var p = before.Floor(f);
+                    ViewWire.Require(d.Left.Role == p.Left.Role && d.Right.Role == p.Right.Role &&
+                        (!p.Approved || d.SignedAt == p.SignedAt && d.Forged == p.Forged));
+                }
                 rooms[f] = d;
             }
             var shots = new PaperShot[ViewWire.Byte(r, ShowdownFrame.Limit)];

@@ -18,6 +18,20 @@ namespace OffDuty.Desktop
         {
             switch(k.Story)
             {
+                case Bulletin.CalledBoss:return "老板来了 · 红圈一锁定就跑开";
+                case Bulletin.Approved:return "老板已批准全员下班！侧门开了 · 加速 8 秒";
+                case Bulletin.Shortcut:return "黄金甩锅代签成功！侧门开了 · 加速 8 秒";
+                case Bulletin.Rail:return "摄影滑轨出发 · 穿过暗室直达绿梯前";
+                case Bulletin.Alight:return "到站了 · 送进绿梯，停稳 1 秒";
+                case Bulletin.RivalDown:return "少了一个绊脚石！";
+                case Bulletin.Bait:return "他连废稿都要抢功！";
+                case Bulletin.PassBack:return "甩锅成功 · 砸到自己人了";
+                case Bulletin.Asleep:return "带薪睡神吹泡泡 · 追兵睡着了";
+                case Bulletin.Hide:return "社恐钻进纸箱 · 老板暂时看不见你";
+                case Bulletin.FakeWork:return "摸鱼高手装忙 · 老板收手了";
+                case Bulletin.Confused:return "路痴走反了！快去拉住他";
+                case Bulletin.Camera:return "摄像头拍到你了 · 右键可以打掉它";
+                case Bulletin.Dash:return "被卷王撞到了！下次往旁边躲";
                 case Bulletin.Archive:
                     int file=17+StampBook.Department(fx.Showdown.Floor(player.Floor).Number);
                     return StampBook.Title(file)+"  ·  "+StampBook.Note(file);
@@ -87,7 +101,11 @@ namespace OffDuty.Desktop
             var room=fx.Showdown.Floor(player.Floor);
             bool playingOnline=local!=null && local.Room!=null;
             bool busy=state.VoteRemaining>0 || state.HoldTicks>0 || player.RecoveryTicks>0 || voteNotice.Length>0;
-            if(!busy) FightBanner(centerFeedback?48:0);
+            if(!busy)
+            {
+                FightBanner(centerFeedback?48:0);
+                FloorComedy(room);
+            }
             if(!playingOnline || (!local.Room.ExitHeld && local.Room.DepartureNotice.Length==0))
             {
                 double offset=playingOnline?(state.Connected.Count<=2?55:89)+(state.ExtraTicks>0?42:0):0;
@@ -178,6 +196,7 @@ namespace OffDuty.Desktop
                     accent=Gold;
                 }
             }
+            if(GuideToLeave(k,room,map,ref message,ref accent)) guide=false;
             if(message.Length==0) return;
             double width=Math.Min(W-2*Left-414,Width(message,18)+(guide?68:40));
             double y=H-Top-103;
@@ -190,21 +209,23 @@ namespace OffDuty.Desktop
         {
             if(fx.Showdown==null) return;
             var room=fx.Showdown.Floor(player.Floor);
-            var a=room.Snitch;
-            var b=room.Boss;
-            if(!a.Alive && !b.Alive) return;
-            bool chief=b.Alive && (!a.Alive ||
-                (a.Attack==Strike.Waiting || b.Attack!=Strike.Waiting && b.ImpactAt<=a.ImpactAt));
-            var foe=chief?b:a;
+            if(fx.Showdown.Kit(slot).RailAt!=0) return;
+            int id=MainThreat(room);
+            if(id<0) return;
+            var foe=room.Actor(id);
+            Role role=room.Job(id);
+            bool chief=id==1;
             bool ready=foe.Attack!=Strike.Waiting;
-            double range=player.Position.DistanceTo(foe.Position);
-            if((!foe.Active(state.Tick) || range>14) && !ready) return;
-            int tone=chief?Coral:Lilac;
+            int tone=chief?Coral:id==0?Lilac:RivalCostume.Accent[(int)role];
             bool hit=foe.HitAt!=0 && state.Tick-foe.HitAt<8;
             string tip=foe.Stunned>state.Tick?"被打断了，快走！":
+                foe.Attack==Strike.Seal && !room.Approved && foe.Aim.DistanceTo(fx.Tower.Map(player.Floor).Annex.Form)<1.43?
+                    "锁定请假单！快跑出红圈":
+                id>1?OfficeComedy.Tip(role):
                 foe.Attack==Strike.Report?"打小报告！横移或还击":
                 foe.Attack==Strike.Seal?"盖加班章！跑出红圈":
                 foe.Attack==Strike.Pie?"画大饼！往两边躲":
+                chief && room.Applause(state.Tick)?"马屁精护驾中 · 能挡一击":
                 chief && foe.Health*2<=foe.Maximum?"发火了 · 留意三连饼":
                 hand!=null?(Driving?"先放车，再右键还击":"右键滑椅撞他"):"瞄准后点右键还击";
             double width=Math.Min(W-2*Left-430,402);
@@ -212,7 +233,7 @@ namespace OffDuty.Desktop
             Plate(x,y,width,58,ready?0x4c1930:Deep,14,.94);
             Disk(x+29,y+27,17,ready?tone:0x35565e);
             Arrow(x+29,y+27,PlayHints.Direction(player,foe.Position),1.05,ready?Deep:tone);
-            Type(chief?"画饼老板":"告密精",x+57,y+19,19,tone,0);
+            Type(OfficeComedy.Name(role),x+57,y+19,19,tone,0);
             Type(tip,x+width-14,y+19,17,White,1,limit:width-181);
             double w=(width-70)/foe.Maximum;
             for(int i=0;i<foe.Maximum;++i)

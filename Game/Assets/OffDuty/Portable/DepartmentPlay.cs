@@ -70,7 +70,10 @@ namespace OffDuty.Play
         // a seat or a stamp always wins over a summon. No extra stamp sensor.
         internal bool Guide(int i, ref PassengerBody rider)
         {
-            if (wingCalls[i] <= now) return false;
+            if (TrackPassenger(i, ref rider)) return true;
+            if (wingCalls[i] <= now) return FollowDetour(i, ref rider);
+            rider.Detour = Detour.None;
+            rider.DetourUntil = 0;
             int by = callBy[i];
             if (!Free(i, rider.Floor) || by >= 0 && !On(by, rider.Floor))
             {
@@ -93,7 +96,7 @@ namespace OffDuty.Play
             return true;
         }
 
-        internal bool Called(int index) { return wingCalls[index] > now; }
+        internal bool Called(int index) { return wingCalls[index] > now || riders[index].RailAt > 0 || riders[index].DetourUntil > now; }
 
         private void Feature(int floor, int slot, ref DepartmentState room, Bulletin notice)
         {
@@ -142,6 +145,8 @@ namespace OffDuty.Play
                     {
                         Doze(ref room.Boss, now + 310);
                         Doze(ref room.Snitch, now + 310);
+                        Doze(ref room.Left.Body, now + 310);
+                        Doze(ref room.Right.Body, now + 310);
                         Feature(floor, i, ref room, Bulletin.Nap);
                     }
                     else if (kind == 16 && podiumTicks[i] >= 15 && Call(floor, i, true))
@@ -173,7 +178,7 @@ namespace OffDuty.Play
                     ChairSlide.Clear(ref riders[i]);
                     continue;
                 }
-                if (!r.OnChair) continue;
+                if (!r.OnChair || r.RailAt > 0) continue;
                 if (kind == 8 && room.Ready(now) && r.Rolling && r.Position.DistanceTo(point) < 1.38)
                 {
                     // A marked inlet and a marked outlet, both on this floor.

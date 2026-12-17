@@ -173,9 +173,9 @@ namespace OffDuty.Desktop
             g.Pop();
         }
 
-        private void Threat(FloorMap map,Manager foe,bool boss,int tick,bool reduced)
+        private void Threat(FloorMap map,Manager foe,bool boss,int tick,bool reduced,int signedAt=0)
         {
-            if(boss) OvertimePrint(foe,tick,reduced);
+            if(boss && signedAt!=foe.Impact) OvertimePrint(foe,tick,reduced);
             if(!foe.Alive) return;
             var p=foe.Position;
             int tint=boss?0xff502e:0xf052ab;

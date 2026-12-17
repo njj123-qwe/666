@@ -1,4 +1,5 @@
 using System;
+using OffDuty.Play;
 
 namespace OffDuty.Desktop
 {
@@ -7,22 +8,24 @@ namespace OffDuty.Desktop
 
     // Separate silhouettes and palettes keep hostile staff readable behind a
     // desk. All pieces are baked once at two distances on the active canvas.
-    internal sealed class RivalCostume
+    internal sealed partial class RivalCostume
     {
         internal readonly Mesh Jacket, Head, Frown, Surprise, Doze, Thigh, Shin, Shoe,
             UpperArm, Cuff, Hand, Tie, Clipboard, Pie, Phone, Stamp;
         private readonly bool chief;
+        private readonly Role job;
         private readonly int suit, trim, skin;
         private const int Ink=0x291e34, Gold=0xffbc40, Ivory=0xfff1d2;
         private static readonly Joint J=Joint.Identity;
         private static V3 P(double x,double y,double z) { return new V3(x,y,z); }
 
-        internal RivalCostume(bool boss, bool far, Func<bool,Action<CharacterMesh>,Mesh> bake)
+        internal RivalCostume(Role part, bool far, Func<bool,Action<CharacterMesh>,Mesh> bake)
         {
-            chief=boss;
-            suit=chief?0xaa2336:0x5b358d;
-            trim=chief?0xff6548:0xb98bff;
-            skin=chief?0xffa263:0xffbd83;
+            job=part;
+            bool boss=chief=job==Role.Boss;
+            suit=Suit[(int)job];
+            trim=Accent[(int)job];
+            skin=chief?0xffa263:job==Role.Overtime?0xcd7243:job==Role.Meeting?0xf08d59:0xffbd83;
             Jacket=bake(far,Tailor);
             Head=bake(far,Face);
             Frown=bake(far,m=>Mood(m,0));
@@ -61,6 +64,12 @@ namespace OffDuty.Desktop
             }
             else
             {
+                if(job!=Role.Snitch)
+                {
+                    Phone=bake(far,m=>Prop(m,false));
+                    Clipboard=bake(far,m=>Prop(m,true));
+                    return;
+                }
                 Phone=bake(far,m=>{
                     m.SoftBox(J,Ink,.175,.316,.044,.019);
                     m.SoftBox(J.Move(0,0,.022),0x18b6b1,.158,.3,.012,.005);
@@ -147,6 +156,7 @@ namespace OffDuty.Desktop
                 for(int s=-1;s<=1;s+=2)
                     m.Oval(J.Move(.066*s,-.115,.314).Lean(-.14*s),0x4b2831,.072,.024,.018,10);
             }
+            else if(job!=Role.Snitch) Headgear(m);
             else
             {
                 m.Oval(J.Move(-.089,.202,.171).Lean(-.19),hair,.244,.092,.137,14);
@@ -168,7 +178,7 @@ namespace OffDuty.Desktop
         {
             for(int s=-1;s<=1;s+=2)
             {
-                var j=J.Move((chief?.123:.135)*s,.007,chief?.279:.313).Turn((chief?.29:.21)*s);
+                var j=J.Move((chief?.123:.135)*s,.007,chief?.279:job==Role.Snitch?.313:.272).Turn((chief?.29:.21)*s);
                 var brow=j.Move(0,state==1?.118:.09,.019).Lean(s*(state==0?.34:-.14));
                 m.SoftBox(brow,Ink,.181,.045,.045,.016);
                 if (state==2)
@@ -179,6 +189,7 @@ namespace OffDuty.Desktop
                 double h=state==1?.073:.052;
                 m.Oval(j,Ivory,.086,h,.033,12);
                 var eye=j.Move(-.024*s,-.006,.032);
+                if(job==Role.Flatter && state==0) { Heart(m,eye,.047,0xed205b); continue; }
                 m.Oval(eye,0x332139,.032,h*.81,.016);
                 m.Oval(eye.Move(-.008,.013,.014),Ivory,.011,.014,.006,8);
                 if (!chief) m.Oval(j.Move(.068*s,.028,.029).Lean(-.42),0xffffff,.013,.033,.006,8);

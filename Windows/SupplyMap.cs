@@ -49,6 +49,11 @@ namespace OffDuty.Desktop
                 if((room.LockerMask&bit)==0) SignAt(map,m,a.Locker,"装",BoxInk,3+(int)room.Wear);
                 if((room.SpareMask&bit)==0) SignAt(map,m,a.Spare,"物",BoxInk,6+(int)room.Spare);
             }
+            if(!room.Approved) SignAt(map,m,a.Form,"假",0xb26012);
+            else SignAt(map,m,a.SideDoor,"门",SwitchInk);
+            if(a.Rail!=null && room.Approved) SignAt(map,m,a.Rail.Start,"轨",0x068066);
+            for(int j=2;j<4;++j)
+                if(room.Actor(j).Alive) SignAt(map,m,room.Actor(j).Position,OfficeComedy.Name(room.Job(j)).Substring(0,1),ThreatInk);
             if(room.Snitch.Alive) SignAt(map,m,room.Snitch.Position,"密",ThreatInk,StampBook.Snitch);
             if(room.Boss.Alive) SignAt(map,m,room.Boss.Position,"总",ThreatInk);
             SignAt(map,m,a.Feature(state.Tick),"机",room.Ready(state.Tick)?SwitchInk:0x727d7b,
@@ -67,6 +72,60 @@ namespace OffDuty.Desktop
                     Stroke((x+i*1.35-1)*m,35*m,(x+i*1.35+1)*m,29*m,m*.53,0xab9d80,.4);
                 Disk(x*m,31.7*m,12,Deep);
                 Type("?",x*m,31.7*m,18,Gold);
+            }
+        }
+
+        private void RailRoute(FloorMap map,double m)
+        {
+            if(!map.SideOpen || map.Annex.Rail==null) return;
+            var here=map.Annex.Rail.Path;
+            for(int i=1;i<here.Count;++i)
+            {
+                var a=here[i-1];var b=here[i];
+                Stroke(a.X*m,a.Y*m,b.X*m,b.Y*m,5,0x126052);
+                Stroke(a.X*m,a.Y*m,b.X*m,b.Y*m,2,Green);
+            }
+        }
+
+        private void CastList(FloorMap map,double left,double right,double y,double h)
+        {
+            // Keep a gap around the reticle, even at 4:3 and minimum HUD scale.
+            double width=Math.Min(287,right-left);
+            double x=(left+right-width)*.5;
+            double mid=x+width*.5;
+            double tile=Math.Min(188,Math.Min(h*.5-29,H*.5-y-28));
+            double end=y+h-tile;
+            if(tile<104) return;
+            var d=fx.Showdown.Floor(player.Floor);
+            Plate(x,y,width,tile,Deep,16,.96);
+            Type("本层同事",mid,y+tile*.13,18,Gold,limit:width-24);
+            int k=0;
+            for(int i=0;i<state.Total;++i)
+            {
+                var p=Rider(i);
+                if(p.Floor!=player.Floor || p.Id==null || !p.Active) continue;
+                double cy=y+tile*((k++==0?.337:.724));
+                Type(PlayHints.NameOf(p.Id)+"  ·  "+OfficeComedy.Nick(p.Trait),mid,cy,17,White,limit:width-15);
+                Type(OfficeComedy.Habit(p.Trait),mid,cy+tile*.146,15,0xc0e0e0,limit:width-15);
+            }
+            if(k==0) Type("本层都下班了",mid,y+tile*.414,17,Green);
+            if(k<2)
+            {
+                string form=d.Approved?map.Number==23?"轨  ·  摄影滑轨":"门  ·  暗室近路":"假  ·  全员请假单";
+                string help=d.Approved?map.Number==23?"拖人到起点按 E 同乘":"已开侧门，进去拿装备":
+                    d.Boss.OutAt>0?"扔黄金甩锅敲开关":"站定，红圈一锁就跑";
+                Type(form,mid,y+tile*.724,17,Green,limit:width-14);
+                Type(help,mid,y+tile*.87,15,Paper,limit:width-13);
+            }
+            Plate(x,end,width,tile,Deep,16,.96);
+            Type("当心这两位",mid,end+tile*.13,18,Coral,limit:width-16);
+            for(int j=2;j<4;++j)
+            {
+                var job=d.Job(j);
+                bool up=d.Actor(j).Alive;
+                double cy=end+tile*(j==2?.337:.724);
+                Type(OfficeComedy.Name(job),mid,cy,18,up?RivalCostume.Accent[(int)job]:0x91a9ad,limit:width-15);
+                Type(up?OfficeComedy.Tip(job):"已溜走",mid,cy+tile*.146,15,Paper,limit:width-14);
             }
         }
 

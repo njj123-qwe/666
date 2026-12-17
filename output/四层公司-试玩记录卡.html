@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>四层公司试玩记录卡 · 下班了，捞人！</title>
+<style>
+:root{color-scheme:light;--o:#103534;--green:#00675e;--p:#fffcf5;--g:#48645f;--blue:#132f35;--a:#ffbf30;--muted:#dbe4d9;--red:#a63819;--radius:17px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--o);font:15px/1.53 "Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;background:#f3f0e5;background-image:radial-gradient(#d7dace .72px,transparent .85px);background-size:15px 15px}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0}
+button,select{cursor:pointer;touch-action:manipulation}
+button{border:1px solid #becfc2;border-radius:10px;background:#fffef9;padding:9px 14px;font-weight:650;line-height:1.35;min-height:44px}
+button:not(:disabled):hover{background:#e4f3e8;border-color:#509a86}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #e38116;outline-offset:3px}
+button:disabled,select:disabled{opacity:.58;cursor:default}
+button[aria-pressed=true]:not(:disabled){background:var(--green);color:white;border-color:var(--green)}
+button.gold,button.green{border-color:transparent;background:var(--a);color:var(--blue)}
+button.gold:not(:disabled):hover{background:#ffd362}
+button.green,button.active{background:var(--green);color:white;border-color:transparent}
+button.green:not(:disabled):hover{background:#025249}
+select,textarea,input{background:#fffefb;border:1px solid #b1c6b8;padding:9px 11px;border-radius:10px;display:block}
+textarea{width:100%;height:auto;min-height:70px;resize:vertical;line-height:1.55}
+p,h1,h2,h3{margin:0}
+h1{font-size:clamp(21px,2.4vw,27px);line-height:1.3}
+h2{font-size:19px;letter-spacing:.03em}
+h3{font-size:16px}
+strong{font-weight:bold}
+header,.unit,.sheet{border-radius:var(--radius);background:var(--p);box-shadow:0 3px 0 #1239360c;border:1px solid var(--muted)}
+main{max-width:1180px;padding:20px;margin:auto}
+header{display:flex;align-items:center;gap:15px;padding:18px 22px;background:#103b3b;color:white;border:0;border-bottom:5px solid var(--a)}
+header>div:first-of-type p{font-size:13px;font-weight:600;letter-spacing:.1em;color:#e3e8ce}
+header svg{flex-shrink:0}
+header .many{margin-left:auto;display:flex;align-items:center;gap:16px}
+#saved{color:#d8ece1;font-size:13px}
+.notice{color:var(--g);margin:14px 0 16px}
+.unit{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 18px;font-size:14px}
+.unit label{display:flex;gap:9px;align-items:center}
+.unit select{min-width:140px}
+#again{margin-left:auto}
+.layout{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start;margin-top:18px}
+.sheet{padding:21px;min-width:0}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hint,small{font-size:13px;line-height:1.6;color:var(--g)}
+.bar{display:flex;gap:13px;align-items:center;flex-wrap:wrap;margin:15px 0 12px}
+#clock{font:bold clamp(28px,3.8vw,40px)/1.2 Consolas,monospace;letter-spacing:-.03em;min-width:145px;margin-right:auto}
+#stamp{font-size:15px}
+#clock.live{color:#00675e}
+.tag{color:#15594e;background:#d4ede0;padding:4px 11px;border-radius:16px;font-size:13px}
+.emp{font-weight:600;color:#164e46}
+hr{margin:18px 0;border:none;border-top:1px dashed #b3c9c0}
+#hits{display:grid;gap:9px}
+.observation{display:grid;grid-template-columns:1fr minmax(112px,28%);gap:10px;align-items:center}
+.observation button{display:flex;padding:12px;gap:10px;align-items:center;text-align:left;background:#f7fbf4}
+.observation button[data-has=yes]{background:#e1f3eb;border-color:#73b1a1}
+.observation .time{margin-left:auto;color:var(--green);font:600 14px Consolas,monospace}
+.observation .index{display:inline-grid;place-items:center;min-width:29px;height:29px;background:#ffda8b;font-size:13px;border-radius:9px;color:#523d16}
+.observation .text{flex:1}
+.observation select{width:100%;font-size:14px;padding-inline:8px;min-height:45px}
+#spot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#spot button{display:flex;align-items:center;text-align:left;gap:9px;line-height:1.5;padding-inline:9px}
+#spot b{font:700 16px Consolas,monospace}
+#spot button:disabled{color:#1f433e;background:#e5e9d8;opacity:.8}
+.route{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.route span{display:inline-flex;align-items:center;justify-content:center;min-width:48px;min-height:32px;font:bold 16px Consolas,monospace;background:#166c64;border-radius:9px;color:white}
+.route span.empty{background:#eeeee3;color:var(--g)}
+.route button{margin-left:auto;color:var(--green)}
+.pairs{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:14px 0 12px}
+.pairs label,.answer{display:grid;gap:6px;min-width:0}
+.pairs select{width:100%}
+.answer{margin-top:14px}
+#recap{margin-top:18px}
+#rates{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0 8px}
+#rates>div{background:#eef1e6;border-radius:10px;padding:12px;display:flex;flex-direction:column;justify-content:space-between}
+#rates span{font-size:14px;line-height:1.4;color:var(--g)}
+#rates b{font-size:25px;line-height:1.5}
+#rates small{font-size:12px}
+#feedback{min-height:23px;color:#a33c23;font-size:14px;font-weight:600;margin-top:8px}
+.foot{padding:14px;color:var(--g);font-size:13px}
+#current{font-size:13px}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--green);font-weight:bold}
+details p{margin:9px 0}
+#rows{list-style:none;padding:0;display:grid;gap:10px}
+#rows button{width:100%;text-align:left;font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:980px){main{padding:14px}.sheet{padding:16px}.layout{grid-template-columns:1.15fr 1fr;gap:14px}.observation button{gap:7px}.observation{grid-template-columns:1fr 112px;gap:8px}#spot button{flex-wrap:wrap;gap:2px 6px;font-size:14px;justify-content:center}#clock{min-width:124px}.unit select{min-width:112px}.unit{padding:12px}#saved{display:none}.bar{gap:8px}}
+@media(max-width:840px){.layout{grid-template-columns:1fr}.sheet{padding:20px}#rates{grid-template-columns:1fr 1fr}#clock{font-size:38px}#spot button{gap:3px 10px}.observation{grid-template-columns:1fr 150px}#again{margin-left:0}.unit{display:grid;grid-template-columns:1fr 1fr}.unit label{justify-content:space-between}.unit select{flex:1}body{font-size:16px}select,textarea,.observation select{font-size:16px}}
+@media(max-width:530px){main{padding:10px}header{flex-wrap:wrap;padding:16px;gap:12px}header svg{width:40px;height:40px}header .many{width:100%;justify-content:space-between}#saved{display:block}.notice{font-size:14px;margin:10px 4px 13px}.sheet{padding:14px}.unit{gap:10px}.unit label{display:block}.unit select{margin-top:4px;min-width:0;width:100%;padding-inline:6px}.unit button{font-size:14px;padding-inline:6px}.observation{grid-template-columns:minmax(0,1fr) 119px}.observation button{padding:8px;min-height:50px}.observation .index{display:none}.observation .text{font-size:14px}.observation .time{font-size:13px}.observation select{padding-inline:6px}.pairs{gap:12px}.route{gap:5px}.route span{min-width:40px}.route button{padding-inline:10px}.bar{gap:9px}.bar #clock{font-size:32px;min-width:116px}.bar button{padding-inline:10px}#spot button{padding:7px 4px;font-size:13px}#rates{gap:9px}#rates>div{padding:11px}.sheet h2{font-size:18px}}
+@media(max-width:388px){.observation{grid-template-columns:minmax(0,1fr) 105px}.observation .text{overflow-wrap:anywhere;line-height:1.45}.bar #clock{width:100%;text-align:center}.bar button{flex:1}.pairs{grid-template-columns:1fr}#rates b{font-size:22px}.route button{margin-left:0}.observation button{display:grid;gap:4px}.observation select{padding-inline:2px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <svg aria-hidden="true" width="50" height="50" viewBox="0 0 48 48"><path d="M7 6H42V44H7Z" fill="#ffcf63" stroke="#fff9dc" stroke-width="2"/><path d="M16 3H33V11H16Z" fill="#0b7868" stroke="#fff9dc" stroke-width="2"/><path d="M14 20l5 5 13-11M14 33H35" stroke="#16423a" stroke-width="4" fill="none"/></svg>
+ <div><p>下班了，捞人！　/　0.3</p><h1>四层公司试玩记录卡</h1></div>
+ <div class="many"><span id="saved">本页还没有记录</span><button type="button" class="gold" id="export" disabled>下载记录表</button></div>
+</header>
+<p class="notice"><strong>给旁观者用。</strong> 一组人每局填一张。尽量不提示玩法，等他们自己开口。只记匿名组号，没看到的地方留空。</p>
+<div class="unit">
+ <label>选择记录<select id="pick"></select></label>
+ <label>这组几人<select id="size"><option value="">选人数</option><option value="1">单人</option><option value="2">双人</option><option value="3">三人</option><option value="4">四人</option></select></label>
+ <button type="button" id="again">这组再玩一局</button>
+ <button type="button" class="green" id="new">换一组</button>
+</div>
+<div class="layout">
+ <section class="sheet">
+  <div class="line"><h2>开门后，边看边记</h2><span id="state" class="tag">还没计时</span></div>
+  <div class="bar"><output id="clock" aria-label="观察秒表">00:00.0</output><button type="button" id="timer" class="gold">开门计时</button><button type="button" id="end">这局结束</button></div>
+  <p class="hint" id="help">看见动作第一次发生，就点左边记时间。右边可补记或改成“提示后”。秒表暂停时也能手动填。</p>
+  <hr>
+  <div id="hits" aria-describedby="help"></div>
+  <p id="feedback" aria-live="polite"></p>
+  <hr>
+  <div class="line"><h3>这一局先后发现了哪些部门？</h3></div>
+  <p class="hint">按第一次看见的顺序点。漏看了一层，可以只记看清的。</p>
+  <div id="spot" aria-label="选择发现的部门"></div>
+  <div class="route" id="route"></div>
+ </section>
+ <section class="sheet">
+  <div class="line"><h2>玩完再问</h2><span class="tag">别提前说答案</span></div>
+  <div class="pairs">
+   <label>这局结果<select id="outcome"><option value="">还没记</option><option>全员送到</option><option>达标下班</option><option>没送够</option><option>中途结束</option></select></label>
+   <label>主动想再来吗？<select id="retry"><option value="">还没记</option><option>主动再玩</option><option>别人提议</option><option>主动停下</option><option>没机会再玩</option></select></label>
+   <label>主要意外<select id="hazard"><option value="">没看清</option><option>电话</option><option>椅子列队</option><option>打蜡</option><option>没触发</option></select></label>
+   <label>哪里最容易迷路？<select id="lost"><option value="">还没记</option><option>找同事</option><option>找绿梯</option><option>找蓝梯</option><option>找不到队友</option><option>分不清楼层</option><option>没有迷路</option><option>其他</option></select></label>
+  </div>
+  <p class="hint">先观察有没有人自己提出再玩，再问下面两句。小组里意见不同，可记在原话栏。</p>
+  <label class="answer">“这一局，你最记得哪一幕？”<textarea id="moment" rows="3" maxlength="700" placeholder="尽量照原话记。没提到好笑的事也很有用。"></textarea></label>
+  <label class="answer">“再玩一次，你想换个什么做法？”<textarea id="change" rows="2" maxlength="500" placeholder="记下想试的路线、动作或分工。"></textarea></label>
+  <label class="answer">还有哪里卡住或不舒服？<textarea id="note" rows="2" maxlength="500" placeholder="可以写楼层、动作、什么时候发生。"></textarea></label>
+  <p class="hint" style="margin-top:10px">关掉页面后记录会清空。每组结束后建议下载一次。表格只保存在你的设备上。</p>
+ </section>
+</div>
+<section class="sheet" id="recap">
+ <div class="line"><h2>首局观察</h2><span class="hint" id="base"></span></div>
+ <div id="rates"></div>
+ <p class="hint">只看每组第一局。分母只包括观察清楚的组。队友合流只看已分开的多人组。没机会再玩时，不判断是否会主动重玩。</p>
+ <details><summary>查一张旧记录</summary><ul id="rows"></ul></details>
+</section>
+<p class="foot">离线使用。不会读取游戏存档、录音或发出网络请求。下载的是 UTF-8 的 CSV 文件，可用 Excel 打开。自主再玩和提示后再玩分开记录。 </p>
+</main>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const jobs=[
+ ['stamp','第一位盖章','首位盖章'],['ride','坐蓝梯换楼','换楼'],['slide','滑椅送人','滑椅'],['map','打开导览图','打开导览图'],
+ ['split','队友分头走','分头走'],['meet','分开后会合','会合'],['catch','接住队友滑来的同事','接椅']
+];
+const multi=k=>['split','meet','catch'].includes(k);
+const texts=['outcome','retry','hazard','lost','moment','change','note'];
+const labels=['结果','再玩意愿','主意外','迷路','最记得的一幕','下次的想法','卡住或不舒服'];
+const names={'03':'食堂','08':'快递部','12':'午休','16':'大会场','23':'直播间','38':'花园'};
+const departments=['03','08','12','16','23','38'];
+const items=[];
+let row,dirty=false;
+const pad=n=>String(n).padStart(2,'0');
+const key=r=>'第 '+pad(r.g)+' 组 · '+r.k+' 局';
+const tag=r=>'G'+pad(r.g)+'-'+pad(r.k);
+const currentTime=r=>r.ms+(r.live===null?0:Math.max(0,performance.now()-r.live));
+const sec=n=>(Math.floor(n/100)/10).toFixed(1);
+const timeText=n=>pad(Math.floor(n/60000))+':'+pad(Math.floor(n/1000)%60)+'.'+Math.floor(n/100)%10;
+const observed=v=>v==='看到了'||v==='提示后';
+function edit(){
+ dirty=true;
+ get('saved').textContent='有改动，还没下载';
+ get('feedback').textContent='';
+ renderSummary();
+}
+function started(r){
+ return !!(r.ms||r.live!==null||r.ended||r.route.length||texts.some(k=>r[k]&&r[k].trim())||jobs.some(([k])=>r.hit[k].v));
+}
+function valid(r){
+ if(!r.n)return '请先选人数。';
+ if(r.n>1&&r.hit.split.v==='没发生'&&observed(r.hit.meet.v))return '记了会合，但写着没有分开。请核对这两项。';
+ if(r.n>1&&r.hit.split.t!=null&&r.hit.meet.t!=null&&r.hit.split.t>r.hit.meet.t)return '会合时间比第一次分开还早，请核对。';
+ return '';
+}
+function make(g,n=0){
+ const r={g,k:1+items.filter(a=>a.g===g).length,n,route:[],ms:0,live:null,ended:false,hit:{}};
+ jobs.forEach(([k])=>r.hit[k]={v:'',t:null});
+ texts.forEach(k=>r[k]='');
+ items.push(r);
+ get('pick').append(new Option(key(r),items.length-1));
+ choose(items.length-1);
+}
+function warn(s){get('feedback').textContent=s;}
+function choose(index){
+ if(row&&row.live!==null&&row!==items[index]){
+    warn('秒表还在走，请先暂停或结束这局。');
+    get('pick').value=items.indexOf(row);return;
+ }
+ row=items[index];get('pick').value=index;
+ get('size').value=row.n||'';
+ texts.forEach(k=>get(k).value=row[k]);
+ warn('');refresh();
+}
+function another(same){
+ if(row.live!==null){warn('请先暂停或结束这局。');return}
+ if(!started(row)){warn('这张还是空的，可以直接用。');return}
+ if(valid(row)){warn(valid(row));return}
+ const peers=items.filter(a=>a.g===row.g);
+ if(same&&peers.some(r=>!started(r))){choose(items.indexOf(peers.find(r=>!started(r))));return}
+ if(!same&&items.some(r=>!started(r)&&r.k===1)){choose(items.findIndex(r=>!started(r)&&r.k===1));return}
+ make(same?row.g:Math.max(...items.map(a=>a.g))+1,same?row.n:0);
+}
+function liveClock(){
+ const t=currentTime(row);get('clock').textContent=timeText(t);
+ get('clock').classList.toggle('live',row.live!==null);
+}
+function refreshClock(){
+ liveClock();
+ const active=row.live!==null;
+ get('timer').textContent=active?'暂停':row.ended?'继续计时':row.ms?'继续计时':'开门计时';
+ get('timer').disabled=!row.n;
+ get('end').disabled=!active&&!row.ms||row.ended;
+ get('state').textContent=active?'计时中':row.ended?'已停表':row.ms?'已暂停':'还没计时';
+ get('pick').disabled=active;
+ get('again').disabled=active;
+ get('new').disabled=active;
+}
+function timer(stop){
+ if(!row.n)return;
+ if(row.live!==null){
+   row.ms=currentTime(row);row.live=null;
+ }else if(!stop)row.live=performance.now();
+ row.ended=stop;
+ refreshClock();edit();
+}
+function setAction(k,v,at){
+ let z=row.hit[k];
+ if(at&&z.t!==null){
+   warn('时间已记下。要重记，先在右边选“没看清”。');return;
+ }
+ if(at&&row.live===null){
+   warn('秒表没有在走。右边可以只记有没有发生。');return;
+ }
+ if(at)z.t=currentTime(row);
+ if(!observed(v))z.t=null;
+ z.v=v;updateJob(k);edit();
+ const problem=valid(row);
+ if(problem)warn(problem);
+}
+function updateJob(k){
+ const a=get('job-'+k),z=row.hit[k];
+ a.dataset.has=observed(z.v)?'yes':'no';
+ a.querySelector('.time').textContent=z.t!==null?sec(z.t)+' s':observed(z.v)?'已记':'';
+ get('state-'+k).value=z.v;
+}
+function refreshJobs(){
+ const list=get('hits');list.replaceChildren();
+ jobs.forEach(([k,label],i)=>{
+    if(row.n<2&&multi(k))return;
+    const div=document.createElement('div');div.className='observation';
+    const b=document.createElement('button');b.type='button';b.id='job-'+k;
+    b.innerHTML='<span class="index">'+pad(i+1)+'</span><span class="text">'+label+'</span><span class="time"></span>';
+    b.onclick=()=>setAction(k,row.hit[k].v==='提示后'?'提示后':'看到了',true);
+    b.disabled=!row.n;
+    const s=document.createElement('select');s.id='state-'+k;s.setAttribute('aria-label',label+'的观察结果');s.disabled=!row.n;
+    s.append(new Option('没看清',''));
+    for(const v of ['看到了','提示后','没发生'])s.append(new Option(v,v));
+    s.onchange=()=>setAction(k,s.value,false);
+    div.append(b,s);list.append(div);updateJob(k);
+ });
+}
+function refreshRoute(){
+ const area=get('route');area.replaceChildren();
+ for(let i=0;i<4;i++){
+    const slot=document.createElement('span'),number=row.route[i];
+    slot.textContent=number?number+'F':'?';slot.className=number?'':'empty';
+    area.append(slot);
+    if(i<3)area.append(document.createTextNode('→'));
+ }
+ const undo=document.createElement('button');undo.type='button';undo.id='undo';undo.textContent='撤回一层';undo.disabled=!row.route.length;
+ undo.onclick=()=>{row.route.pop();refreshRoute();edit()};area.append(undo);
+ departments.forEach(id=>get('floor-'+id).disabled=row.route.length===4||row.route.includes(id));
+}
+function dataRows(){return items.filter(started)}
+function renderSummary(){
+ const all=dataRows(),complete=all.filter(r=>!valid(r)),first=complete.filter(r=>r.k===1);
+ const teams=first.filter(r=>r.n>1&&observed(r.hit.split.v));
+ const out=get('rates');out.replaceChildren();
+ const stats=[
+   ['换过楼',first,'ride'],
+   ['滑过椅子',first,'slide'],
+   ['分开后会合',teams,'meet'],
+   ['主动再玩',first,'retry']
+ ];
+ for(const [text,rs,k] of stats){
+   const yes=rs.filter(r=>k==='retry'?r.retry==='主动再玩':observed(r.hit[k].v)).length;
+   const known=rs.filter(r=>k==='retry'?r.retry&&r.retry!=='没机会再玩':r.hit[k].v).length;
+   const hint=rs.filter(r=>k==='retry'?r.retry==='别人提议':r.hit[k].v==='提示后').length;
+   const word=k==='retry'?'另有 '+hint+' 组由别人提议':'其中 '+hint+' 组经提示';
+   const q=document.createElement('div');
+   q.innerHTML='<span>'+text+'</span><b>'+(known?yes+' / '+known+' 组':'—')+'</b><small>'+(known?word:'还没有可用记录')+'</small>';
+   out.append(q);
+ }
+ get('base').textContent=complete.length+' 张有效记录 · '+first.length+' 张首局';
+ const list=get('rows');list.replaceChildren();
+ for(const r of items){
+   const li=document.createElement('li'),b=document.createElement('button');b.type='button';
+   b.textContent=key(r)+'　'+(r.n?r.n+' 人':'待选人数')+'　'+(started(r)?valid(r)||r.outcome||'已记部分内容':'空白');
+   b.onclick=()=>{choose(items.indexOf(r));get('pick').focus()};b.disabled=row.live!==null;
+   li.append(b);list.append(li);
+ }
+ get('export').disabled=!all.length;
+}
+function refresh(){refreshClock();refreshJobs();refreshRoute();renderSummary()}
+function escapeCell(value){
+ let s=String(value??'').replace(/[\u0000-\u001f\u007f]+/g,' ').trim();
+ if(/^[=+\-@＝＋－＠]/.test(s))s="'"+s;
+ return '"'+s.replaceAll('"','""')+'"';
+}
+function exportRows(){
+ const lines=[['匿名组','本组第几局','组员人数','记录状态','观察秒数','先后发现的部门',...jobs.flatMap(([, ,t])=>[t,t+'首次秒数']),...labels]];
+ for(const r of dataRows()){
+   let state=r.live!==null?'计时中':r.ended?'已停表':r.ms?'已暂停':'未计时';
+   lines.push(['G'+pad(r.g),r.k,r.n,state,(r.live!==null||r.ms)?sec(currentTime(r)):'',r.route.map(n=>n+'F').join(' → '),
+    ...jobs.flatMap(([k])=>{
+       if(multi(k)&&r.n===1)return ['不适用',''];
+       const z=r.hit[k];return [z.v,z.t===null?'':sec(z.t)];
+    }),...texts.map(k=>r[k])]);
+ }
+ return '\ufeff'+lines.map(r=>r.map(escapeCell).join(',')).join('\r\n')+'\r\n';
+}
+function download(){
+ const off=dataRows().find(r=>valid(r));
+ if(off){
+   const why=key(off)+'　'+valid(off);
+   if(row.live===null)choose(items.indexOf(off));warn(why);return;
+ }
+ const file=new Blob([exportRows()],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);
+ const d=new Date();a.download='四层公司-试玩-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'.csv';
+ document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),6000);
+ dirty=row.live!==null;
+ get('saved').textContent=dirty?'已导出当前进度，计时仍在继续':'已生成记录表，请核对下载';
+}
+departments.forEach(n=>{
+ const b=document.createElement('button');b.type='button';b.id='floor-'+n;
+ b.innerHTML='<b>'+n+'F</b>'+names[n];
+ b.onclick=()=>{if(row.route.length<4&&!row.route.includes(n)){row.route.push(n);refreshRoute();edit()}};
+ get('spot').append(b);
+});
+get('size').onchange=e=>{
+ const n=+e.target.value;
+ if(!n&&started(row)){e.target.value=row.n;warn('已有观察记录。请选择这组的实际人数。');return}
+ if(n<2&&row.n>=2&&jobs.some(([k])=>multi(k)&&row.hit[k].v)){
+   e.target.value=row.n;warn('已有观察记录。改成单人前，请先把多人项目改回“没看清”。');return;
+ }
+ row.n=n;edit();refresh();
+};
+get('pick').onchange=e=>choose(+e.target.value);
+get('new').onclick=()=>another(false);
+get('again').onclick=()=>another(true);
+get('timer').onclick=()=>timer(false);get('end').onclick=()=>timer(true);
+texts.forEach(k=>{
+ const field=get(k);
+ field.addEventListener(field.tagName==='SELECT'?'change':'input',()=>{row[k]=field.value;edit()});
+});
+get('export').onclick=download;
+window.addEventListener('beforeunload',event=>{
+ if(dirty&&dataRows().length){event.preventDefault();event.returnValue=true;}
+});
+make(1);
+setInterval(()=>{if(row.live!==null)liveClock()},100);
+</script>
+</body>
+</html>

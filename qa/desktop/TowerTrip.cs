@@ -44,9 +44,24 @@ namespace OffDuty.Desktop.Tests
             return new PlayerIntent(State.RoundId,slot,State.Tick+1) { GrabHeld=State.Holders.ContainsKey(slot) };
         }
 
+        // A faster rider may reach the lift while the camera is elsewhere.
+        // Match LanHost.Publish: an observed guest must always receive each
+        // delivery pulse, even between deliberately sparse pose samples.
+        private void Advance(PlayerIntent[] inputs)
+        {
+            Sim.Tick(inputs);
+            if(guest!=null && State.Stamped.Count!=0)
+            {
+                var old=guest.State.Delivered.Count;
+                var frame=Decode();
+                Check.That(frame.State.Delivered.Count==old+State.Stamped.Count &&
+                    frame.State.Stamped.SequenceEqual(State.Stamped),"Guest missed an off-camera delivery");
+            }
+        }
+
         internal void Wait(int count)
         {
-            for(int i=0;i<count;i++) Sim.Tick(null);
+            for(int i=0;i<count;i++) Advance(null);
         }
 
         internal void Walk(double x,double y,int slot=0)
@@ -60,7 +75,7 @@ namespace OffDuty.Desktop.Tests
                 double n=Math.Max(intent.GrabHeld?.052:.09,d.Length);
                 intent.Forward=(d.X*Math.Sin(p.Yaw)-d.Y*Math.Cos(p.Yaw))/n;
                 intent.Strafe=(d.X*Math.Cos(p.Yaw)+d.Y*Math.Sin(p.Yaw))/n;
-                Sim.Tick(new[]{intent});
+                Advance(new[]{intent});
             }
             throw new Exception("Stuck at "+Sim.Player(slot).Position);
         }
@@ -69,7 +84,7 @@ namespace OffDuty.Desktop.Tests
         {
             var intent=Input(slot);
             intent.YawDelta=yaw-Sim.Player(slot).Yaw;
-            Sim.Tick(new[]{intent});
+            Advance(new[]{intent});
         }
 
         internal void Grab(int slot=0,int index=0)
@@ -79,7 +94,7 @@ namespace OffDuty.Desktop.Tests
             var intent=Input(slot);
             intent.YawDelta=Math.Atan2(d.X,-d.Y)-Sim.Player(slot).Yaw;
             intent.GrabPressed=intent.GrabHeld=true;
-            Sim.Tick(new[]{intent});
+            Advance(new[]{intent});
             Check.That(State.Holders.ContainsKey(slot) && State.Holders[slot]==rider.Id,"Failed live grab at "+d);
         }
 
@@ -111,7 +126,7 @@ namespace OffDuty.Desktop.Tests
             var input=Input(slot);
             input.SlidePressed=input.GrabReleased=true;
             input.GrabHeld=false;
-            Sim.Tick(new[]{input});
+            Advance(new[]{input});
             var rider=Sim.Passenger(index);
             Check.That(rider.Rolling && rider.SlideTick==State.Tick,"Unconfirmed launch");
         }
@@ -127,7 +142,7 @@ namespace OffDuty.Desktop.Tests
         {
             var intent=Input(slot);
             intent.LiftPressed=true;
-            Sim.Tick(new[]{intent});
+            Advance(new[]{intent});
             Check.That(Sim.Player(slot).RideTicks==34,"Did not enter blue lift");
         }
     }

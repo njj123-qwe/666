@@ -7,7 +7,7 @@ using OffDuty.Rules;
 
 namespace OffDuty.Net
 {
-    // Only the v4 extension. ViewWire owns the shared clock, score, incident,
+    // Tower protocol 6. ViewWire owns the shared clock, score, incident,
     // ownership and pose format. No shift, ticket, future map or bag is needed.
     internal sealed class TowerWire
     {
@@ -31,6 +31,7 @@ namespace OffDuty.Net
                 w.Write((byte)map.Toys[0].Variant);
                 w.Write((byte)map.Toys[1].Kind);
                 w.Write((byte)map.Toys[1].Variant);
+                w.Write(map.SideOpen);
             }
             w.Write((byte)frame.Cart.Floor);
             w.Write(frame.Cart.Riding);
@@ -51,11 +52,14 @@ namespace OffDuty.Net
             var kind = (ToyKind)ViewWire.Byte(r, (int)ToyKind.Sofa);
             int second = ViewWire.Byte(r, 1);
             ViewWire.Require(TowerFloor.Numbers.Contains(number) && TowerFloor.MainFor(number) != kind);
-            if (known == null)
-                return DepartmentLayout.Build(new TowerFloor(number, layout, main, kind, second));
-            ViewWire.Require(known.Number == number && known.Layout == layout && known.Toys[0].Variant == main &&
-                known.Toys[1].Kind == kind && known.Toys[1].Variant == second);
-            return known;
+            bool open = ViewWire.Flag(r);
+            if (known != null)
+            {
+                ViewWire.Require(known.Number == number && known.Layout == layout && known.Toys[0].Variant == main &&
+                    known.Toys[1].Kind == kind && known.Toys[1].Variant == second && (!known.SideOpen || open));
+                if (known.SideOpen == open) return known;
+            }
+            return DepartmentLayout.Build(new TowerFloor(number, layout, main, kind, second), open);
         }
 
         private int Floor(BinaryReader r)
@@ -100,6 +104,11 @@ namespace OffDuty.Net
         internal static void WriteRider(BinaryWriter w, PassengerBody p)
         {
             w.Write((byte)p.Floor);
+            w.Write((byte)p.Trait);
+            w.Write((ushort)p.TraitAt);
+            w.Write((ushort)p.RailAt);
+            w.Write((byte)p.Detour);
+            w.Write((ushort)p.DetourUntil);
             w.Write((ushort)p.SlideTick);
             if (p.OnChair)
             {
@@ -116,7 +125,17 @@ namespace OffDuty.Net
                 previous.Riders[index].Floor == p.Floor);
             ViewWire.Require(maps[p.Floor].CanStand(p.Position, OfficeLayout.PassengerRadius) &&
                 p.Velocity.Length <= 13 && Math.Abs(p.Yaw) <= Math.PI + .05);
+            p.Trait = (Trait)ViewWire.Byte(r, (int)Trait.Slacker);
+            p.TraitAt = r.ReadUInt16();
+            p.RailAt = r.ReadUInt16();
+            p.Detour = (Detour)ViewWire.Byte(r, (int)Detour.Meeting);
+            p.DetourUntil = r.ReadUInt16();
+            ViewWire.Require(p.Trait != Trait.None && p.TraitAt <= tick && p.RailAt <= tick &&
+                p.DetourUntil <= tick + 172 && (p.Detour == Detour.None) == (p.DetourUntil == 0) &&
+                (previous == null || previous.Riders[index].Id == null || previous.Riders[index].Trait == p.Trait));
             p.SlideTick = r.ReadUInt16();
+            if (p.RailAt != 0) ViewWire.Require(p.OnChair && maps[p.Floor].SideOpen &&
+                maps[p.Floor].Number == 23 && p.RailAt >= p.SlideTick);
             if (p.SlideTick == 0) return;
             ViewWire.Require(p.Active && p.SlideTick <= tick);
             p.SlideSlot = ViewWire.Byte(r, players - 1);
@@ -189,7 +208,7 @@ namespace OffDuty.Net
 
         // Per step at most four launches/catches. A particular pad cools
         // down for 50 steps, longer than the history. Leave room for contacts,
-        // relays and stamps as well. The packet budget includes the protocol 5 combat snapshot.
+        // relays and stamps as well. The packet budget includes the protocol 6 combat snapshot.
         private ReadOnlyCollection<ToyFeedback> ReadFeedback(BinaryReader r, Snapshot state,
             PassengerBody[] riders, int players, List<ChairAction> chairs, RoomFrame previous)
         {
@@ -452,6 +471,14 @@ namespace OffDuty.Net
             }
             ViewWire.Require(total == riders.Length);
             showdown = ShowdownWire.Read(r, maps, people.Length, state.Tick, previous);
+            for (int i = 0; i < people.Length; ++i)
+            {
+                int rail = showdown.Kit(i).RailAt;
+                if (rail == 0) continue;
+                var map = maps[people[i].Floor];
+                ViewWire.Require(map.SideOpen && map.Number == 23 && people[i].RideTicks == 0 &&
+                    rail >= showdown.Floor(people[i].Floor).SignedAt);
+            }
             chairs = ReadActions(r, state, riders, people);
             var history = ReadFeedback(r, state, riders, people.Length, chairs, previous);
             return new TowerState(maps, mask, headCount, riders, state.Incident.Target, history);

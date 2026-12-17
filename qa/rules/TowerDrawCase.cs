@@ -11,7 +11,7 @@ namespace OffDuty.Rules.Tests
     {
         private static readonly string Csv = File.ReadAllText("../../Rules/Content/shifts.csv");
         private static readonly Roster Shifts = Roster.Parse(Csv);
-        private const string Example = "0.4|2|K|T|ABCD|0300F10811S01201B13810S0|0011223313";
+        private const string Example = "0.5|2|K|T|ABCD|0300F10811S01201B13810S0|0011223313";
 
         public static void Run()
         {
@@ -42,7 +42,7 @@ namespace OffDuty.Rules.Tests
             {
                 int players = 1 + i % 4;
                 Shift shift = deck.Draw(players);
-                Check.Eq("0.4", shift.Revision);
+                Check.Eq("0.5", shift.Revision);
                 Check.Eq(players, shift.Players);
                 var plan = shift.Tower;
                 var floors = plan.Floors.Select(f => f.Number).ToArray();
@@ -185,7 +185,7 @@ namespace OffDuty.Rules.Tests
                 valid.Replace("ABCD", "ABCE"), classic.Draw(1).Ticket };
             foreach (string t in bad) Reject<FormatException>(() => deck.Restore(t));
             string[] impossible = {
-                Example.Replace("0.4", "0.3"), Example.Replace("|2|", "|02|"), Example.Replace("|2|", "|5|"),
+                Example.Replace("0.5", "0.3"), Example.Replace("|2|", "|02|"), Example.Replace("|2|", "|5|"),
                 Example.Replace("|2|", "|1|"), Example.Replace("|K|", "|X|"), Example.Replace("|T|", "|M2|"),
                 Example.Replace("ABCD", "ABXD"), Example.Replace("ABCD", "ABBD"), Example.Replace("ABCD", "ABC"),
                 Example.Replace("0300", "9900"), Example.Replace("0811", "0311"), Example.Replace("0300", "0320"),

@@ -16,6 +16,7 @@ namespace OffDuty.Desktop
         private sealed class TowerRoom : IDisposable
         {
             public readonly int Number,Layout;
+            public readonly bool Open;
             public readonly OfficeFurniture Furniture=new OfficeFurniture();
             public Canvas3D.DrawList Shading;
             public Canvas3D.Texture Tiles;
@@ -24,6 +25,7 @@ namespace OffDuty.Desktop
             {
                 Number=map.Number;
                 Layout=map.Layout;
+                Open=map.SideOpen;
             }
 
             public void Dispose()
@@ -47,7 +49,7 @@ namespace OffDuty.Desktop
             for (int i=towerRooms.Count-1;i>=0;i--)
             {
                 var old=towerRooms[i];
-                if (old.Number!=map.Number || old.Layout!=map.Layout) continue;
+                if (old.Number!=map.Number || old.Layout!=map.Layout || old.Open!=map.SideOpen) continue;
                 if (i!=towerRooms.Count-1)
                 {
                     towerRooms.RemoveAt(i);

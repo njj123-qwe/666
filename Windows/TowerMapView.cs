@@ -26,9 +26,11 @@ namespace OffDuty.Desktop
             // Reserve the footer even on wide screens. Do not resize the
             // map when a turn starts or ends.
             double width=Math.Min(available,Math.Min(666,(H-2*Top-245)*map.Width/map.Depth+32));
+            double w=Math.Min(360,available);
+            if(fx.Showdown!=null) width=Math.Min(width,Right-Left-w-174);
             double m=(width-32)/map.Width;
             double h=map.Depth*m+105;
-            double y=Top+90;
+            double y=Math.Max(Top+90,(H-h)*.5);
             // Keep the live reticle, clock and phone visible between the two
             // panels. The north side stays fixed when the viewer turns.
             Plate(Left,y,width,h,Deep,18,.97);
@@ -55,7 +57,7 @@ namespace OffDuty.Desktop
             Type("送人",start+unit*2+9,line,17,Paper);
             TwinArrows(start+unit*3-26,line,Blue);
             Type("换楼",start+unit*3+9,line,17,Paper);
-            double w=Math.Min(360,available);
+            if(fx.Showdown!=null) CastList(map,Left+width+9,Right-w-9,y,h);
             Itinerary(Right-w,y,w,h,map);
             Plate(Mid-125,H-Top-45,250,42,Deep,13,.95);
             Key("Tab",Mid-82,H-Top-25,48,25);
@@ -189,7 +191,7 @@ namespace OffDuty.Desktop
                 int highlight=pad.Phase(state.Tick)==ToyPhase.Warning?Gold:White;
                 Arrow(pad.Center.X*m,pad.Center.Y*m,Math.Atan2(pad.Direction.X,-pad.Direction.Y),m*.073,highlight);
             }
-            if(fx.Showdown!=null) CoverAnnex(map,m);
+            if(fx.Showdown!=null) {CoverAnnex(map,m);RailRoute(map,m);}
             placed=0;
             Mark(player.Position,map,m,slot,true);
             foreach(int other in state.Connected)
@@ -210,7 +212,7 @@ namespace OffDuty.Desktop
 
         // At spawn, or with a full cart, several icons can be within a metre.
         // Keep a dot on the real coordinate and lead to the closest free slot.
-        private readonly double[] pinsX=new double[16],pinsY=new double[16];
+        private readonly double[] pinsX=new double[32],pinsY=new double[32];
         private int placed;
         private bool Available(double x,double y)
         {

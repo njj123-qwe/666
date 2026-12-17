@@ -35,10 +35,10 @@ namespace OffDuty.Net
     internal static class Wire
     {
         internal const byte Hello = 1, Room = 2, Ready = 3, Refused = 4, Pulse = 5, Input = 6, Hands = 7;
-        internal const int MaxBody = 98, MaxView = 3072;
+        internal const int MaxBody = 98, MaxView = 4096;
         internal const byte View = 8, Goodbye = 9, Extended = 254;
         internal const byte TowerView = 10, TowerInput = 11, TowerRoom = 12, TowerReady = 13, TowerHands = 14;
-        private static byte Protocol(Session content) { return content.IsTower ? (byte)5 : (byte)3; }
+        private static byte Protocol(Session content) { return content.IsTower ? (byte)6 : (byte)3; }
         internal static readonly string[] Targets = { null, "cart", "A", "B", "C", "D", "E", "N1", "N2", "N3" };
 
         internal static byte[] Greeting(Session content)

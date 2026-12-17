@@ -22,6 +22,8 @@ namespace OffDuty.Play
             : this(null, mask, null, riders, incidentTarget, feedback)
         {
             this.layout = layout;
+            known = new FloorMap[4];
+            for (int i = 0; i < 4; ++i) if (Visited(i)) known[i] = layout.For(i);
         }
 
         // A guest has only the maps the team has opened. Never fabricate a
@@ -50,7 +52,7 @@ namespace OffDuty.Play
         public FloorMap Map(int floor)
         {
             if (!Visited(floor)) return null;
-            return known != null ? known[floor] : layout.For(floor);
+            return known[floor];
         }
 
         internal int FloorOf(string id)
@@ -62,7 +64,10 @@ namespace OffDuty.Play
         internal TowerState Update(int mask, Snapshot state, PassengerBody[] riders,
             ReadOnlyCollection<ToyFeedback> feedback = null)
         {
-            if (mask == VisitedMask && (feedback ?? NoFeedback) == Feedback && state.Stamped.Count == 0 &&
+            bool changed = false;
+            for (int i = 0; i < 4; ++i)
+                if (Visited(i) && layout.For(i) != known[i]) changed = true;
+            if (!changed && mask == VisitedMask && (feedback ?? NoFeedback) == Feedback && state.Stamped.Count == 0 &&
                 (IncidentFloor >= 0 || state.Incident.Target == null)) return this;
             return new TowerState(layout, mask, riders, state.Incident.Target, feedback);
         }

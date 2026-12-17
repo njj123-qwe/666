@@ -49,6 +49,12 @@ namespace OffDuty.Desktop.Tests
                     if(encoder!=null) Adventure(encoder);
                     ++done;
                 }
+                if (all || test=="LEAVE")
+                {
+                    LeaveSceneCase.Run();
+                    if(encoder!=null) Adventure(encoder,true);
+                    ++done;
+                }
                 if (all || test=="MOVIE" || test=="TRIP" || test=="TOGETHER")
                 {
                     var assets=OfficeAssets.Load();

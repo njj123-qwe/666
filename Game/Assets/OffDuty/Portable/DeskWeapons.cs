@@ -16,9 +16,9 @@ namespace OffDuty.Play
         internal static double Assist(FloorMap map, DepartmentState room, PlayerBody player)
         {
             double best = player.Yaw, closest = double.MaxValue;
-            for (int i = 0; i < 2; ++i)
+            for (int i = 0; i < 4; ++i)
             {
-                var foe = i == 0 ? room.Snitch : room.Boss;
+                var foe = room.Actor(i);
                 if (!foe.Alive) continue;
                 var d = foe.Position - player.Position;
                 var yaw = Math.Atan2(d.X, -d.Y);
@@ -83,15 +83,16 @@ namespace OffDuty.Play
                 }
                 return true;
             }
+            if (Intercept(ref p, to)) return true;
             if (p.Pie) return false;
-            for (int j = 0; j < 2; ++j)
+            for (int j = 0; j < 4; ++j)
             {
-                var foe = j == 0 ? rooms[floor].Snitch : rooms[floor].Boss;
-                double radius = (j == 0 ? .55 : .8) + (p.Weapon == Weapon.Cannon ? .28 : 0);
+                var foe = rooms[floor].Actor(j);
+                double radius = (j == 1 ? .8 : .55) + (p.Weapon == Weapon.Cannon ? .28 : 0);
                 if ((p.Struck & (1 << j)) != 0 || !foe.Alive || !Cross(p.Position, to, foe.Position, radius) ||
                     !map.Visible(p.Position, foe.Position)) continue;
                 int damage = p.Weapon == Weapon.Cannon ? 3 : p.Weapon == Weapon.Pan ? 2 : 1;
-                Damage(floor, j == 1, p.Owner, damage);
+                HitActor(floor, j, p.Owner, damage, p.Weapon == Weapon.Paper);
                 if (p.Weapon == Weapon.Pan)
                 {
                     p.Struck |= 1 << j;
@@ -99,9 +100,12 @@ namespace OffDuty.Play
                 }
                 if (p.Weapon == Weapon.Cannon)
                 {
-                    var other = j == 0 ? rooms[floor].Boss : rooms[floor].Snitch;
-                    if (other.Alive && other.Position.DistanceTo(foe.Position) < 3.25 &&
-                        map.Visible(foe.Position, other.Position)) Damage(floor, j == 0, p.Owner, 2);
+                    for (int a = 0; a < 4; ++a)
+                    {
+                        var other = rooms[floor].Actor(a);
+                        if (j != a && other.Alive && other.Position.DistanceTo(foe.Position) < 3.25 &&
+                            map.Visible(foe.Position, other.Position)) HitActor(floor, a, p.Owner, 2, false);
+                    }
                 }
                 return true;
             }

@@ -42,6 +42,7 @@ namespace OffDuty.Desktop
             public Motion Move;
             public double ScaleX, ScaleY, ScaleZ, Arm, Leg, Swing, Idle, Bob, Detail, Lap;
             public int Slot, Frame;
+            public Trait Trait, Trick;
         }
 
         // Two crew members can occupy adjacent positions across the doorway.
@@ -81,6 +82,11 @@ namespace OffDuty.Desktop
                 var model=models[i<7?bodies[i].Id:"Q"][lod];
                 double eye=i<7?0:players[i-7].Pitch;
                 poses[i]=Solve(model,Joint.At(leg,m.Yaw),state.Tick,i,m,cart,eye,reduced);
+                if(i<7)
+                {
+                    poses[i].Trait=bodies[i].Trait;
+                    if(bodies[i].Showing(state.Tick)) poses[i].Trick=bodies[i].Trait;
+                }
                 if (!visible) shown[i]=false;
             }
             for (int i=0;i<11;i++) if (shown[i])
@@ -93,7 +99,15 @@ namespace OffDuty.Desktop
         private void Figure(Pose actor,CartPose cart)
         {
             if(actor.Move.Chair.Present) Chair(actor);
+            if(actor.Trick==Trait.Shy)
+            {
+                Disguise(actor);
+                if(!actor.Move.Chair.Present)
+                    for(int s=-1;s<=1;s+=2) Leg(actor,s);
+                return;
+            }
             Body(actor);
+            if(actor.Trait!=Trait.None) Quirk(actor);
             for(int side=-1;side<=1;side+=2)
             {
                 Arm(actor,side,cart);

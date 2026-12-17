@@ -10,7 +10,7 @@ namespace OffDuty.Play
     {
         public readonly int Number, Layout;
         public readonly AnnexPlan Annex;
-        public readonly bool IsTower;
+        public readonly bool IsTower, SideOpen;
         public readonly double MinX, MinY, MaxX, MaxY;
         public double Width { get { return MaxX - MinX; } }
         public double Depth { get { return MaxY - MinY; } }
@@ -39,9 +39,10 @@ namespace OffDuty.Play
         }
 
         internal FloorMap(TowerFloor floor, IEnumerable<FloorBlock> solids, IEnumerable<PlanPoint> stations,
-            IEnumerable<ToyPad> toys, IEnumerable<PlanPoint> signs)
+            IEnumerable<ToyPad> toys, IEnumerable<PlanPoint> signs, bool approved = false)
         {
             IsTower = true;
+            SideOpen = approved;
             Number = floor.Number;
             Annex = new AnnexPlan(floor);
             Layout = floor.Layout;

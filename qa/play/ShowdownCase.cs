@@ -16,6 +16,7 @@ namespace OffDuty.Play.Tests
             LootAndBlindSpots();
             EchoesAndRewards();
             RunKit();
+            Pranks();
             RunRooms();
             RunChase();
             RunWire();

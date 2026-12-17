@@ -8,12 +8,13 @@ namespace OffDuty.Play
     public enum Weapon : byte { Paper, Stapler, Cannon, Shredder, Pan }
     public enum Workwear : byte { None, Shoes, Badge, Gloves }
     public enum Supply : byte { None, Tape, Bubble, Remote, Coffee }
-    public enum Strike : byte { Waiting, Report, Pie, Seal }
+    public enum Strike : byte { Waiting, Report, Pie, Seal, Trick }
     public enum Bulletin : byte
     {
         None, Armory, Equipped, Found, BagFull, NoSpace, NoTarget, Placed, Guard, Call, Rush,
         Secret, Banquet, Return, Nap, Dismiss, Live, Gust, Hit, Reported, Blocked, Rescued,
-        Interrupt, SnitchDown, ChiefDown, ChairHit, NoWeapon, NoWear, NoTool, Miss, Rebound, Archive, Jackpot
+        Interrupt, SnitchDown, ChiefDown, ChairHit, NoWeapon, NoWear, NoTool, Miss, Rebound, Archive, Jackpot,
+        CalledBoss, Approved, Shortcut, Rail, Alight, RivalDown, Bait, PassBack, Asleep, Hide, FakeWork, Confused, Camera, Dash
     }
 
     // All times are on the 50 Hz host clock. Values returned to a renderer are copies.
@@ -23,13 +24,14 @@ namespace OffDuty.Play
         public Workwear Wear;
         public Supply Item;
         public int Album, FiredAt, ReadyAt, HurtAt, GuardUntil, RushUntil, SlowUntil, ArmorReady;
-        public int StoryAt, HitAt, FoundAt;
+        public int StoryAt, HitAt, FoundAt, RailAt;
         public Bulletin Story;
         public bool Has(int bit) { return bit >= 0 && bit < StampBook.Count && (Album & (1 << bit)) != 0; }
         public bool Hurt(int tick) { return SlowUntil > tick; }
         public bool Recovering(int tick) { return SlowUntil > 0 && tick >= SlowUntil && tick < SlowUntil + 40; }
         internal double Stride(int tick)
         {
+            if (RailAt > 0) return 0;
             double scale = Wear == Workwear.Shoes ? 1.19 : 1;
             if (RushUntil > tick) scale += .37;
             return Hurt(tick) ? scale * .54 : scale;
@@ -49,7 +51,7 @@ namespace OffDuty.Play
         public int ImpactAt { get { return WindUp + Duration(Attack); } }
         public static int Duration(Strike move)
         {
-            return move == Strike.Report ? 76 : move == Strike.Seal ? 72 : 54;
+            return move == Strike.Report ? 76 : move == Strike.Seal ? 72 : move == Strike.Trick ? 62 : 54;
         }
     }
 
@@ -62,6 +64,25 @@ namespace OffDuty.Play
         public Workwear Wear;
         public Supply Item, Spare;
         public Manager Snitch, Boss;
+        public Deputy Left, Right;
+        public int SignedAt, ClashAt;
+        public bool Forged;
+        public Mishap Clash;
+        public Role Instigator, Victim;
+        public PlanPoint ClashHere;
+        public bool Approved { get { return SignedAt > 0; } }
+        public Manager Actor(int index)
+        {
+            return index == 0 ? Snitch : index == 1 ? Boss : index == 2 ? Left.Body : Right.Body;
+        }
+        public Role Job(int index)
+        {
+            return index == 0 ? Role.Snitch : index == 1 ? Role.Boss : index == 2 ? Left.Role : Right.Role;
+        }
+        public bool Applause(int tick)
+        {
+            return Boss.Alive && (Left.Guarding(tick) || Right.Guarding(tick));
+        }
         public bool Found { get { return DoorTick != 0; } }
         public bool Prize(int tick) { return Boss.OutAt != 0 && tick - Boss.OutAt >= 26; }
         public bool Wind(int tick) { return Number == 38 && FeatureAt != 0 && tick - FeatureAt < 400; }

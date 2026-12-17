@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>试玩记录卡 · 下班了，捞人！</title>
+<style>
+:root{color-scheme:light;--o:#163932;--green:#00675e;--p:#fffcf5;--g:#50655e;--blue:#132f35;--a:#ffbf30;--muted:#e3e5d7;--red:#a63819;--radius:22px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--o);font:16px/1.53 "Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;background:#f3f0e5;background-image:radial-gradient(#d7dace 0.72px,transparent 0.85px);background-size:15px 15px}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0}
+button,select{cursor:pointer;touch-action:manipulation}
+button{border:1px solid #c9d4c9;border-radius:11px;background:#fffef9;padding:9px 14px;font-weight:650;line-height:1.28;min-height:43px;letter-spacing:.01em}
+button:not(:disabled):hover{background:#e4f3e8;border-color:#509a86}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #e38116;outline-offset:3px}
+button:disabled{opacity:.42;cursor:default}
+button[aria-pressed=true]:not(:disabled){background:var(--green);color:white;border-color:var(--green)}
+button.gold,button.green{border-color:transparent;background:var(--a);color:var(--blue)}
+button.gold:not(:disabled):hover{border-color:transparent;background:#ffd362}
+button.green,button.active{background:var(--green);color:white;border-color:transparent}
+button.green:not(:disabled):hover{background:#025249}
+select,textarea,input{background:#fffefb;border:1px solid #becdc3;padding:10px 12px;border-radius:10px;height:46px;width:100%;display:block}
+textarea{height:auto;min-height:70px;resize:vertical;line-height:1.48}
+input::placeholder,textarea::placeholder{color:#747b73;font-size:14px}
+p,h1,h2,h3{margin:0;line-height:1.4}
+h1{font-size:clamp(23px,2.1vw,30px);letter-spacing:-.03em}
+h2{font-size:21px;font-weight:780} h3{font-size:17px}
+input[type="number"]{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+small,.small{font-size:14px;color:var(--g);line-height:1.5}
+small,.minor{display:block}
+.row{display:flex;align-items:center;gap:12px}
+.pair{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.flex{display:flex;flex-wrap:wrap;gap:9px}
+.interface{max-width:1188px;margin:auto;padding:0 32px 38px}
+.mast{padding:27px 0 23px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mast .icon{width:53px;height:58px;flex-shrink:0}
+.brand{font-size:13px;font-weight:bold;color:var(--green);letter-spacing:.07em;margin-bottom:1px}
+.bead{width:9px;height:9px;display:inline-block;background:#279272;border-radius:100%}
+.lock{font-size:14px;color:#425d53;font-weight:600;gap:9px}
+.head{position:relative;padding:15px 18px;background:var(--p);border:1px solid #ced5c6;box-shadow:0 3px 0 #1639320b;border-radius:17px;display:flex;column-gap:17px;row-gap:12px;align-items:center}
+.head label{display:flex;align-items:center;gap:10px;font-weight:700}
+.head label>span{white-space:nowrap;font-size:14px}
+.head select{width:auto;height:43px;line-height:1.3;padding:6px 26px 6px 12px;font-weight:750;background-color:#f5f4e9}
+.head #which{min-width:135px}
+#players:disabled{color:var(--g);opacity:1;border:1px dashed #c3ccbd}
+.head .explain{flex:1;font-size:14px;border-left:1px solid #c9d4c9;padding-left:17px;color:var(--g)}
+.head #review{white-space:nowrap;padding-inline:21px}
+.head #review span{display:inline-block;margin-left:12px}
+.deck{margin-top:20px;display:grid;grid-template-columns:minmax(320px,382px) minmax(0,1fr);gap:22px;align-items:start}
+.stack{display:grid;min-width:0;gap:19px}
+.card{background:var(--p);border:1px solid #cdd7c9;border-radius:var(--radius);box-shadow:0 3px 0 #233c3409;overflow:hidden;padding:23px 24px}
+.timer{padding:0;background:var(--p)}
+.night{background:var(--blue);color:#fff9e6;position:relative;padding:20px 24px 23px;isolation:isolate;overflow:hidden}
+.night:after{content:"";position:absolute;bottom:-6px;left:2px;right:2px;height:12px;background:radial-gradient(circle,#fffcf5 4px,transparent 5px) center top / 18px 12px repeat-x}
+.watch{position:absolute;top:-7px;right:-33px;width:164px;opacity:.14;z-index:-1;color:#9be0ca}
+.night .pair b{font-size:17px;letter-spacing:.04em}
+#clock{display:block;position:relative;font-size:clamp(42px,4.52vw,53px);letter-spacing:-.046em;font-weight:760;line-height:1.2;font-family:Consolas,"SFMono-Regular",monospace;font-variant-numeric:tabular-nums;margin:13px 0 17px}
+#clock.timing{color:#ffc648}
+#timerHint{font-size:13px;color:#a6e2ce}
+.night .row{gap:9px}
+#mark{flex:1;min-height:47px;font-size:17px}
+#pause{min-height:47px;background:#20434a;border-color:#5d7879;color:#fff4d8}
+#pause:not(:disabled):hover{background:#2c555a}
+.elapsed{padding:18px 24px}
+.elapsed>.row{gap:10px;margin-bottom:8px}
+.elapsed label{font-size:15px;font-weight:700;white-space:nowrap}
+#seconds{width:62px;flex:1;font-size:18px;font-weight:650;height:43px;padding:7px 8px}
+#none{flex:none;white-space:nowrap;font-size:14px;padding-inline:10px}
+.navtabs{display:flex;gap:5px;background:#ebeee4;border-radius:12px;padding:4px}
+.navtabs button{flex:1;min-height:37px;padding:6px 10px;background:transparent;border:0;border-radius:9px;font-size:15px;position:relative}
+.navtabs button[aria-pressed=true]{color:white}
+.navtabs button.edited::after{content:"";position:absolute;background:var(--a);width:6px;height:6px;border-radius:5px;right:4px;top:5px}
+.label{font-weight:730;font-size:15px;display:block;margin-bottom:7px}
+label small{margin-top:5px;font-weight:400}
+.legend{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.legend small{font-size:13px}
+#sceneTitle{display:flex;align-items:center;gap:10px}
+.num{display:inline-grid;place-items:center;min-width:35px;border-radius:8px;font-size:15px;padding:4px 6px;background:#d7eee3;color:var(--green)}
+.field{margin-top:18px}
+#shift{font-weight:700;line-height:1.3;font-size:16px}
+#codeHint{background:#f1f1e4;color:#41574d;margin-top:8px;padding:9px 12px;font-size:14px;border-radius:9px;word-break:normal}
+.gears{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gears button{display:flex;gap:9px;align-items:center;justify-content:center}
+.gears svg{width:29px;height:24px}
+#gain{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#gain button{min-height:46px;font-size:15px;line-height:1.42;padding:8px 4px}
+#gain b{font-family:Consolas,monospace;color:#00725e;margin-right:5px}
+#gain button[aria-pressed=true] b{color:#ffe59c}
+#gain button:disabled{border-style:dashed}
+#gain-empty{background:#eeeee3;color:#4f6359}
+.thin{padding:4px 7px;background:transparent;color:var(--green);border:0;min-height:34px;font-size:14px}
+.trail{font-size:15px;line-height:1.6;border-radius:10px;background:#f1f1e4;min-height:43px;display:flex;gap:5px 12px;align-items:center;flex-wrap:wrap;padding:6px 12px;margin:9px 0 0;overflow-wrap:anywhere}
+.trail .record{font-weight:bold;font-family:Consolas,"Microsoft YaHei",sans-serif;font-size:16px}
+.trail .thin{margin-left:auto}
+.empty{font-size:14px;color:#627567}
+.warn{color:var(--red);font-size:14px;margin-top:6px}
+.notes h2,.survey h2{margin-bottom:4px}
+.survey .answers{margin-top:10px}
+.answer{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:53px;border-top:1px solid #e3e4d8}
+.answer>span{font-size:15px;font-weight:650}
+.answer>div{display:flex;gap:6px}
+.answer button{padding:6px 14px;min-height:35px;font-size:15px}
+.answer button[aria-pressed=true]:last-child{background:#27474a}
+#story,#extra{font-size:15px}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rules b{font-size:16px;display:block;margin-bottom:4px}
+.trialNote{color:var(--g);font-size:14px}
+.guidance{border-top:1px dashed #a7b9ac;padding-top:16px;display:grid;gap:12px;line-height:1.5}
+.guidance b{color:var(--green);margin-right:7px}
+#path{margin-top:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#path button{padding:8px 5px;font-size:15px}
+#path button b{display:inline-block;color:var(--green);font-size:15px;font-family:Consolas,"Microsoft YaHei",sans-serif;margin-right:5px}
+#path button:only-child{width:auto}
+.hr{margin-top:20px;border-top:1px dashed #c5cfbe;padding-top:17px}
+#route .grid{margin-top:15px}
+.tag{font-size:13px;font-weight:650;display:inline-block;padding:6px 10px;background:#e6ede1;border-radius:8px;color:#376558}
+footer{padding-top:17px;color:#566c63;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px}
+footer>span{flex:1}
+footer .tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+footer .thin{font-size:14px}
+dialog{max-width:min(660px,96vw);width:660px;border:1px solid #c9d6c6;background:var(--p);color:var(--o);border-radius:20px;padding:22px;max-height:92dvh;box-shadow:0 10px 58px #102f3055}
+dialog::backdrop{background:#0b2427a1}
+#return{padding:6px 14px;white-space:nowrap}
+#proofBody{margin-top:14px;display:grid;gap:16px}
+.sharing{border:1px solid #c9d5c7;background:white;padding:13px;border-radius:14px}
+.sharing span{font-size:15px;font-weight:720}
+.sharing button{padding:8px 14px;white-space:nowrap;font-size:15px}
+.sharing .where{color:#00675e;font-family:Consolas,monospace;font-size:18px;padding-left:5px}
+.sharing textarea{border:0;border-radius:7px;background:#f2f4eb;padding:8px 10px;margin-top:8px;overflow-wrap:anywhere;font-size:14px;line-height:1.5;min-height:51px;height:auto;white-space:pre-wrap;tab-size:2}
+.sharing .small{margin-top:5px}
+#copyNote{margin-top:8px;font-size:14px;min-height:1.5em;color:var(--green);font-weight:700}
+dialog .pair>h2{font-size:20px}
+#backup{width:100%;margin-top:10px}
+#deleteCard{background:var(--red);color:white}
+#forget{max-width:min(92vw,450px)}
+#forget p{margin-block:14px}
+@media(min-width:1000px){.main{padding:24px 28px}.desk .guidance{margin-top:4px}}
+@media(max-width:998px){
+ .interface{padding-inline:19px}.deck{grid-template-columns:minmax(296px,34%) minmax(0,1fr);gap:15px}
+ .head{flex-wrap:wrap;column-gap:14px}.head .explain{order:6;border:0;padding:0;flex-basis:100%}.head #review{margin-left:auto}
+ .card:not(.timer){padding:18px}.night,.elapsed{padding-inline:18px}
+ .night .pair{flex-wrap:wrap;row-gap:3px}#timerHint{font-size:13px}#clock{font-size:43px}
+ #gain{grid-template-columns:repeat(3,minmax(0,1fr))}#path{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .legend{flex-wrap:wrap}.answer button{padding-inline:12px}.num{min-width:30px}
+}
+@media(max-width:790px){
+ .deck{grid-template-columns:1fr;margin-top:14px}
+ .stack{display:contents}
+ .timer{order:1}.main{order:2}.survey{order:3}.guidance{order:4}
+ .lock{display:none}.interface{max-width:690px}
+ .mast{padding-block:18px}.mast .icon{height:48px;width:46px}
+ #clock{font-size:47px}
+ .watch{right:7px}
+ .head{padding:14px}.head label{flex:1;gap:7px}.head select{flex:1}
+ .head #review{margin-left:0}.row{gap:9px}
+ .guidance{display:block}.guidance p{margin-bottom:6px}
+ #reviewBottom{display:block!important}
+ footer{display:block}.tools{margin-top:10px}
+}
+@media(max-width:590px){
+ .interface{padding-inline:13px}.head label{flex-basis:40%}
+ .head .explain{order:4;font-size:13px}.head{column-gap:12px;row-gap:9px}.head #review{width:100%;order:5}
+ .head label{display:grid;gap:3px}.head label>span{font-size:13px}.head label:first-child{flex-basis:50%}
+ .head label select{width:100%;padding:5px 4px;height:41px} .head #which{min-width:0}
+ .grid{column-gap:10px}.field{margin-top:16px}.gears button{gap:5px;padding:6px;font-size:15px}.gears svg{width:22px}
+ .pair{gap:8px}.main>.legend{display:block}.navtabs{margin-top:12px}
+ .main h2,.survey h2{font-size:19px}
+ #shift{font-size:15px;padding-inline:8px}
+ #path{grid-template-columns:repeat(3,minmax(0,1fr))}
+ dialog{padding:15px}.sharing{padding:12px}
+ .sharing span,.sharing button{font-size:14px}.sharing .where{font-size:16px}
+ .legend small{font-size:12px}
+ #event,#effect{padding-inline:7px}
+ #reviewBottom{width:100%}
+}
+@media(max-width:374px){
+ .interface{padding-inline:10px}.mast .icon{width:40px;height:45px}
+ .head .explain{font-size:13px}.night,.elapsed,.card:not(.timer){padding-inline:14px}
+ #clock{font-size:40px}.gears svg{display:none}
+ #gain,#path{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .elapsed label{font-size:14px}.elapsed .row{gap:6px}
+ .navtabs button{padding-inline:5px}
+ .sharing .pair{flex-wrap:wrap}.sharing button{min-height:36px}
+}
+</style>
+</head>
+<body>
+<div class="interface">
+ <header class="mast">
+  <div class="row">
+   <svg class="icon" aria-hidden="true" viewBox="0 0 56 60" fill="none">
+    <g transform="rotate(-7 28 30)">
+     <rect x="4" y="6" width="46" height="51" rx="11" fill="#e1a026"/>
+     <rect x="4" y="4" width="46" height="51" rx="11" fill="#ffc038"/>
+     <path d="M17 7q0-5 5-5h10q5 0 5 5v4H17z" fill="#14373b"/>
+     <circle cx="27" cy="31" r="15" fill="#fffbed" stroke="#173d39" stroke-width="3"/>
+     <path d="M27 21v10l7 4" stroke="#007567" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+     <circle cx="27" cy="31" r="2.3" fill="#14373b"/>
+    </g>
+   </svg>
+   <div><p class="brand">下班了，捞人！　/　16 F</p><h1>试玩记录卡</h1></div>
+  </div>
+  <div class="row lock"><span class="bead"></span>离线使用　·　仅供观察员</div>
+ </header>
+ <section class="head" aria-label="观察对象">
+  <label><span>匿名编号</span><select id="which"></select></label>
+  <label><span>首局人数</span><select id="players"><option value="">待观察</option><option value="1">1 人</option><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option></select></label>
+  <p class="explain" id="intro"></p>
+  <button class="green" id="review">核对与复制<span aria-hidden="true">→</span></button>
+ </section>
+ <main class="deck">
+  <div class="stack">
+   <section class="card timer" aria-label="首局计时">
+    <div class="night">
+     <svg aria-hidden="true" class="watch" viewBox="0 0 160 160" fill="none" stroke="currentColor">
+      <circle cx="80" cy="80" r="67" stroke-width="2"/><circle cx="80" cy="80" r="55" stroke-dasharray="2 12.4" stroke-width="8"/>
+      <path d="M80 42V80L111 95" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="80" cy="80" r="6" fill="currentColor"/>
+     </svg>
+     <div class="pair"><b>首局 · 首人送达</b><span id="timerHint">等开门</span></div>
+     <output id="clock" aria-live="off">00:00.00</output>
+     <div class="row"><button class="gold" id="mark">开门计时</button><button id="pause" disabled>暂停</button></div>
+    </div>
+    <div class="elapsed">
+     <div class="row"><label for="seconds">用时（秒）</label><input id="seconds" type="number" step=".01" min="0" max="180" inputmode="decimal" placeholder="可手填"><button id="none">无人送达</button></div>
+     <small id="secHelp">看到首个盖章时按停。全局没送出人记 0，没观察到就留空。</small>
+     <p id="secAlert" role="status" class="warn" hidden></p>
+    </div>
+   </section>
+   <section class="card survey">
+    <h2>玩完再问</h2>
+    <p class="small">问玩家“记得哪一幕？”再问“再玩一次想改什么？”</p>
+    <div class="answers" id="checks"></div>
+    <div class="field">
+     <label for="story" class="label">当时发生了什么</label>
+     <textarea id="story" rows="3" maxlength="600" placeholder="记下原话或故障现场。只用匿名编号。"></textarea>
+     <small>严重故障包括闪退、永久卡住、不同步。</small>
+    </div>
+   </section>
+  </div>
+  <div class="stack desk">
+   <section class="card main">
+    <div class="legend">
+     <h2 id="sceneTitle"><span class="num">16F</span><span id="stage">首局现场</span></h2>
+     <div id="tabs" role="group" aria-label="实际游玩局次" class="navtabs" hidden><button id="round0">第 1 局</button><button id="round1">第 2 局</button><button id="round2">第 3 局</button></div>
+    </div>
+    <div class="field">
+     <label class="label" for="shift">班表</label>
+     <select id="shift" aria-describedby="codeHint"><option value="">根据意外和同事位置辨认</option></select>
+     <p id="codeHint">依次看近门、茶水间、右横道口和东北角。没看清就留空。</p>
+    </div>
+    <div class="field" role="group" aria-label="推车配件">
+     <div class="legend"><h3>推车配件</h3><small>看车把旁的提示</small></div>
+     <div class="gears">
+      <button id="gear-P" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 33 25" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-width="2.2"><path d="M2 19 9 5h21l-6 14H2zm0 0v3h22l6-14V5M9 10h15m-17 5h15"/></svg>防滑垫 P</button>
+      <button id="gear-K" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 33 25" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-width="2.5"><rect x="5" y="3" width="23" height="13" rx="3"/><path d="M11 7v5m5-5v5m5-5v5m-5 4v6m-7 0h15"/></svg>脚刹 K</button>
+     </div>
+    </div>
+    <div class="field" role="group" aria-labelledby="gainLabel">
+     <div class="legend"><h3 id="gainLabel">最先抓到谁</h3><small id="gainHelp">按抓住的顺序，和送达无关</small></div>
+     <div id="gain"></div>
+     <div id="peopleTrail" class="trail"><div class="record" id="orderText"></div><button id="undoGain" class="thin">撤销上次</button></div>
+     <p class="warn" id="gainError" hidden></p>
+    </div>
+    <div id="route" class="hr" hidden>
+     <div class="legend"><h3>经过哪里</h3><small>按顺序点，可以重复</small></div>
+     <div id="path"></div>
+     <div class="trail"><div class="record" id="pathText"></div><button id="undoPath" class="thin">撤销上次</button></div>
+     <div class="grid">
+      <label><span class="label">用车次数</span><input id="carts" type="number" step="1" min="0" inputmode="numeric" placeholder="握把并移动车"></label>
+      <label><span class="label">滑落次数</span><input id="slips" type="number" step="1" min="0" inputmode="numeric" placeholder="看结算单"></label>
+      <label><span class="label">意外怎么处理</span><select id="event"><option value="">待观察</option></select></label>
+      <label><span class="label">卡住或不适</span><select id="effect"><option value="">待观察</option></select></label>
+     </div>
+     <label><span class="label field">这局的现场记录</span><textarea rows="2" id="extra" maxlength="600" placeholder="哪里停住了，玩家当时怎么说？"></textarea></label>
+     <small id="changeLine"></small>
+    </div>
+   </section>
+   <div class="guidance trialNote">
+    <p><b>别给提示</b>让玩家自己试。开门前把记录卡留在观察员这边。</p>
+    <p id="extraTip"></p>
+   </div>
+  </div>
+ </main>
+ <footer>
+   <span id="local">手动记录，页面关闭后清空。请先复制到工作簿或下载文字备份。</span>
+   <div class="tools">
+    <button class="thin" id="wipe">清空当前编号</button>
+    <button class="green" hidden id="reviewBottom">核对与复制</button>
+   </div>
+ </footer>
+</div>
+<dialog id="proof" aria-labelledby="proofTitle">
+ <div class="pair"><h2 id="proofTitle">核对记录</h2><button id="return">返回</button></div>
+ <p class="small">把工作簿另存一份。按下方表名和起始格粘贴到空白输入区，每次复制一行。用“只粘贴值”保留原格式。</p>
+ <div id="proofBody"></div>
+ <p id="copyNote" role="status"></p>
+ <p class="small">文字备份包含已填写的所有编号。只保存在你的设备上，不会直接修改工作簿。</p>
+ <button class="green" id="backup">下载本次文字备份</button>
+</dialog>
+<dialog id="forget" aria-labelledby="clearTitle">
+ <h2 id="clearTitle">清空记录</h2>
+ <p>所有局次和这位玩家的计时都会清空，其他编号会保留。</p>
+ <div class="pair"><button id="back" autofocus>取消</button><button id="deleteCard">清空这位的记录</button></div>
+</dialog>
+<noscript>需要在浏览器中启用 JavaScript 才能使用计时和整理功能。</noscript>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+function tag(name,text,style){
+ const node=document.createElement(name);if(text!=null)node.textContent=text;if(style)node.className=style;return node;
+}
+function opt(control,v,title){$(control).append(new Option(title||v,v))}
+const cast={A:"小方",B:"阿蓝",C:"袁叔",D:"林姐",E:"小叶",N1:"1 号",N2:"2 号",N3:"3 号"};
+const shifts={M1:"ABCD",M2:"ADEC",W1:"ABCE",W2:"ADBC",T1:"ABCD",T2:"AECB"};
+const incidents={M:"开会",W:"打蜡",T:"椅群"};
+const points={"门":"近门","西":"茶水间","东":"横道口","北":"东北角","上":"上方","南":"南边","1":"补位 1","2":"补位 2","3":"补位 3"};
+const quotas=[0,180,145,120,105],rules={use:"用过推车",repeat:"主动再玩",say:"说出趣事",fault:"严重故障"};
+const ids=[...Array.from({length:5},(_,i)=>"教学0"+(i+1)),...Array.from({length:10},(_,i)=>"复玩"+String(i+1).padStart(2,"0"))];
+function fresh(id){return {id,group:id.startsWith("复玩"),players:id.startsWith("复玩")?"":"1",seconds:"",use:"",repeat:"",say:"",fault:"",story:"",round:0,items:Array.from({length:3},()=>({shift:"",gear:"",gain:[],path:[],carts:"",slips:"",event:"",effect:"",extra:""}))}}
+const book=ids.map(fresh);
+let who=0;const card=()=>book[who],game=()=>card().items[card().round];
+const names=key=>Array.from(shifts[key]||"").map(c=>cast[c]);
+const pressed=(id,b)=>$(id).setAttribute("aria-pressed",String(b));
+const inputGame=["carts","slips","event","effect","extra"];
+function used(g){return Boolean(g.shift||g.gear||g.gain.length||g.path.length||inputGame.some(k=>g[k]!==""))}
+function recorded(p){return !!((p.group&&p.players)||p.seconds!==""||p.story.trim()||Object.keys(rules).some(k=>p[k])||p.items.some(used))}
+function shown(p,r){const g=p.items[r];const n=r?4:+p.players||4;
+ return [...(shifts[g.shift]||"ABCDE"),...["N1","N2","N3"].slice(0,n-1)];
+}
+function examine(p,r){
+ const g=p.items[r],legal=shown(p,r);
+ return g.gain.some(k=>k!=="未抓"&&!legal.includes(k))?"同事和班表或首局人数对不上，请核对后撤销。":"";
+}
+function timeError(p){
+ if(p.seconds==="")return "";
+ const n=Number(p.seconds),max=quotas[+p.players]||180;
+ if(!Number.isFinite(n)||n<0||n>max)return "请按游戏内计时核对。工作簿这格限 0 到 "+max+" 秒，特殊补时可写在备注里。";
+ return "";
+}
+const timer={since:0,held:0,active:false,paused:false};
+function duration(){
+ if(!timer.active)return Math.max(0,Number(card().seconds)||0);
+ return (timer.held+(timer.paused?0:performance.now()-timer.since))/1000;
+}
+function drawClock(){
+ const v=Math.min(5999.99,duration()),cs=Math.round(v*100);
+ const two=n=>String(n).padStart(2,"0");
+ $("clock").textContent=two(Math.floor(cs/6000))+":"+two(Math.floor(cs/100)%60)+"."+two(cs%100);
+}
+function tickButton(){
+ const active=timer.active,p=card(),paused=timer.paused;
+ $("clock").classList.toggle("timing",active&&!paused);
+ for(let id of ["seconds","wipe","which","review","reviewBottom"])$(id).disabled=active;
+ $("pause").disabled=!active;
+ $("pause").textContent=paused?"继续":"暂停";
+ $("mark").textContent=active?"首人盖章":p.seconds!==""?"重新计时":"开门计时";
+ $("timerHint").textContent=active?(paused?"已暂停":"首个盖章时按停"):p.seconds===""?"等开门":p.seconds==="0"?"没送出人":"已记下";
+ $("secHelp").textContent=active?"只在游戏计时也暂停时按暂停。多人局开菜单仍计时。":"看到首个盖章时按停。全局没送出人记 0，没观察到就留空。";
+ const msg=timeError(p);$("secAlert").hidden=!msg;$("secAlert").textContent=msg;
+ drawClock();
+}
+$("mark").onclick=()=>{
+ if(!timer.active){
+   timer.held=0;timer.since=performance.now();timer.active=true;timer.paused=false;
+ }else{
+   const n=Math.max(.01,Math.round(duration()*100)/100);
+   $("seconds").value=card().seconds=String(n);
+   timer.active=timer.paused=false;
+ }
+ tickButton();
+};
+$("pause").onclick=()=>{
+ if(!timer.active)return;
+ if(!timer.paused)timer.held+=performance.now()-timer.since;else timer.since=performance.now();
+ timer.paused=!timer.paused;tickButton();
+};
+$("none").onclick=()=>{timer.active=timer.paused=false;$("seconds").value=card().seconds="0";tickButton()};
+setInterval(()=>{if(timer.active&&!timer.paused)drawClock()},42);
+function pressButton(id,title,handle){
+ const b=tag("button",title);b.id=id;b.onclick=handle;return b;
+}
+for(const id of ids)opt("which",id);
+for(const key of Object.keys(shifts))opt("shift",key,key+"　"+incidents[key[0]]+"　"+names(key).join(" · "));
+for(const name of ["没触发","没注意","已补救","换了人","提前送达","绕路","直接冲过","等待","其他"])opt("event",name);
+for(const name of ["无","短暂卡住","永久卡住","眩晕","异常退出","不同步","其他"])opt("effect",name);
+for(const k of Object.keys(rules)){
+ const a=tag("div",null,"answer"),group=tag("div");
+ group.setAttribute("role","group");group.setAttribute("aria-label",rules[k]);
+ for(const [suffix,answer] of [["y","是"],["n","否"]]){
+   group.append(pressButton(k+"-"+suffix,answer,()=>{card()[k]=card()[k]===answer?"":answer;summary()}));
+ }
+ a.append(tag("span",rules[k]),group);$("checks").append(a);
+}
+for(const k of Object.keys(cast)){
+ const b=pressButton("gain-"+k,null,()=>gain(k));b.append(tag("b",k),tag("span",cast[k]));$("gain").append(b);
+}
+$("gain").append(pressButton("gain-empty","未抓",()=>gain("未抓")));
+for(const k of ["门","西","东","北","上","南","1","2","3"]){
+ const b=pressButton("path-"+k,null,()=>{game().path.push(k);scene()});
+ b.append(tag("b",k),tag("span",points[k]));$("path").append(b);
+}
+function gain(k){
+ const g=game();
+ if(!card().group||k==="未抓"||g.gain[0]==="未抓")g.gain=[k];
+ else g.gain.push(k);
+ scene();
+}
+$("undoGain").onclick=()=>{game().gain.pop();scene()};
+$("undoPath").onclick=()=>{game().path.pop();scene()};
+$("which").onchange=()=>{who=$("which").selectedIndex;show()};
+$("players").onchange=()=>{card().players=$("players").value;tickButton();scene()};
+$("seconds").oninput=()=>{card().seconds=$("seconds").value;tickButton()};
+$("story").oninput=()=>{card().story=$("story").value};
+$("shift").onchange=()=>{game().shift=$("shift").value;scene()};
+for(const k of ["P","K"])$("gear-"+k).onclick=()=>{game().gear=game().gear===k?"":k;scene()};
+for(let i=0;i<3;i++)$("round"+i).onclick=()=>{card().round=i;scene()};
+for(const key of inputGame){
+ const input=()=>{game()[key]=$(key).value;badges()};
+ $(key).oninput=input;$(key).onchange=input;
+}
+function badges(){
+ const p=card();
+ for(let i=0;i<3;i++){
+  const id="round"+i;pressed(id,i===p.round);
+  $(id).classList.toggle("edited",used(p.items[i]));
+ }
+ const seq=p.items.filter(used).map(r=>r.path.join("")).filter(Boolean);
+ $("changeLine").textContent=seq.length===3?(new Set(seq).size===1?"三局经过的位置相同。可以再听听玩家为什么这么选。":"三局换过路线。可以再问问玩家第一步为什么变了。"):"接人顺序与经过位置分开记。只比较实际有三条位置记录的人。";
+}
+function summary(){
+ const p=card();
+ for(const k of Object.keys(rules)){
+   pressed(k+"-y",p[k]==="是");pressed(k+"-n",p[k]==="否");
+ }
+}
+function trail(key,val,empty,undo){
+ $(key).textContent=val||empty;$(key).classList.toggle("empty",!val);$(undo).disabled=!val;
+}
+function scene(){
+ const p=card(),g=game(),group=p.group,first=p.round===0;
+ $("route").hidden=$("tabs").hidden=!group;
+ $("stage").textContent=first?"首局现场":"第 "+(p.round+1)+" 局";
+ $("gainLabel").textContent=group?"接人顺序":"最先抓到谁";
+ $("gainHelp").textContent=group?"每抓到一位点一次":"只记最先抓到的那位";
+ $("shift").value=g.shift;
+ $("codeHint").textContent=g.shift?["近门","茶水间","右横道口","东北角"].map((k,i)=>k+" "+names(g.shift)[i]).join("　"):"依次看近门、茶水间、右横道口和东北角。没看清就留空。";
+ for(const k of ["P","K"])pressed("gear-"+k,g.gear===k);
+ const legal=shown(p,p.round),unavailable=g.gain[0]==="未抓";
+ for(const k of Object.keys(cast)){
+   const id="gain-"+k;$(id).hidden=k.startsWith("N")&&!legal.includes(k);
+   $(id).disabled=!legal.includes(k);pressed(id,g.gain.includes(k));
+ }
+ pressed("gain-empty",unavailable);$("gain-empty").disabled=group&&g.gain.length>0&&!unavailable;
+ const err=examine(p,p.round);$("gainError").hidden=!err;$("gainError").textContent=err;
+ trail("orderText",g.gain.map(k=>cast[k]||k).join(" → "),"尚未记录","undoGain");
+ trail("pathText",g.path.join(" → "),"还没记路线","undoPath");
+ for(const key of inputGame)$(key).value=g[key];
+ badges();
+}
+function show(){
+ const p=card();$("which").value=p.id;
+ $("players").disabled=!p.group;$("players").value=p.players;
+ $("intro").textContent=p.group?"另请 10 位新人。只记玩家自愿玩的局数，没开的下一局留空。":"第一轮请 5 位新人各自玩。观察他们多久能送出第一位。";
+ $("extraTip").replaceChildren(tag("b",p.group?"按人记":"分两轮"));
+ $("extraTip").append(document.createTextNode(p.group?"队友点了再来一班，只有本人也主动想再玩，才勾“是”。":"这 5 人只记首局。换一批新人后，选“复玩”编号记录最多三局路线。"));
+ $("seconds").value=p.seconds;$("story").value=p.story;
+ summary();tickButton();scene();
+}
+
+// User content is plain text. Fields for spreadsheet paste cannot contain
+// delimiters, newlines or leading formula operators.
+function safe(value){
+ const raw=String(value??"").replace(/\r\n|[\x00-\x1F\x7F\u0085\u2028\u2029]/g," ").replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,"").trim();
+ return /^["=+\-@＝＋－＠]/.test(raw)?"'"+raw:raw;
+}
+function integerError(v){return v!==""&&(!Number.isSafeInteger(+v)||+v<0)}
+function rows(p){
+ const seq=Number(p.id.slice(-2)),first=p.items[0],base=(p.group?14:6)+seq;
+ let time=timeError(p),who=examine(p,0);
+ const core=[p.players,first.shift,first.gear,p.seconds,first.gain[0]||"",p.use,p.repeat,p.say,p.fault,p.story];
+ const todo=["人数","班表","配件","首人用时","首位同事","用车","主动再玩","趣事","故障","原话"].filter((_,i)=>!safe(core[i])&&(i<9||p.say==="是"));
+ let notes=todo.length?"待补 "+todo.join("、")+"。没观察到的可以留空。":"已填好，可复制到空白输入区。";
+ const items=[{sheet:"试玩记录",at:"C"+base,tail:"L"+base,cells:core,problem:time||who,hint:notes}];
+ if(p.group)for(let i=0;i<3;i++){
+  const g=p.items[i];
+  if(!used(g))continue;
+  const r=7+3*(seq-1)+i;
+  const values=[g.shift,g.gear,g.gain.join("、"),g.path.join(""),g.carts,g.event,g.slips,g.effect,g.extra];
+  const problem=examine(p,i)||([g.carts,g.slips].some(integerError)?"次数只能填非负整数。":"");
+  let hint=values.slice(0,8).some(v=>v==="")?"还有空格。只填确实看到的内容。":"核对这一局的接人顺序与经过位置。";
+  if(p.fault!=="是"&&["永久卡住","异常退出","不同步"].includes(g.effect))hint="出现严重故障，请核对试玩记录里的严重故障选项。";
+  if(p.use==="否"&&+g.carts>0)hint="用车次数和试玩记录对不上，请核对。";
+  if(i>0&&p.repeat==="否")hint="有另一局的记录，请单独确认本人是否主动再玩。";
+  items.push({sheet:"逐局路线",round:i+1,at:"D"+r,tail:"L"+r,cells:values,problem,hint});
+ }
+ for(const item of items)item.text=item.cells.map(safe).join("\t");
+ return items;
+}
+async function copyLine(input,entry){
+ try{
+   if(!navigator.clipboard||!navigator.clipboard.writeText)throw Error();
+   await navigator.clipboard.writeText(input.value);
+   $("copyNote").textContent="已复制。请在“"+entry.sheet+"”的 "+entry.at+" 粘贴。";
+ }catch(e){
+   input.focus();input.select();input.setSelectionRange(0,input.value.length);
+   $("copyNote").textContent="已选中文字。请按 Ctrl + C 或用设备的复制功能。";
+ }
+}
+function review(){
+ if(timer.active)return;
+ const p=card(),box=$("proofBody");
+ $("proofTitle").textContent=p.id+" · 核对记录";
+ $("copyNote").textContent="";
+ box.replaceChildren();
+ if(!recorded(p))box.append(tag("p","这个编号还没填。换编号不会清空已有记录。","small"));
+ else for(const row of rows(p)){
+   const wrap=tag("div",null,"sharing");wrap.dataset.slot=row.at;
+   const line=tag("div",null,"pair");
+   const head=tag("span",row.sheet+(row.round?" · "+row.round+" 局":""));
+   head.append(tag("span",row.at+"–"+row.tail,"where"));
+   const text=tag("textarea");
+   text.readOnly=true;text.spellcheck=false;text.value=row.text;text.rows=Math.min(5,Math.max(2,Math.ceil(row.text.length/32)));
+   text.setAttribute("aria-label",row.sheet+" "+row.at+" 的内容");
+   const copy=tag("button","复制这行");
+   copy.disabled=!!row.problem;
+   copy.onclick=()=>copyLine(text,row);
+   line.append(head,copy);
+   wrap.append(line,text,tag("p",row.problem||row.hint,row.problem?"warn":"small"));box.append(wrap);
+ }
+ const count=book.filter(recorded).length;$("backup").disabled=!count;
+ $("backup").textContent="下载本次文字备份"+(count?" · "+count+" 人":"");
+ $("proof").showModal();
+}
+$("review").onclick=$("reviewBottom").onclick=review;
+$("return").onclick=()=>$("proof").close();
+$("backup").onclick=()=>{
+ const output=["下班了，捞人！  0.2  试玩记录卡","每组按工作簿的黄色输入格排序。没有观察到的数据保留空格。","试玩记录  人数 / 班表 / 配件 / 首人用时 / 首位同事 / 用过推车 / 主动再玩 / 说出趣事 / 严重故障 / 原话","逐局路线  班表 / 配件 / 接人顺序 / 经过位置 / 用车次数 / 处理 / 滑落次数 / 不适 / 现场记录"];
+ for(const p of book.filter(recorded)){
+  output.push("",p.id);
+  for(const entry of rows(p)){
+    output.push(entry.sheet+(entry.round?" 第 "+entry.round+" 局":"")+"  "+entry.at+"–"+entry.tail+(entry.problem?"  请核对 "+entry.problem:""),entry.text);
+  }
+ }
+ const blob=new Blob(["\uFEFF",output.join("\r\n")],{type:"text/plain;charset=utf-8"});
+ const url=URL.createObjectURL(blob),link=tag("a");
+ link.href=url;link.download="试玩记录-"+new Date().toISOString().replace(/[-T:]/g,"").slice(0,14)+".txt";
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),12000);
+};
+$("wipe").onclick=()=>{$("clearTitle").textContent="清空 "+card().id+" 的记录？";$("forget").showModal()};
+$("back").onclick=()=>$("forget").close();
+$("deleteCard").onclick=()=>{book[who]=fresh(card().id);$("forget").close();show()};
+window.addEventListener("beforeunload",e=>{if(timer.active||book.some(recorded)){e.preventDefault();e.returnValue="";}});
+show();
+</script>
+</body>
+</html>
