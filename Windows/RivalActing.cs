@@ -6,10 +6,16 @@ namespace OffDuty.Desktop
     using Mesh=Canvas3D.DrawList;
     public sealed partial class OfficeCast
     {
-        private readonly RivalCostume[,] bosses=new RivalCostume[8,2];
+        private readonly RivalCostume[,] bosses=new RivalCostume[9,2];
         private static readonly Role[] RivalRoles={
-            Role.Snitch,Role.Boss,Role.Credit,Role.Flatter,Role.Blame,Role.Meeting,Role.Monitor,Role.Overtime
+            Role.Snitch,Role.Boss,Role.Credit,Role.Flatter,Role.Blame,Role.Meeting,Role.Monitor,Role.Overtime,Role.Director
         };
+        private static int RoleSlot(Role job)
+        {
+            for(int i=0;i<RivalRoles.Length;++i)
+                if(RivalRoles[i]==job) return i;
+            return -1;
+        }
         private void StaffWardrobe()
         {
             for(int i=0;i<RivalRoles.Length;++i)
@@ -25,6 +31,8 @@ namespace OffDuty.Desktop
             Rival(room.Boss,Role.Boss,tick,reduced,room.Applause(tick));
             Rival(room.Left.Body,room.Left.Role,tick,reduced,room.Left.Working(tick));
             Rival(room.Right.Body,room.Right.Role,tick,reduced,room.Right.Working(tick));
+            if(world.DirectorFloor==activeFloor)
+                Rival(world.Director,Role.Director,tick,reduced,world.Director.Attack!=Strike.Waiting);
             if(room.Boss.Impact>0 && room.Boss.Impact==room.Boss.WindUp+Manager.Duration(Strike.Seal) &&
                 tick-room.Boss.Impact<26)
             {
@@ -43,8 +51,10 @@ namespace OffDuty.Desktop
             int lod;
             if(!InView(at,false,out lod)) return;
             if(job==Role.None) return;
-            bool boss=job==Role.Boss;
-            int id=boss?1:job==Role.Snitch?0:(int)job+1;
+            bool director=job==Role.Director;
+            bool boss=job==Role.Boss || director;
+            int id=RoleSlot(job);
+            if(id<0) return;
             var model=bosses[id,lod];
             if(model==null) return;
             bool running=job==Role.Overtime;
@@ -53,8 +63,8 @@ namespace OffDuty.Desktop
             double outTime=f.Alive?0:(tick-f.OutAt)/48.0;
             double fade=1-Smooth(outTime);
             double hit=f.HitAt==0?0:Math.Max(0,1-(tick-f.HitAt)/12.0);
-            double scale=(boss?1.18:job==Role.Credit?.95:job==Role.Meeting?1.014:job==Role.Flatter?.82:.87)*fade;
-            double girth=boss?1.04:job==Role.Blame?1.12:job==Role.Monitor?.99:running?.71:.8;
+            double scale=(director?1.24:boss?1.18:job==Role.Credit?.95:job==Role.Meeting?1.014:job==Role.Flatter?.82:.87)*fade;
+            double girth=director?.96:boss?1.04:job==Role.Blame?1.12:job==Role.Monitor?.99:running?.71:.8;
             double p=tick*(boss?.185:running && active?.447:.214);
             bool sleep=f.Stunned>tick;
             bool warning=f.Attack!=Strike.Waiting;
@@ -92,7 +102,8 @@ namespace OffDuty.Desktop
                 Segment(model.Shin,knee,ankle,rig.Z,scale*girth);
                 Shade(foot.P.X,.013,foot.P.Z,.148*scale,.211*scale,0x491727,.45*(1-offset));
 
-                bool show= boss ? (side<0 ? f.Attack==Strike.Pie:f.Attack==Strike.Seal) : side<0 || clap;
+                bool show= director ? (f.Attack==Strike.Audit || (side>0 && f.Attack==Strike.Laser)) :
+                    boss ? (side<0 ? f.Attack==Strike.Pie:f.Attack==Strike.Seal) : side<0 || clap;
                 double up=show ? build : 0;
                 var shoulder=chest.Point(.344*side*girth,.503,0);
                 var elbow=chest.Point((.474+up*.067)*side*girth,.22+up*(boss?.41:.174),.026-step*side*.051);
@@ -110,7 +121,11 @@ namespace OffDuty.Desktop
                 Segment(model.UpperArm,shoulder,elbow,rig.Z,scale*girth);
                 Segment(model.Cuff,elbow,palm.P,rig.Y,scale*girth);
                 palm.Turn(.087*side).Place(matrix,model.Hand);
-                if(boss && side<0)
+                if(director && side<0)
+                    palm.Move(0,.14,.06).Nod(.22).Turn(reduce?0:Math.Sin(tick*.06)*.12).Place(matrix,model.Pie);
+                else if(director)
+                    palm.Move(0,.04,.08).Nod(.12+.22*up).Place(matrix,model.Stamp);
+                else if(boss && side<0)
                     palm.Move(0,.111,0).Nod(.332+.37*up).Turn(tick*.023).Place(matrix,model.Pie);
                 else if (boss)
                     palm.Move(0,-.078,.005).Lean(.14+.24*up).Place(matrix,model.Stamp);

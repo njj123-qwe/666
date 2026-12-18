@@ -37,7 +37,9 @@ namespace OffDuty.Desktop
         private int deliveredTick, recallTick, mutedTick, trainTick, stoppedTick, waxTick, loadTick, rescueTick, dropTick;
         private int toyTick;
         private int firedTick, hitTick, hurtTick, signedTick, doorTick, railTick, clashTick;
+        private int storyTick, eventTick, chuteTick, featureTick;
         private int bossWindTick, bossOutTick, snitchWindTick, snitchOutTick;
+        private int directorWindTick, directorImpactTick, directorOutTick;
         private int leftWindTick, leftOutTick, rightWindTick, rightOutTick;
 
         internal void Clear()
@@ -46,6 +48,7 @@ namespace OffDuty.Desktop
             roundId = 0;
             lastTick = -1;
             lastFloor = lastRide = 0;
+            eventTick = storyTick = 0;
             ResetFloorTrackers();
         }
 
@@ -59,7 +62,9 @@ namespace OffDuty.Desktop
             deliveredTick = recallTick = mutedTick = trainTick = stoppedTick = waxTick = loadTick = rescueTick = dropTick = 0;
             toyTick = 0;
             firedTick = hitTick = hurtTick = signedTick = doorTick = railTick = clashTick = 0;
+            chuteTick = featureTick = 0;
             bossWindTick = bossOutTick = snitchWindTick = snitchOutTick = 0;
+            directorWindTick = directorImpactTick = directorOutTick = 0;
             leftWindTick = leftOutTick = rightWindTick = rightOutTick = 0;
         }
 
@@ -235,8 +240,42 @@ namespace OffDuty.Desktop
                 railTick = kit.RailAt;
                 Push(now, "[摄影滑轨启动]", Green);
             }
+            if (showdown.EventAt >= from && showdown.EventAt > eventTick && showdown.BigEvent != BigEventKind.None)
+            {
+                eventTick = showdown.EventAt;
+                switch (showdown.BigEvent)
+                {
+                    case BigEventKind.TeamBuilding: Push(now, "[礼炮 · 全员紧急团建！]", Gold); break;
+                    case BigEventKind.FireDrill: Push(now, "[警报鸣响 · 全楼消防演习]", Coral); break;
+                    case BigEventKind.YearEndAudit: Push(now, "[钟声 · 年终突击检查，KPI 总监空降]", Lilac); break;
+                }
+            }
+            if (kit.StoryAt >= from && kit.StoryAt > storyTick)
+            {
+                storyTick = kit.StoryAt;
+                string storyCaption = StoryCaption(kit.Story);
+                if (storyCaption != null)
+                {
+                    int col = kit.Story == Bulletin.DirectorIn || kit.Story == Bulletin.AuditLaser || kit.Story == Bulletin.AuditWave
+                        ? Coral : kit.Story == Bulletin.ChuteSend || kit.Story == Bulletin.ChuteDrop || kit.Story == Bulletin.RotorWind
+                        ? Blue : kit.Story == Bulletin.DirectorDown || kit.Story == Bulletin.JetBoost ? Green : Gold;
+                    Push(now, storyCaption, col);
+                }
+            }
+            if (room.ChuteAt >= from && room.ChuteAt > chuteTick)
+            {
+                chuteTick = room.ChuteAt;
+                Push(now, "[呼——中庭跨层滑道直降]", Blue);
+            }
+            if (room.FeatureAt >= from && room.FeatureAt > featureTick && room.Number == 50)
+            {
+                featureTick = room.FeatureAt;
+                Push(now, "[直升机螺旋桨强风呼啸]", Blue);
+            }
             ObserveManager(room.Snitch, false, from, now, ref snitchWindTick, ref snitchOutTick);
             ObserveManager(room.Boss, true, from, now, ref bossWindTick, ref bossOutTick);
+            if (showdown.DirectorFloor == floor && showdown.Director.Maximum > 0)
+                ObserveDirector(showdown.Director, from, now);
             ObserveDeputy(room.Left, from, now, ref leftWindTick, ref leftOutTick);
             ObserveDeputy(room.Right, from, now, ref rightWindTick, ref rightOutTick);
 
@@ -249,7 +288,59 @@ namespace OffDuty.Desktop
                     case Mishap.Photo: Push(now, "[快门咔嚓 · 拍到反派]", Gold); break;
                     case Mishap.Deflect: Push(now, "[哐当 · 甩锅反弹]", Gold); break;
                     case Mishap.Charge: Push(now, "[咚 · 卷王撞飞]", Gold); break;
+                    case Mishap.Taped: Push(now, "[嘶啦 · 胶带五花大绑]", Gold); break;
+                    case Mishap.Ricochet: Push(now, "[叮当 · 金锅连环反弹]", Gold); break;
+                    case Mishap.Rocket: Push(now, "[轰——火箭转椅撞飞反派]", Gold); break;
+                    case Mishap.Foam: Push(now, "[噗呲 · 灭火泡沫滑倒追兵]", Blue); break;
+                    case Mishap.Chute: Push(now, "[呼——跨层滑道直降]", Blue); break;
+                    case Mishap.Director: Push(now, "[警报 · KPI 总监查岗]", Coral); break;
                 }
+            }
+        }
+
+        private void ObserveDirector(Manager dir, int from, int now)
+        {
+            if (dir.WindUp >= from && dir.WindUp > directorWindTick && dir.Attack != Strike.Waiting)
+            {
+                directorWindTick = dir.WindUp;
+                Push(now, dir.Attack == Strike.Audit ? "[KPI 总监蓄力审计冲击波]" : "[KPI 总监举起激光笔瞄准]", Coral);
+            }
+            if (dir.Impact >= from && dir.Impact > directorImpactTick)
+            {
+                directorImpactTick = dir.Impact;
+                bool wave = dir.Impact - dir.WindUp == Manager.Duration(Strike.Audit);
+                Push(now, wave ? "[轰——KPI 审计红圈爆发]" : "[滋——KPI 三联激光扫射]", Coral);
+            }
+            if (dir.OutAt >= from && dir.OutAt > directorOutTick)
+            {
+                directorOutTick = dir.OutAt;
+                Push(now, "[KPI 总监被打跑 · 爆出大奖！]", Green);
+            }
+        }
+
+        private static string StoryCaption(Bulletin story)
+        {
+            switch (story)
+            {
+                case Bulletin.BuyMod: return "[叮咚 · 售货机购买武器改装]";
+                case Bulletin.BuyMobility: return "[叮咚 · 售货机购买机动改装]";
+                case Bulletin.BuySupply: return "[叮咚 · 售货机购买应急补给]";
+                case Bulletin.ComboStun: return "[改装组合解锁 · 定身枪！]";
+                case Bulletin.ComboPan: return "[改装组合解锁 · 连续反弹神锅！]";
+                case Bulletin.ComboChair: return "[改装组合解锁 · 火箭座椅！]";
+                case Bulletin.ComboCart: return "[改装组合解锁 · 喷射推车！]";
+                case Bulletin.JetBoost: return "[噗呲——灭火器泡沫喷射加速]";
+                case Bulletin.DriftPad: return "[滋啦 · 漂移充电桩充能]";
+                case Bulletin.ChuteSend: return "[呼——送进中庭跨层滑道]";
+                case Bulletin.ChuteDrop: return "[咚 · 跨层滑道同事落地]";
+                case Bulletin.RotorWind: return "[呼呼 · 屋顶螺旋桨强风]";
+                case Bulletin.CrossHelp: return "[跨层支援 · 奖金到账]";
+                case Bulletin.DirectorIn: return "[警报 · KPI 总监空降本层]";
+                case Bulletin.DirectorDown: return "[KPI 总监落荒而逃！]";
+                case Bulletin.AuditLaser: return "[滋——被 KPI 激光扫中]";
+                case Bulletin.AuditWave: return "[轰——KPI 审计冲击波]";
+                case Bulletin.Taped: return "[嘶啦 · 胶带定身命中]";
+                default: return null;
             }
         }
 

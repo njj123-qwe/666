@@ -135,11 +135,13 @@ namespace OffDuty.Desktop
             var room=fx.Showdown.Floor(player.Floor);
             bool playingOnline=local!=null && local.Room!=null;
             bool busy=state.VoteRemaining>0 || state.HoldTicks>0 || player.RecoveryTicks>0 || voteNotice.Length>0;
+            BigEventOverlay();
             CoinsAndMods(k);
             if(!busy)
             {
-                bool fightShown=FightBanner(centerFeedback?48:0);
-                FloorComedy(room,fightShown);
+                double eventH=BigEventBanner(centerFeedback?48:0);
+                bool fightShown=FightBanner((centerFeedback?48:0)+(int)eventH);
+                FloorComedy(room,fightShown,eventH);
             }
             if(!playingOnline || (!local.Room.ExitHeld && local.Room.DepartureNotice.Length==0))
             {
@@ -294,11 +296,96 @@ namespace OffDuty.Desktop
             Type(message,Mid+(guide?12:0),y,18,accent,limit:width-(guide?45:20));
         }
 
+        private void BigEventOverlay()
+        {
+            if(fx.Showdown==null || !fx.Showdown.EventActive(state.Tick)) return;
+            var ev=fx.Showdown.BigEvent;
+            double pulse=options.ReducedMotion?.62:.48+.34*Math.Sin(state.Tick*.14);
+            if(ev==BigEventKind.TeamBuilding)
+            {
+                double a=.08+.04*pulse;
+                Box(0,0,W,16,0xffd452,0,a);
+                Box(0,H-16,W,16,0xffd452,0,a);
+                for(int i=0;i<10;++i)
+                {
+                    double cx=(i<5?Left+20+i*36:Right-20-(i-5)*36);
+                    double cy=Top+74+((i*37+(options.ReducedMotion?0:state.Tick*2))%68);
+                    int col=i%3==0?Gold:i%3==1?Green:0xff82b0;
+                    Disk(cx,cy,3.5,col,.45);
+                }
+            }
+            else if(ev==BigEventKind.FireDrill)
+            {
+                double a=.11*pulse;
+                Box(0,0,22,H,0xff472d,0,a);
+                Box(W-22,0,22,H,0xff472d,0,a);
+                Box(0,0,W,12,0xffa638,0,a*.85);
+            }
+            else if(ev==BigEventKind.YearEndAudit)
+            {
+                double a=.14;
+                Box(0,0,26,H,0x3c1b6e,0,a);
+                Box(W-26,0,26,H,0x3c1b6e,0,a);
+                Box(0,0,W,14,0xff2e76,0,a*.65);
+                Box(0,H-14,W,14,0x3c1b6e,0,a);
+            }
+        }
+
+        private double BigEventBanner(double extraOffset)
+        {
+            if(fx.Showdown==null || !fx.Showdown.EventActive(state.Tick)) return 0;
+            var ev=fx.Showdown.BigEvent;
+            int remain=(fx.Showdown.EventUntil-state.Tick+49)/50;
+            string title=OfficeComedy.BigEventTitle(ev);
+            string hint=OfficeComedy.BigEventHint(ev);
+            int bg=ev==BigEventKind.TeamBuilding?0x3b2c0d:ev==BigEventKind.FireDrill?0x571b18:0x241347;
+            int accent=ev==BigEventKind.TeamBuilding?Gold:ev==BigEventKind.FireDrill?0xff793b:0xff408c;
+            double width=Math.Min(W-2*Left-430,432);
+            double x=Mid-width*.5;
+            double y=Top+(Warning?(fx.IncidentFloor==player.Floor?86:52):0)+extraOffset;
+            double slide=!options.ReducedMotion && state.Tick-fx.Showdown.EventAt<14?
+                -18*Math.Pow(1-(state.Tick-fx.Showdown.EventAt)/14.0,2):0;
+            Plate(x,y+slide,width,48,bg,12,.95);
+            Box(x+8,y+slide+3,width-16,3,accent,1.5);
+            Type(title,x+16,y+slide+17,16,accent,0,limit:width-88);
+            Type(remain+" 秒",x+width-14,y+slide+17,16,White,1);
+            Type(hint,Mid,y+slide+36,14,Paper,limit:width-24);
+            return 54;
+        }
+
+        private bool DirectorBanner(int offset)
+        {
+            var dir=fx.Showdown.Director;
+            if(fx.Showdown.DirectorFloor!=player.Floor || !dir.Alive || dir.Maximum<=0) return false;
+            bool ready=dir.Attack!=Strike.Waiting;
+            int tone=RivalCostume.Accent[(int)Role.Director];
+            bool hit=dir.HitAt!=0 && state.Tick-dir.HitAt<8;
+            string tip=dir.Stunned>state.Tick?"总监被定身！趁机猛攻":
+                dir.Attack==Strike.Laser?"三联激光！快向两侧闪避":
+                dir.Attack==Strike.Audit?"KPI 审计冲击波！撤出紫金圈":
+                OfficeComedy.Tip(Role.Director);
+            double width=Math.Min(W-2*Left-430,420);
+            double x=Mid-width*.5,y=Top+(Warning?(fx.IncidentFloor==player.Floor?86:52):0)+offset;
+            Plate(x,y,width,60,ready?0x5c1136:0x162742,14,.96);
+            Box(x+10,y+2,width-20,3,Gold,1.5);
+            Disk(x+29,y+29,17,ready?tone:0x2b456b);
+            Arrow(x+29,y+29,PlayHints.Direction(player,dir.Position),1.05,ready?Deep:Gold);
+            Type("★ KPI 总监",x+57,y+20,19,Gold,0);
+            Type(tip,x+width-14,y+20,16,White,1,limit:width-188);
+            double w=(width-70)/Math.Max(1.0,dir.Maximum);
+            for(int i=0;i<dir.Maximum;++i)
+                Box(x+57+i*w,y+37,Math.Max(2,w-2.5),8,i<dir.Health?(hit?White:tone):0x493556,3);
+            if(ready) Box(x+57,y+49,(width-73)*Math.Min(1,Math.Max(0,(dir.ImpactAt-state.Tick)/
+                (double)Manager.Duration(dir.Attack))),4,Gold,2);
+            return true;
+        }
+
         private bool FightBanner(int offset=0)
         {
             if(fx.Showdown==null) return false;
             var room=fx.Showdown.Floor(player.Floor);
             if(fx.Showdown.Kit(slot).RailAt!=0) return false;
+            if(DirectorBanner(offset)) return true;
             int id=MainThreat(room);
             if(id<0) return false;
             var foe=room.Actor(id);

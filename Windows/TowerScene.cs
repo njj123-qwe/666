@@ -97,7 +97,14 @@ namespace OffDuty.Desktop
             var room=RoomFor(map);
             var frustum=new OfficeFrustum(camera,width/(double)height);
             var pose=new CartPose(cart,state,fx,camera,viewer,width/(double)height);
-            g.World(width,height,camera,0xffbb7d);
+            int skyClear=0xffbb7d;
+            if(fx.Showdown!=null && fx.Showdown.EventActive(state.Tick))
+            {
+                int evTint=fx.Showdown.BigEvent==BigEventKind.TeamBuilding?0xffe07d:
+                    fx.Showdown.BigEvent==BigEventKind.FireDrill?0xff7f63:0x8c70c4;
+                skyClear=OfficeMesh.Mix(skyClear,evTint,reduced?.18:.28);
+            }
+            g.World(width,height,camera,skyClear);
             // Fill depth with the visible office first. All OfficeMesh faces
             // are opaque, so covered city and mirror pixels can be rejected
             // before shading. Leave translucent decals for the final pass.

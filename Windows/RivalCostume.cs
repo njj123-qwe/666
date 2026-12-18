@@ -12,7 +12,7 @@ namespace OffDuty.Desktop
     {
         internal readonly Mesh Jacket, Head, Frown, Surprise, Doze, Thigh, Shin, Shoe,
             UpperArm, Cuff, Hand, Tie, Clipboard, Pie, Phone, Stamp;
-        private readonly bool chief;
+        private readonly bool chief, director;
         private readonly Role job;
         private readonly int suit, trim, skin;
         private const int Ink=0x291e34, Gold=0xffbc40, Ivory=0xfff1d2;
@@ -22,10 +22,12 @@ namespace OffDuty.Desktop
         internal RivalCostume(Role part, bool far, Func<bool,Action<CharacterMesh>,Mesh> bake)
         {
             job=part;
-            bool boss=chief=job==Role.Boss;
+            chief=job==Role.Boss;
+            director=job==Role.Director;
+            bool boss=chief || director;
             suit=Suit[(int)job];
             trim=Accent[(int)job];
-            skin=chief?0xffa263:job==Role.Overtime?0xcd7243:job==Role.Meeting?0xf08d59:0xffbd83;
+            skin=director?0xf6c39c:chief?0xffa263:job==Role.Overtime?0xcd7243:job==Role.Meeting?0xf08d59:0xffbd83;
             Jacket=bake(far,Tailor);
             Head=bake(far,Face);
             Frown=bake(far,m=>Mood(m,0));
@@ -52,12 +54,19 @@ namespace OffDuty.Desktop
                 if (boss) m.SoftBox(J.Move(-.042,.059,.093),Gold,.037,.033,.026,.008);
             });
             Tie=bake(far,m=>{
-                m.Loft(J,chief?0xffbd2b:0x73fae4,8,.35,.1,new Ring(-.355,.008,.007,.084),
+                int mainTie=director?0xd9235c:chief?0xffbd2b:0x73fae4;
+                int knotTie=director?0xff4d86:chief?0xff9926:0x00b7bf;
+                m.Loft(J,mainTie,8,.35,.1,new Ring(-.355,.008,.007,.084),
                     new Ring(-.312,.064,.017,.087),new Ring(-.157,.035,.012,.043),new Ring(0,.027,.014));
-                m.SoftBox(J,chief?0xff9926:0x00b7bf,.09,.078,.052,.017);
-                m.SoftBox(J.Move(0,-.183,.072).Lean(.15),Ivory,.093,.021,.009,.004);
+                m.SoftBox(J,knotTie,.09,.078,.052,.017);
+                m.SoftBox(J.Move(0,-.183,.072).Lean(.15),director?Gold:Ivory,.093,.021,.009,.004);
             });
-            if (boss)
+            if (director)
+            {
+                Stamp=bake(far,LaserPointerShape);
+                Pie=bake(far,KpiTabletShape);
+            }
+            else if (boss)
             {
                 Stamp=bake(far,StampShape);
                 Pie=bake(far,Pizza);
@@ -108,7 +117,7 @@ namespace OffDuty.Desktop
             m.Rod(P(0,.58,0),P(0,.78,0),skin,.112);
             for (int s=-1;s<=1;s+=2)
             {
-                int lapel=chief?0x611c32:0x382851;
+                int lapel=director?0x0d1b33:chief?0x611c32:0x382851;
                 CharacterMesh.Panel(P(.152*s,.628,.144),P(.297*s,.519,.161),
                     P(.238*s,.424,.226),P(0,.088,.273),lapel,J.Z);
                 CharacterMesh.Triangle(P(.25*s,.465,.225),P(.306*s,.387,.18),P(0,.086,.275),trim,J.Z);
@@ -118,10 +127,10 @@ namespace OffDuty.Desktop
                 m.SoftBox(J.Move(.258*s,.04,.205).Turn(.42*s).Lean(.08*s),lapel,.131,.034,.029,.008);
             }
             var badge=J.Move(.266,.328,.172).Turn(.48).Lean(-.15);
-            m.SoftBox(badge,chief?Gold:0x29cec9,.139,.114,.032,.011);
-            m.SoftBox(badge.Move(0,0,.021),Ivory,.109,.066,.015,.005);
-            m.SoftBox(badge.Move(0,0,.029),Ink,.065,.013,.009,.003);
-            if(!chief) m.SoftBox(badge.Move(0,-.121,.023),0xef4e71,.083,.115,.031,.011);
+            m.SoftBox(badge,chief||director?Gold:0x29cec9,.139,.114,.032,.011);
+            m.SoftBox(badge.Move(0,0,.021),director?0x182b47:Ivory,.109,.066,.015,.005);
+            m.SoftBox(badge.Move(0,0,.029),director?0xff2e76:Ink,.065,.013,.009,.003);
+            if(!chief && !director) m.SoftBox(badge.Move(0,-.121,.023),0xef4e71,.083,.115,.031,.011);
         }
 
         private void Face(CharacterMesh m)
@@ -140,11 +149,29 @@ namespace OffDuty.Desktop
             }
             m.Oval(J.Move(0,-.065,.299),chief?0xe46731:0xf0854d,.064,.049,.051);
             m.Oval(J.Move(-.018,-.044,.342),0xffbb79,.021,.01,.004,8);
-            int hair=chief?0x302133:0x301e4f;
+            int hair=director?0x1a2030:chief?0x302133:0x301e4f;
             m.Loft(J,hair,18,.72,.68,new Ring(-.165,.229,.127,-.144),
                 new Ring(.038,.315,.207,-.093),new Ring(.187,.32,.249,-.049),
                 new Ring(.277,.257,.242),new Ring(.313,.16,.152));
-            if (chief)
+            if (director)
+            {
+                // Slicked silver-black executive hair + gold-rim glasses.
+                for(int i=-2;i<=2;++i)
+                {
+                    var q=J.Move(i*.095,.265-Math.Abs(i)*.012,.065).Nod(-.32);
+                    m.Oval(q,Math.Abs(i)==2?0xb2bfd0:hair,.088,.11,.19,12);
+                }
+                for(int s=-1;s<=1;s+=2)
+                {
+                    m.Oval(J.Move(.278*s,.082,-.02),0xc4d0de,.045,.135,.16,10);
+                    var gl=J.Move(.132*s,.012,.298).Turn(.18*s);
+                    m.SoftBox(gl,Gold,.196,.126,.024,.009);
+                    m.SoftBox(gl.Move(0,0,.012),0x8ff4ff,.168,.098,.012,.004);
+                    m.Rod(gl.Point(.094*s,.024,0),P(.305*s,.022,.02),Gold,.011);
+                }
+                m.SoftBox(J.Move(0,.024,.312),Gold,.11,.02,.018,.006);
+            }
+            else if (chief)
             {
                 for(int i=0;i<5;i++)
                 {
@@ -226,6 +253,31 @@ namespace OffDuty.Desktop
                 m.Oval(j.Move(0,.066,.151),0xe44138,.041,.009,.041,8);
                 m.SoftBox(j.Move(.041,.071,.068).Turn(i),0x42903d,.018,.009,.055,.004);
             }
+        }
+
+        internal static void KpiTabletShape(CharacterMesh m)
+        {
+            // Floating executive KPI clipboard / glowing tablet.
+            m.SoftBox(J,0x14253d,.38,.48,.045,.018);
+            m.SoftBox(J.Move(0,0,.026),0x1de4ff,.33,.41,.015,.006);
+            m.SoftBox(J.Move(0,.21,.036),Gold,.16,.065,.02,.007);
+            double[] heights={.08,.14,.20,.26};
+            for(int i=0;i<4;++i)
+            {
+                double h=heights[i];
+                m.SoftBox(J.Move(-.105+i*.07,-.14+h*.5,.038),i==3?0xff2e76:Gold,.045,h,.012,.003);
+            }
+            m.SoftBox(J.Move(0,.12,.038),0xff2e76,.26,.024,.012,.004);
+        }
+
+        internal static void LaserPointerShape(CharacterMesh m)
+        {
+            // Glowing crimson-gold executive laser pointer.
+            m.Rod(P(0,0,-.12),P(0,0,.22),0x253247,.034,1,1,12);
+            m.Rod(P(0,0,.02),P(0,0,.08),Gold,.039,1,1,12);
+            m.Rod(P(0,0,.20),P(0,0,.28),Gold,.042,1,1,12);
+            m.Rod(P(0,0,.28),P(0,0,.35),0xff1f68,.034,1,1,12);
+            m.Oval(J.Move(0,0,.36),0xffb8ec,.042,.042,.042,10);
         }
     }
 }
