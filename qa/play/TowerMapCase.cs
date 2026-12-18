@@ -11,7 +11,7 @@ namespace OffDuty.Play.Tests
     {
         private static readonly double TurnRadius = CartBody.TrailOffset + OfficeLayout.PlayerRadius;
         private static readonly PlanPoint Lobby = P(12, 5);
-        private static readonly int[] Numbers = { 3, 8, 12, 16, 23, 38 };
+        private static readonly int[] Numbers = { 1, 3, 8, 12, 16, 23, 28, 38, 50 };
 
         public static void Run()
         {
@@ -46,6 +46,7 @@ namespace OffDuty.Play.Tests
                             P(-6, 2), P(30, 2), P(-6, 26), P(30, 26), OfficeLayout.PlayerStart,
                             map.Annex.HiddenDoor, map.Annex.Locker, map.Annex.Tool, map.Annex.Armory,
                             OfficeLayout.CartStart, map.BlueArrival };
+                        if (number == 28) goals.Add(map.Annex.Chute);
                         foreach (double radius in new[] { OfficeLayout.PlayerRadius, OfficeLayout.PassengerRadius,
                                                           OfficeLayout.CartRadius, TurnRadius })
                         {
@@ -76,7 +77,7 @@ namespace OffDuty.Play.Tests
             double estimate = walking / 4.5 + 3 * (farthest / 2.6 + 1 + .7);
             Console.WriteLine("mapsChecked={0} failedPaths={1} blockedStarts={2} travel+stops={3:F1}s",
                 mapsChecked, failedPaths, blockedStarts, estimate);
-            Check.Eq(true, mapsChecked == 96 && failedPaths == 0 && blockedStarts == 0);
+            Check.Eq(true, mapsChecked == 144 && failedPaths == 0 && blockedStarts == 0);
             Check.Eq(true, estimate < 140, "leave forty seconds for pickup, aiming and mistakes");
         }
 
@@ -266,11 +267,14 @@ namespace OffDuty.Play.Tests
             PlanPoint a, b, c, d;
             switch (number)
             {
+                case 1: a = P(-5.0, 13.0); b = P(2.5, 13.0); c = P(21.5, 13.0); d = P(29.0, 13.0); break;
                 case 3: a = P(-4, 13.5); b = P(12, 13.5); c = P(28, 13.5); d = b; break;
                 case 8: a = P(1.5, 5); b = P(1.5, 19); c = P(22.5, 5); d = P(22.5, 19); break;
                 case 12: a = P(3, 17.5); b = P(3, 26); c = P(21, 17.5); d = P(21, 26); break;
                 case 16: a = P(2, 2); b = P(2, 10); c = P(23, 2); d = P(23, 10); break;
                 case 23: a = P(-4, 6); b = P(3.5, 6); c = P(-4, 13.5); d = P(3.5, 13.5); break;
+                case 28: a = P(0.8, 17.5); b = P(0.8, 25.5); c = P(23.2, 17.5); d = P(23.2, 25.5); break;
+                case 50: a = P(-4.5, 13.5); b = P(2.5, 13.5); c = P(-4.5, 21.5); d = P(2.5, 21.5); break;
                 default: a = P(21, 13.5); b = P(28, 13.5); c = P(21, 21.75); d = P(28, 21.75); break;
             }
             ToyKind second = TowerFloor.MainFor(number) == ToyKind.Fan ? ToyKind.Belt : ToyKind.Fan;
