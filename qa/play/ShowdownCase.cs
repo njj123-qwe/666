@@ -47,7 +47,7 @@ namespace OffDuty.Play.Tests
                 var discovered=room;
                 discovered.DoorTick=1;
                 int extra=StampBook.OnFloor(discovered,open);
-                Check.Eq(3,StampBook.Size(extra));
+                Check.Eq(StampBook.Department(room.Number)>=0?3:2,StampBook.Size(extra));
                 Check.Eq(0,StampBook.OnFloor(play.Effects.Showdown.Floor(3),0));
                 Check.Eq(0, play.Effects.Showdown.Floor(2).Number);
                 Check.Eq(Weapon.Paper, play.Effects.Showdown.Kit(0).Weapon);

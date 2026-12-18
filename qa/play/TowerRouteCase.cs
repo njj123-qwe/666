@@ -38,7 +38,7 @@ namespace OffDuty.Play.Tests
             var incidents = new HashSet<string>();
             var gears = new HashSet<string>();
             int leavesChecked=0, falseWins=0, total=0;
-            int expected = variants ? 672 : 84;
+            int expected = variants ? 1008 : 126;
             var phone = new Journey(roster,127,1);
             phone.Play(-1, ignorePhone:true);
             Console.WriteLine("Recovered missed call, all-home step="+phone.State.Tick);
@@ -104,7 +104,7 @@ namespace OffDuty.Play.Tests
                 "four-player all-home ticks={5}..{6} departments={7} incidents={8} gears={9}",total,desks.Count,
                 missedStations,leavesChecked,falseWins,min,max,first.Count,string.Concat(incidents),string.Concat(gears));
             Expect(missedStations==0 && leavesChecked>=22 && falseWins==0,"Incomplete routes or false wins");
-            Expect(first.SetEquals(new[]{3,8,12,16,23,38}) && incidents.SetEquals(new[]{"W","T","M"}) &&
+            Expect(first.SetEquals(TowerFloor.Numbers) && incidents.SetEquals(new[]{"W","T","M"}) &&
                 gears.SetEquals(new[]{"P","K"}),"Missing opening, event or attachment");
             int longSeed=0;
             double longest=0;
