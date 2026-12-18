@@ -10,21 +10,23 @@ namespace OffDuty.Rules
     {
         private readonly string[] ids;
         private readonly SpawnPoint[] origins;
+        private readonly int maxFloors;
         private readonly PassengerSample[] readings, lastValid;
         private readonly bool[] seen, moved, external;
         private readonly int[] counts;
         private ReadOnlyDictionary<string, int> published;
 
-        internal ExitMeter(string[] ids, SpawnPoint[] starts)
+        internal ExitMeter(string[] ids, SpawnPoint[] starts, int floorCount = 4)
         {
             this.ids = ids;
+            maxFloors = Math.Max(4, floorCount);
             if (starts != null && starts.Length != ids.Length) throw new ArgumentException("Missing origin", "starts");
             origins = starts == null ? new SpawnPoint[ids.Length] : (SpawnPoint[])starts.Clone();
             for (int i = 0; i < ids.Length; ++i)
             {
                 if (starts == null) origins[i] = SpawnPoint.At(i);
                 var point = origins[i];
-                if (!Finite(point.X) || !Finite(point.Y) || point.Floor < 0 || point.Floor > 3)
+                if (!Finite(point.X) || !Finite(point.Y) || point.Floor < 0 || point.Floor >= maxFloors)
                     throw new ArgumentException("Invalid origin", "starts");
             }
             readings = new PassengerSample[ids.Length];
@@ -33,6 +35,21 @@ namespace OffDuty.Rules
             moved = new bool[ids.Length];
             external = new bool[ids.Length];
             counts = new int[ids.Length];
+        }
+
+        internal void Relocate(string id, int floor, double x, double y)
+        {
+            int index = Array.IndexOf(ids, id);
+            if (index < 0 || floor < 0 || floor >= maxFloors || !Finite(x) || !Finite(y)) return;
+            origins[index] = new SpawnPoint(x, y, floor);
+            readings[index] = default(PassengerSample);
+            lastValid[index] = default(PassengerSample);
+            external[index] = true;
+            if (counts[index] != 0 && counts[index] != Round.DeliveryTicks)
+            {
+                counts[index] = 0;
+                published = null;
+            }
         }
 
         internal void Read(List<PassengerSample> passengers)
