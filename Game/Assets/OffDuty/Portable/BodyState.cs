@@ -46,6 +46,8 @@ namespace OffDuty.Play
         public int RailAt { get; internal set; }
         public Detour Detour { get; internal set; }
         public int DetourUntil { get; internal set; }
+        public int TossTicks { get; internal set; }
+        public bool Airborne { get { return TossTicks > 0; } }
         public bool Showing(int tick)
         {
             return Active && TraitAt > 0 && tick - TraitAt < OfficeComedy.Display(Trait);

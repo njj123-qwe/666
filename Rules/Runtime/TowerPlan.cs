@@ -9,6 +9,7 @@ namespace OffDuty.Rules
     public sealed class TowerFloor
     {
         internal static readonly ReadOnlyCollection<int> Numbers = new List<int> { 1, 3, 8, 12, 16, 23, 28, 38, 50 }.AsReadOnly();
+        public static bool IsValidFloor(int number) { return number == 2 || Numbers.Contains(number); }
         public readonly int Number, Layout, MainVariant, SecondVariant;
         public readonly ToyKind MainKind, SecondKind;
 
@@ -16,7 +17,7 @@ namespace OffDuty.Rules
         {
             switch (number)
             {
-                case 1: case 3: case 8: return ToyKind.Belt;
+                case 1: case 2: case 3: case 8: return ToyKind.Belt;
                 case 12: case 16: case 28: return ToyKind.Sofa;
                 case 23: case 38: case 50: return ToyKind.Fan;
                 default: throw new ArgumentOutOfRangeException("number");
@@ -95,6 +96,71 @@ namespace OffDuty.Rules
             };
             return new Shift("explore", "ABCD", "K", 1, Roster.TowerRevision, true, "explore",
                 new TowerPlan(floors, places, 0, true), true);
+        }
+
+        // 0.98 Friday Escape 5-Stage Story Campaign (Stages 1..5, works solo or 1-4p co-op).
+        // Each stage starts on its signature biome & Boss and culminates in Stage 5 Rooftop CEO Finale.
+        public static Shift Campaign(int stage, int players = 1)
+        {
+            int s = Math.Max(1, Math.Min(5, stage));
+            int p = Math.Max(1, Math.Min(4, players));
+            TowerFloor[] floors;
+            string hazard;
+            switch (s)
+            {
+                case 1: // Logistics Basement: B2 Warehouse + B1 Parking + 03F Canteen + 08F Returns
+                    floors = new[] {
+                        new TowerFloor(2, 0, 0, ToyKind.Sofa, 0),
+                        new TowerFloor(1, 0, 1, ToyKind.Fan, 0),
+                        new TowerFloor(3, 0, 0, ToyKind.Fan, 1),
+                        new TowerFloor(8, 1, 0, ToyKind.Sofa, 1)
+                    };
+                    hazard = "W";
+                    break;
+                case 2: // Pantry & Supply: 03F Canteen + 08F Returns + 12F Nap + 16F Conference
+                    floors = new[] {
+                        new TowerFloor(3, 1, 0, ToyKind.Sofa, 0),
+                        new TowerFloor(8, 0, 1, ToyKind.Fan, 0),
+                        new TowerFloor(12, 0, 0, ToyKind.Belt, 1),
+                        new TowerFloor(16, 1, 0, ToyKind.Belt, 0)
+                    };
+                    hazard = "M";
+                    break;
+                case 3: // Media & Boardroom: 23F Live Studio + 16F Conference + 28F Atrium + 38F Garden
+                    floors = new[] {
+                        new TowerFloor(23, 0, 1, ToyKind.Sofa, 1),
+                        new TowerFloor(16, 0, 0, ToyKind.Belt, 1),
+                        new TowerFloor(28, 0, 1, ToyKind.Belt, 0),
+                        new TowerFloor(38, 1, 0, ToyKind.Sofa, 0)
+                    };
+                    hazard = "T";
+                    break;
+                case 4: // Sky Atrium Audit: 28F Atrium + 38F Garden + B2 Warehouse + 50F Helipad
+                    floors = new[] {
+                        new TowerFloor(28, 1, 0, ToyKind.Fan, 0),
+                        new TowerFloor(38, 0, 1, ToyKind.Belt, 1),
+                        new TowerFloor(2, 1, 0, ToyKind.Fan, 1),
+                        new TowerFloor(50, 0, 1, ToyKind.Sofa, 0)
+                    };
+                    hazard = "W";
+                    break;
+                default: // Stage 5 Finale: 50F Rooftop CEO Mech + 28F Atrium + 38F Garden + B1 Parking
+                    floors = new[] {
+                        new TowerFloor(50, 0, 0, ToyKind.Sofa, 1),
+                        new TowerFloor(28, 0, 1, ToyKind.Belt, 0),
+                        new TowerFloor(38, 0, 0, ToyKind.Belt, 1),
+                        new TowerFloor(1, 1, 0, ToyKind.Fan, 0)
+                    };
+                    hazard = "T";
+                    break;
+            }
+            var places = new List<TowerPlace> {
+                new TowerPlace(0, 0), new TowerPlace(1, 2), new TowerPlace(2, 3), new TowerPlace(3, 4)
+            };
+            for (int extra = 4; extra < Quota.For(p).Total; ++extra)
+                places.Add(new TowerPlace(extra - 4, 5));
+            return new Shift(hazard + "ABCD", "ABCD", "K", p, Roster.TowerRevision, true, "campaign-" + s,
+                new TowerPlan(floors, places.ToArray(), 0, false), false, s);
         }
 
         public TowerPlan(TowerFloor[] floors, TowerPlace[] places) : this(floors, places, 0, false) {}

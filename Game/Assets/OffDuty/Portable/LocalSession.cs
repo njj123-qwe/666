@@ -74,10 +74,16 @@ namespace OffDuty.Play
                 Begin(TowerPlan.FreeExplore(), checked(lastRound + 1));
         }
 
+        public void StartCampaign(int stage, int players = 1)
+        {
+            if (deck.IsTower && Stage == SessionStage.Door)
+                Begin(TowerPlan.Campaign(stage, players), checked(lastRound + 1));
+        }
+
         // Explicit host openings use the room's already confirmed selection.
         internal void Begin(Shift shift, long id)
         {
-            if (Stage != SessionStage.Door || shift == null || (shift.Practice && shift.Players != 1)) return;
+            if (Stage != SessionStage.Door || shift == null || (shift.Practice && !shift.IsCampaign && shift.Players != 1)) return;
             Simulation = OfficeSimulation.Open(shift, id);
             lastRound = Math.Max(lastRound, id);
             Shift = shift;

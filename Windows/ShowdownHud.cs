@@ -45,6 +45,10 @@ namespace OffDuty.Desktop
             bool busy=state.VoteRemaining>0 || state.HoldTicks>0 || player.RecoveryTicks>0 || voteNotice.Length>0;
             BigEventOverlay();
             ModStrip(k);
+            StyleRankBadge(k);
+            ChaosStatusOverlay(k);
+            EmoteBubbles();
+            if(local!=null && local.EmoteWheelOpen) DrawEmoteWheel();
             if(!busy)
             {
                 double eventH=BigEventBanner(centerFeedback?44:0);
@@ -64,7 +68,7 @@ namespace OffDuty.Desktop
                     Stroke(10,0,19,0,2.8,Gold);
                     Back();
                 }
-            if(!busy && nearVending) VendingBar(k);
+            if(!busy && nearVending) VendingBar(k,room);
             else if(!busy) Advice(k,room);
         }
 
@@ -73,22 +77,109 @@ namespace OffDuty.Desktop
         {
             if(k.Mods==ComboMod.None) return;
             double mx=Left, my=Top+58;
-            ComboMod[] all={ComboMod.StunStapler,ComboMod.RicochetPan,ComboMod.RocketChair,ComboMod.JetCart};
-            int[] hues={0x63f5ff,Gold,0xff8e42,0x59ffd1};
+            ComboMod[] all={ComboMod.StunStapler,ComboMod.RicochetPan,ComboMod.RocketChair,ComboMod.JetCart,ComboMod.Overclock,ComboMod.MagnetCart};
+            int[] hues={0x63f5ff,Gold,0xff8e42,0x59ffd1,0xff70b8,0x86f0ff};
             for(int i=0;i<all.Length;++i)
             {
                 if(!k.HasMod(all[i])) continue;
                 string tag=Loc.ModShort(all[i]);
-                double mw=Math.Max(46,Width(tag,11)+16);
+                double mw=Math.Max(42,Width(tag,11)+14);
                 Box(mx,my,mw,20,0x0c2c38,6,.90);
                 Box(mx+3,my+1.5,mw-6,2,hues[i],1);
                 Type(tag,mx+mw*.5,my+11,11,hues[i]);
-                mx+=mw+5;
+                mx+=mw+4;
             }
         }
 
-        // Clean single-focus Vending Shop bar at bottom-center (suppresses Prompt & Advice so nothing stacks).
-        private void VendingBar(StaffKit k)
+        // Sleek Style Rank & Coin Multiplier badge (D -> SSS · x2.00), only visible once StylePoints > 0.
+        private void StyleRankBadge(StaffKit k)
+        {
+            if(k.StylePoints<=0) return;
+            int grade=k.StyleGrade();
+            string rank=StaffKit.StyleGradeName(grade);
+            int accent=grade>=5?0xff5cf4:grade==4?Gold:grade==3?0xff9448:grade==2?0x63f5ff:grade==1?Green:Paper;
+            double y=Top+(k.Mods!=ComboMod.None?84:58);
+            double w=148, h=30;
+            Glass(Left,y,w,h,Deep,9,.90,accent);
+            Box(Left+6,y+5,34,20,accent,6);
+            Type(rank,Left+23,y+15,14,Ink);
+            Type("×"+k.StyleMultiplier().ToString("0.00"),Left+48,y+11,13,accent,0);
+            Type(k.StylePoints+" SP",Left+w-8,y+11,11,Paper,1,bold:false);
+            int prev=StaffKit.StylePrevThreshold(grade), next=StaffKit.StyleNextThreshold(grade);
+            double frac=grade>=5?1.0:Math.Min(1.0,Math.Max(0,(k.StylePoints-prev)/(double)Math.Max(1,next-prev)));
+            Box(Left+48,y+22,w-56,3.5,0x1d3b49,1.5);
+            if(frac>0) Box(Left+48,y+22,(w-56)*frac,3.5,accent,1.5);
+        }
+
+        private void ChaosStatusOverlay(StaffKit k)
+        {
+            if(k.Tumbling(state.Tick))
+            {
+                double a=options.ReducedMotion?.08:.12+.06*Math.Sin(state.Tick*.55);
+                Box(0,0,W,16,0xff5a2c,0,a);
+                Box(0,H-16,W,16,0xff5a2c,0,a);
+                Box(0,0,16,H,0xff5a2c,0,a);
+                Box(W-16,0,16,H,0xff5a2c,0,a);
+            }
+            else if(k.Slipping(state.Tick))
+            {
+                double a=options.ReducedMotion?.07:.10+.05*Math.Sin(state.Tick*.45);
+                Box(0,H-14,W,14,0xffc94a,0,a);
+                Box(0,0,12,H,0xffc94a,0,a*.7);
+                Box(W-12,0,12,H,0xffc94a,0,a*.7);
+            }
+        }
+
+        private void EmoteBubbles()
+        {
+            if(fx.Showdown==null) return;
+            foreach(int other in state.Connected)
+            {
+                var ok=fx.Showdown.Kit(other);
+                if(!ok.EmoteActive(state.Tick)) continue;
+                var p=Peer(other);
+                if(p.Floor!=player.Floor || p.RideTicks>0) continue;
+                string txt=Loc.EmoteText(ok.Emote);
+                int accent=ok.Emote==EmoteKind.Help||ok.Emote==EmoteKind.Boss?Coral:
+                    ok.Emote==EmoteKind.Catch||ok.Emote==EmoteKind.Nice?Gold:
+                    ok.Emote==EmoteKind.Sorry?Lilac:Green;
+                if(other==slot)
+                {
+                    double bw=Math.Max(104,Width(txt,15)+28);
+                    Glass(Mid-bw*.5,Top+96,bw,30,Deep,11,.92,accent);
+                    Type(txt,Mid,Top+111,15,accent);
+                    continue;
+                }
+                System.Drawing.PointF pt;
+                if(!G.Camera.Project(V3.At(p.Position,2.28),G.Width,G.Height,out pt)) continue;
+                double ux=pt.X/Scale, uy=pt.Y/Scale;
+                if(ux<Left || ux>Right || uy<Top || uy>H-Top) continue;
+                double w=Math.Max(82,Width(txt,14)+22);
+                Glass(ux-w*.5,uy-28,w,28,Deep,10,.94,accent);
+                Type(txt,ux,uy-14,14,accent);
+            }
+        }
+
+        private void DrawEmoteWheel()
+        {
+            EmoteKind[] list={EmoteKind.Help,EmoteKind.Catch,EmoteKind.Boss,EmoteKind.Sorry,EmoteKind.GoLift,EmoteKind.Nice};
+            int[] cols={Coral,Gold,0xff4d6d,Lilac,Green,0x63f5ff};
+            double cx=Mid, cy=H*.48, rad=104;
+            Disk(cx,cy,42,Deep,.92);
+            Type(Loc.T("PING","快捷呼喊"),cx,cy-6,13,Gold);
+            Type(Loc.T("1-6 / V","按 1-6 或 V"),cx,cy+11,10,Paper,bold:false);
+            for(int i=0;i<6;++i)
+            {
+                double ang=-Math.PI*.5+i*Math.PI/3.0;
+                double bx=cx+Math.Cos(ang)*rad, by=cy+Math.Sin(ang)*rad;
+                Glass(bx-56,by-19,112,38,Deep,11,.94,cols[i]);
+                Key((i+1).ToString(),bx-40,by,20,18,cols[i],Ink);
+                Type(Loc.EmoteText(list[i]),bx+10,by,13,White,limit:74);
+            }
+        }
+
+        // Clean single-focus Roguelite Vending Shop bar at bottom-center with [6] Reroll.
+        private void VendingBar(StaffKit k,DepartmentState room)
         {
             double baseY=H-Top-62;
             vendingDrawn=true;
@@ -97,26 +188,28 @@ namespace OffDuty.Desktop
             double x0=Mid-totalW*.5;
             Glass(x0,baseY-30,totalW,25,0x0b3240,9,.94,Gold);
             string header=Loc.T("VENDING SHOP  ·  "+k.Coins+" COINS","自动售货机  ·  当前 "+k.Coins+" 摸鱼币");
-            Type(header,Mid,baseY-17.5,14,Gold,limit:totalW-24);
+            Type(header,x0+14,baseY-17.5,13,Gold,0,limit:totalW-168);
+            bool canReroll=k.Coins>=ShowdownTuning.CostReroll;
+            Key("6",x0+totalW-132,baseY-17.5,18,16,canReroll?0x63f5ff:0x4a636b,canReroll?Ink:Paper);
+            Type(Loc.T("Reroll 20c","刷新 20币"),x0+totalW-118,baseY-17.5,12,canReroll?0x63f5ff:0x7d9298,0,bold:false);
             string[] keys={"3","4","5"};
-            string[] titles={
-                Loc.T("Weapon Mod","武器改装"),
-                Loc.T("Mobility Mod","滑椅·推车改装"),
-                Loc.T("Supply Pack","应急大补给")
-            };
-            int[] prices={80,70,50};
             int[] accents={0x63f5ff,0xffa042,Green};
             for(int i=0;i<3;++i)
             {
+                var offer=room.Offer(i);
+                int price=ShowdownPlay.OfferPrice(offer);
+                string title=Loc.ShopOfferName(offer);
+                int accent=offer==ShopOffer.Microwave?Coral:offer==ShopOffer.CoffeeSpill?Gold:
+                    offer==ShopOffer.Grapple?0x5ef8ff:offer==ShopOffer.Overclock?0xff70b8:accents[i];
                 double sx=x0+i*(slotW+gap);
-                bool afford=k.Coins>=prices[i];
+                bool afford=k.Coins>=price;
                 double alpha=afford?.94:.58;
-                Glass(sx,baseY,slotW,50,afford?0x0f3242:Deep,11,alpha,afford?accents[i]:0);
-                Key(keys[i],sx+22,baseY+25,25,22,afford?accents[i]:0x5a7278,afford?Ink:Paper);
-                Type(titles[i],sx+40,baseY+17,14,afford?White:0x8fa4aa,0,limit:slotW-46);
+                Glass(sx,baseY,slotW,50,afford?0x0f3242:Deep,11,alpha,afford?accent:0);
+                Key(keys[i],sx+22,baseY+25,25,22,afford?accent:0x5a7278,afford?Ink:Paper);
+                Type(title,sx+40,baseY+17,14,afford?White:0x8fa4aa,0,limit:slotW-46);
                 string sub=afford
-                    ?Loc.T(prices[i]+" coins · ["+keys[i]+"]",prices[i]+" 币 · 按 "+keys[i])
-                    :Loc.T("Need "+prices[i],prices[i]+" 币不足");
+                    ?Loc.T(price+" coins · ["+keys[i]+"]",price+" 币 · 按 "+keys[i])
+                    :Loc.T("Need "+price,price+" 币不足");
                 Type(sub,sx+40,baseY+35,12,afford?Gold:0x7d9298,0,bold:false,limit:slotW-46);
             }
         }
@@ -135,7 +228,7 @@ namespace OffDuty.Desktop
             Key("1",x+14,y+15,18,16,weaponHue,Ink);
             Type(Driving?"—":hand!=null?Loc.T("SLIDE","滑椅"):Loc.T("RMB","右键"),
                 x+slotW-8,y+15,11,Driving?0x6f8b92:hand!=null?Gold:Paper,1,bold:false);
-            Type(Loc.WeaponShort(k.Weapon),x+slotW*.5,y+38,14,weaponHue,limit:slotW-10);
+            Type(Loc.WeaponShort(k.Weapon)+(k.WeaponTier>0?" +"+k.WeaponTier:""),x+slotW*.5,y+38,14,weaponHue,limit:slotW-10);
             if(k.ReadyAt>state.Tick)
             {
                 double frac=(k.ReadyAt-state.Tick)/Math.Max(1.0,k.ReadyAt-k.FiredAt);
@@ -261,6 +354,41 @@ namespace OffDuty.Desktop
                 Box(0,0,W,10,0xff2e76,0,a*.65);
                 Box(0,H-10,W,10,0x3c1b6e,0,a);
             }
+            else if(ev==BigEventKind.Blackout)
+            {
+                // Moody dark office blackout vignette framing a glowing center flashlight beam!
+                double dim=.68;
+                double bw=W*.26, bh=H*.23;
+                Box(0,0,W,bh,0x02060c,0,dim);
+                Box(0,H-bh,W,bh,0x02060c,0,dim);
+                Box(0,bh,bw,H-bh*2,0x02060c,0,dim);
+                Box(W-bw,bh,bw,H-bh*2,0x02060c,0,dim);
+                Box(bw,bh,W-bw*2,H-bh*2,0x050d1a,0,.18);
+                Disk(Mid,H*.5,190,0xffe8a6,.07);
+            }
+            else if(ev==BigEventKind.SprinklerFlood)
+            {
+                double a=.11+.04*pulse;
+                Box(0,0,W,14,0x4de6ff,0,a);
+                Box(0,H-14,W,14,0x4de6ff,0,a);
+                Box(0,0,14,H,0x4de6ff,0,a*.8);
+                Box(W-14,0,14,H,0x4de6ff,0,a*.8);
+                if(!options.ReducedMotion)
+                {
+                    for(int i=0;i<14;++i)
+                    {
+                        double dx=(i*97+(state.Tick*5))%(int)W;
+                        double dy=(i*67+(state.Tick*13))%(int)H;
+                        Stroke(dx,dy,dx-5,dy+22,1.6,0x9ef6ff,.35);
+                    }
+                }
+            }
+            else if(ev==BigEventKind.DeliveryStorm)
+            {
+                double a=.09+.04*pulse;
+                Box(0,0,W,12,0xffc94a,0,a);
+                Box(0,H-12,W,12,0x58ffd2,0,a);
+            }
         }
 
         // Ultra-slim single-line Big Event ribbon (replaces bloated 2-line top box).
@@ -270,8 +398,12 @@ namespace OffDuty.Desktop
             var ev=fx.Showdown.BigEvent;
             int remain=(fx.Showdown.EventUntil-state.Tick+49)/50;
             string title=Loc.BigEventTitle(ev)+"  ·  "+Loc.BigEventShortHint(ev);
-            int bg=ev==BigEventKind.TeamBuilding?0x36280c:ev==BigEventKind.FireDrill?0x4f1816:0x211142;
-            int accent=ev==BigEventKind.TeamBuilding?Gold:ev==BigEventKind.FireDrill?0xff793b:0xff408c;
+            int bg=ev==BigEventKind.TeamBuilding?0x36280c:ev==BigEventKind.FireDrill?0x4f1816:
+                ev==BigEventKind.Blackout?0x091322:ev==BigEventKind.SprinklerFlood?0x0d3647:
+                ev==BigEventKind.DeliveryStorm?0x2d2410:0x211142;
+            int accent=ev==BigEventKind.TeamBuilding?Gold:ev==BigEventKind.FireDrill?0xff793b:
+                ev==BigEventKind.Blackout?0xffe878:ev==BigEventKind.SprinklerFlood?0x68f4ff:
+                ev==BigEventKind.DeliveryStorm?0x58ffd2:0xff408c;
             double width=Math.Min(W-2*Left-480,388);
             double x=Mid-width*.5;
             double y=Top+(Warning?(fx.IncidentFloor==player.Floor?74:44):0)+extraOffset;
@@ -338,7 +470,10 @@ namespace OffDuty.Desktop
             Glass(x,y,width,46,ready?0x46162b:Deep,12,.90,tone);
             Disk(x+23,y+23,13,ready?tone:0x2b4a54);
             Arrow(x+23,y+23,PlayHints.Direction(player,foe.Position),.84,ready?Deep:tone);
-            Type(Loc.RoleName(role),x+44,y+15,16,tone,0,limit:155);
+            string bossTitle=chief && room.BossArchetype!=BossKind.Classic
+                ? (room.BossArchetype==BossKind.CeoMech?"★ ":"")+Loc.BossArchetypeName(room.BossArchetype)
+                : Loc.RoleName(role);
+            Type(bossTitle,x+44,y+15,16,chief && room.BossArchetype==BossKind.CeoMech?Gold:tone,0,limit:175);
             Type(tip,x+width-12,y+15,13,ready?Gold:Paper,1,limit:160);
             double w=(width-56)/foe.Maximum;
             for(int i=0;i<foe.Maximum;++i)

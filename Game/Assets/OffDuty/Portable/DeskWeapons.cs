@@ -96,6 +96,7 @@ namespace OffDuty.Play
                     gun == Weapon.Stapler ? ShowdownTuning.StaplerCooldownTicks :
                     ShowdownTuning.ShredderCooldownTicks;
                 if (kits[slot].Wear == Workwear.Gloves) cooldown = (cooldown * 7) / 10;
+                if (kits[slot].WeaponTier > 0) cooldown = Math.Max(8, (cooldown * (10 - kits[slot].WeaponTier * 2)) / 10);
                 kits[slot].ReadyAt = now + cooldown;
                 burstYaw[slot] = Assist(layout.For(floor), rooms[floor], player,
                     directorFloor == floor ? director : default(Manager));
@@ -186,6 +187,8 @@ namespace OffDuty.Play
                     return true;
                 int damage = p.Weapon == Weapon.Cannon ? ShowdownTuning.CannonDirectDamage :
                     p.Weapon == Weapon.Pan ? ShowdownTuning.PanDamage : 1;
+                if (ValidPlayer(p.Owner) && kits[p.Owner].WeaponTier > 0)
+                    damage += kits[p.Owner].WeaponTier;
                 int interruptStep = p.Weapon == Weapon.Shredder ? ShowdownTuning.ShredderBossInterruptStep : 2;
                 var hitPos = foe.Position;
                 if (j < 4) HitActor(floor, j, p.Owner, damage, p.Weapon == Weapon.Paper, interruptStep);

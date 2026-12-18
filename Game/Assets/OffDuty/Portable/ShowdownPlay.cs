@@ -35,7 +35,7 @@ namespace OffDuty.Play
         private int highlightCount = 0;
 
         internal ShowdownPlay(TowerLayout layout, PlayerBody[] people, PassengerBody[] riders,
-            bool[] active, bool[] riding, bool explore = false, bool rehearsal = false)
+            bool[] active, bool[] riding, bool explore = false, bool rehearsal = false, int campaignStage = 0)
         {
             this.layout = layout;
             this.people = people;
@@ -44,8 +44,10 @@ namespace OffDuty.Play
             this.riding = riding;
             isExplore = explore;
             isRehearsal = rehearsal;
+            this.campaignStage = campaignStage;
             int fc = layout.FloorCount;
             rooms = new DepartmentState[fc];
+            ceoPhaseNotified = new int[fc];
             kits = new StaffKit[people.Length];
             if (explore)
                 for (int i = 0; i < kits.Length; ++i) kits[i].Coins = 300;
@@ -61,6 +63,8 @@ namespace OffDuty.Play
             podiumTicks = new int[people.Length];
             jetCooldown = new int[people.Length];
             shopBuys = new int[people.Length];
+            knockVel = new PlanPoint[people.Length];
+            slipVel = new PlanPoint[people.Length];
             lastBash = new int[riders.Length];
             lastMat = new int[riders.Length];
             lastGust = new int[riders.Length];
@@ -79,6 +83,7 @@ namespace OffDuty.Play
             provoked = new int[fc * ShowdownTuning.DeputiesPerFloor];
             traitImmuneUntil = new int[fc * ShowdownTuning.ActorsPerFloor];
             foamImmuneUntil = new int[fc * ShowdownTuning.ActorsPerFloor];
+            slipImmuneUntil = new int[fc * ShowdownTuning.ActorsPerFloor];
             bossTraitTier = new int[fc];
             bossTraitLastAt = new int[fc];
             tapeImmuneUntil = new int[fc];
@@ -124,13 +129,19 @@ namespace OffDuty.Play
             int mix = (((map.Number * 2 + map.Layout) * 2 + map.Toys[0].Variant) * 3 +
                 (int)map.Toys[1].Kind) * 2 + map.Toys[1].Variant;
             var draw = new Random(317 + mix * 7919);
+            var bossKind = BossKindFor(map.Number, campaignStage);
             var room = new DepartmentState { Number = map.Number,
                 Weapon = (Weapon)Choose(ref guns, 3, draw.Next()),
                 Wear = (Workwear)Choose(ref apparel, 3, draw.Next()),
-                Item = (Supply)Choose(ref items, 4, draw.Next()) };
+                Item = (Supply)Choose(ref items, 4, draw.Next()),
+                ShopOffer0 = ShopOffer.WeaponMod,
+                ShopOffer1 = ShopOffer.MobilityMod,
+                ShopOffer2 = ShopOffer.SupplyPack,
+                BossArchetype = bossKind };
             room.Spare = (Supply)(1 + ((int)room.Item + draw.Next(3)) % 4);
             if (floor != 1) room.Snitch = Spawn(floor, false);
-            if (floor % 2 == 1) room.Boss = Spawn(floor, true);
+            if (floor % 2 == 1 || (campaignStage > 0 && floor == 0) || map.Number == 2)
+                room.Boss = Spawn(floor, true, bossKind);
             Cast(floor, mix, ref room);
             rooms[floor] = room;
         }
@@ -138,7 +149,15 @@ namespace OffDuty.Play
         internal ShowdownFrame Frame()
         {
             return new ShowdownFrame(kits, rooms, strips, shots, count, true,
-                bigEvent, eventAt, eventUntil, directorFloor, director, highlight, highlightCount);
+                bigEvent, eventAt, eventUntil, directorFloor, director, highlight, highlightCount,
+                props, propCount, ChaosFriendlyFire, campaignStage);
+        }
+
+        internal void NoteAirToss(int slot)
+        {
+            if (!ValidPlayer(slot)) return;
+            Tell(slot, Bulletin.CoworkerToss);
+            AwardCoins(slot, 0, 15);
         }
 
         internal double Scale(int slot, int tick)
@@ -211,6 +230,16 @@ namespace OffDuty.Play
                     if (pass.Catcher < 0 || pass.Catcher == pass.Sender) continue;
                     Gain(pass.Catcher, StampBook.Relay);
                     Gain(pass.Sender, StampBook.Relay);
+                    if (ValidPlayer(pass.Catcher) && ValidPlayer(pass.Sender))
+                    {
+                        ++alleyOopCount;
+                        AwardCoins(pass.Catcher, ShowdownTuning.CoinAlleyOop, 65);
+                        AwardCoins(pass.Sender, ShowdownTuning.CoinAlleyOop, 65);
+                        Tell(pass.Catcher, Bulletin.AlleyOop);
+                        Tell(pass.Sender, Bulletin.AlleyOop);
+                        Gag(people[pass.Catcher].Floor, -1, -1, Mishap.AlleyOop, people[pass.Catcher].Position);
+                        RecordHighlight(HighlightKind.AlleyOop, alleyOopCount);
+                    }
                 }
             if (next.Reason == RoundEnd.AllHome)
                 for (int i = 0; i < kits.Length; ++i) if (active[i]) Gain(i, StampBook.Sweep);
@@ -262,10 +291,11 @@ namespace OffDuty.Play
                 PickUp(i, position, layout.For(f), ref rooms[f]);
                 if ((cmd.Kit & KitKeys.Weapon) != 0) Cycle(i, true);
                 if ((cmd.Kit & KitKeys.Wear) != 0) Cycle(i, false);
+                if (cmd.Emote != EmoteKind.None) TriggerEmote(i, cmd.Emote);
                 bool jetHandled = HandleJetInput(i, f, cmd.Kit, cart);
                 if ((cmd.Kit & KitKeys.Tool) != 0 && !jetHandled) Use(i, f);
-                if ((cmd.Kit & (KitKeys.Shop1 | KitKeys.Shop2 | KitKeys.Shop3)) != 0 && !jetHandled)
-                    HandleVending(i, f, cmd.Kit);
+                if (((cmd.Kit & (KitKeys.Shop1 | KitKeys.Shop2 | KitKeys.Shop3)) != 0 || cmd.RerollPressed) && !jetHandled)
+                    HandleVending(i, f, cmd.Kit, cmd.RerollPressed);
                 if (!state.Holders.ContainsKey(i) && !cmd.GrabPressed)
                     Fire(i, f, cmd.SlidePressed);
                 else burst[i] = 0;
@@ -275,10 +305,12 @@ namespace OffDuty.Play
                 if (rooms[f].Number == 0) continue;
                 Department(f, ref rooms[f], cart);
                 StepJetFoam(f, ref rooms[f], cart);
+                StepMagnetCart(f, cart);
                 Personalities(f, ref rooms[f]);
                 Encounter(f, ref rooms[f]);
                 Politics(f, ref rooms[f]);
             }
+            StepChaosProps();
             StepBigEvents();
             Flight();
         }
@@ -394,6 +426,11 @@ namespace OffDuty.Play
                         kits[i].RushUntil = now + 400;
                         Tell(i, Bulletin.Rush);
                     }
+                    break;
+                case Supply.Microwave:
+                case Supply.CoffeeSpill:
+                case Supply.Grapple:
+                    if (!UseChaosSupply(slot, floor, tool)) return;
                     break;
             }
             kits[slot].Item = Supply.None;

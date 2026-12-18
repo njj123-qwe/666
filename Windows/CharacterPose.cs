@@ -69,7 +69,13 @@ namespace OffDuty.Desktop
             for (int i=0;i<11;i++) if (shown[i])
             {
                 var m=motion[i];
-                var leg=V3.At(marks[i],OfficeScene.FloorY(marks[i]));
+                double airY=0;
+                if(i<7 && bodies[i].TossTicks>0)
+                {
+                    double t=1.0-Math.Min(1.0,bodies[i].TossTicks/(double)ShowdownTuning.AirTossTicks);
+                    airY=4.0*t*(1.0-t)*1.48;
+                }
+                var leg=V3.At(marks[i],OfficeScene.FloorY(marks[i])+airY);
                 if (i<7 && m.Seat>=0 && m.Sit>.99)
                 {
                     leg=cart.Seat(m.Seat);

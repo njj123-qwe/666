@@ -15,8 +15,8 @@ namespace OffDuty.Play.Tests
     internal static class ProtocolGuardCase
     {
         private const byte ExpectedClassicProtocol = 3;
-        private const byte ExpectedTowerProtocol = 7;
-        private const string ExpectedSignature = "03C24789413F8F6035433890BB0484E5ECD7F5357030E6986C3B5FE6E6B11FBC";
+        private const byte ExpectedTowerProtocol = 8;
+        private const string ExpectedSignature = "DADF8ED8FC7BC0E120A6BA2258FA854396CD3BE79D61DE9E965E83F523D38AFB";
 
         private const string FixedCsv =
             "key,near,west,east,north,hazard\n" +
@@ -58,7 +58,7 @@ namespace OffDuty.Play.Tests
             Check.Eq(106, Wire.MaxTowerHelloBodyBytes);
             Check.Eq(106, Wire.MaxBody);
             Check.Eq(46, Wire.ClassicInputBodyBytes);
-            Check.Eq(49, Wire.TowerInputBodyBytes);
+            Check.Eq(50, Wire.TowerInputBodyBytes);
             Check.Eq(18, Wire.HandsBodyBytes);
             Check.Eq(4096, Wire.MaxView);
 
@@ -111,13 +111,14 @@ namespace OffDuty.Play.Tests
                 Wire.ClassicInputBodyBytes, Wire.TowerInputBodyBytes,
                 Wire.HandsBodyBytes, Wire.MaxBody, Wire.MaxView,
                 TowerWire.MaxFeedback, TowerWire.ChairEntryBytes, TowerWire.FeedbackEntryBytes,
-                ShowdownWire.ShotEntryBytes, ShowdownFrame.Limit,
+                ShowdownWire.ShotEntryBytes, ShowdownWire.PropEntryBytes, ShowdownFrame.Limit, ShowdownFrame.MaxProps,
                 "targets", string.Join(",", Wire.Targets),
                 "enums", (int)Refusal.Passcode, (int)RoundEnd.HostLeft, (int)IncidentPhase.Done, (int)Effect.Done,
                 (int)ToyKind.Sofa, (int)ToyCue.BounceStamp, (int)KitKeys.Shop3, (int)Weapon.Pan, (int)Workwear.Gloves,
-                (int)Supply.Coffee, (int)ComboMod.JetCart, (int)BigEventKind.YearEndAudit, (int)HighlightKind.Shopaholic,
-                (int)Strike.Audit, (int)Bulletin.Taped, (int)Trait.Slacker,
-                (int)Detour.Meeting, (int)Mishap.Director, (int)Role.Director, (int)RoundEvents.Story.Catch,
+                (int)Supply.Grapple, (int)ComboMod.MagnetCart, (int)BigEventKind.DeliveryStorm, (int)HighlightKind.ForkliftKo,
+                (int)Strike.Audit, (int)Bulletin.ClingerPop, (int)Trait.Clinger,
+                (int)Detour.Meeting, (int)Mishap.AlleyOop, (int)Role.Director, (int)RoundEvents.Story.Catch,
+                (int)EmoteKind.Nice, (int)ShopOffer.CoffeeRush, (int)ChaosPropKind.DeliveryCrate, (int)BossKind.CeoMech,
                 "lens", classicHello.Length, towerHello.Length, towerCodeHello.Length,
                 classicControls.Length, towerControls.Length,
                 classicHands.Length, towerHands.Length, classicView.Length, fullTowerView.Length

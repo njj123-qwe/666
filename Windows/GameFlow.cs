@@ -32,12 +32,14 @@ namespace OffDuty.Desktop
         public bool Playing {get{return focused && Page==GamePage.Playing && !Exiting;}}
         public bool RetryGrip {get;private set;}
         public bool MapOpen {get;private set;}
+        public bool EmoteWheelOpen {get;private set;}
         public bool Rehearsal {get{return Tower && Session.Shift!=null && Session.Shift.Practice && !Session.Shift.Explore;}}
         public bool FreeExplore {get{return Tower && Session.Shift!=null && Session.Shift.Explore;}}
         public CareerBook Career {get{return profile.Career;}}
         public int EarnedCoins {get;private set;}
         public HighlightKind RoundHighlight {get;private set;}
         public int RoundHighlightCount {get;private set;}
+        public RoundAward FinalAward {get;private set;}
         public bool AlbumOpen {get;private set;}
         public int AlbumPage {get;private set;}
         internal string WardrobeNotice {get;private set;}
@@ -60,6 +62,17 @@ namespace OffDuty.Desktop
         internal readonly bool PracticeOnly;
         internal bool OnLesson {get;private set;}
         internal bool OnExploreCard {get;private set;}
+        internal bool OnCampaignCard {get;private set;}
+        public bool InCampaign {get{return Tower && Session.Shift!=null && Session.Shift.IsCampaign;}}
+        public int NextCampaignStage
+        {
+            get
+            {
+                int mask=profile.Career.CampaignClearedMask;
+                for(int s=1;s<=5;++s) if((mask&(1<<(s-1)))==0) return s;
+                return 5;
+            }
+        }
         internal bool Pressing {get{return pressed>=0 && pressed==Selection;}}
         internal bool Touched {get{return touched;}}
         internal int PromptTick {get{return promptTick;}}
@@ -100,14 +113,41 @@ namespace OffDuty.Desktop
             Mixer.Select(true);
         }
 
+        internal void ToggleChaosFriendlyFire()
+        {
+            Client.ChaosFriendlyFire=!Client.ChaosFriendlyFire;
+            if(Session!=null && Session.Simulation!=null)
+                Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+            clientDirty=true;
+            Save();
+            Mixer.Select(true);
+        }
+
+        private EmoteKind SmartEmote()
+        {
+            var sim=Session!=null?Session.Simulation:null;
+            var fx=Room!=null&&Room.Frame!=null?Room.Frame.Effects:(sim!=null?sim.Effects:null);
+            var st=Room!=null&&Room.Frame!=null?Room.Frame.State:(sim!=null?sim.Current:null);
+            int me=Room!=null?Room.Slot:0;
+            if(fx!=null && fx.Showdown!=null && me>=0 && me<fx.Showdown.Count)
+            {
+                var kit=fx.Showdown.Kit(me);
+                if(kit.Hurt(st.Tick) || kit.Tumbling(st.Tick) || kit.Slipping(st.Tick)) return EmoteKind.Help;
+                if(st!=null && st.Holders.ContainsKey(me) && st.Holders[me]!=Reach.Handle) return EmoteKind.Catch;
+                var rm=fx.Showdown.Floor(floor);
+                if(rm.Boss.Alive || (fx.Showdown.DirectorFloor==floor && fx.Showdown.Director.Alive)) return EmoteKind.Boss;
+            }
+            return EmoteKind.GoLift;
+        }
+
         private void Switch(GamePage page,int selected=0)
         {
             if(profile.Album.Dirty) profile.Album.Save();
             pendingSlide=0;
-            MapOpen=AlbumOpen=false;
+            MapOpen=AlbumOpen=EmoteWheelOpen=false;
             hostPasscodeFocused=false;
             WardrobeNotice="";
-            OnLesson=OnExploreCard=false;
+            OnLesson=OnExploreCard=OnCampaignCard=false;
             Page=page;
             Notice="";
             Selection=selected;
@@ -134,6 +174,7 @@ namespace OffDuty.Desktop
         private void Open()
         {
             Session.Open();
+            if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
             Begin(Session.Simulation.Current.RoundId);
             Present(null);
         }
@@ -152,6 +193,7 @@ namespace OffDuty.Desktop
             floor=runVisitedMask=runModsMask=runApprovalsMask=runDirectorsDown=0;
             EarnedCoins=RoundHighlightCount=0;
             RoundHighlight=HighlightKind.None;
+            FinalAward=default(RoundAward);
             FloorSince=0;
             prompt="";
             promptTick=0;
@@ -214,6 +256,7 @@ namespace OffDuty.Desktop
 
         public void Advance(TimeSpan elapsed)
         {
+            OffDuty.Net.SteamPlatform.RunCallbacks();
             if(Exiting || (!focused && Room==null)) return;
             double previous=Seconds;
             Seconds+=Math.Max(0,elapsed.TotalSeconds);
@@ -289,6 +332,13 @@ namespace OffDuty.Desktop
                     "旧"+FilesAffected(score==FileRead.Damaged,ticket==FileRead.Damaged)+"损坏，已用本局数据重建");
             profile.Career.RecordRun(EarnedCoins,state.Delivered.Count,
                 CountBits(runApprovalsMask),runDirectorsDown,runVisitedMask,runModsMask);
+            if(Session.Shift!=null && Session.Shift.IsCampaign &&
+                (state.Passed || RoundHighlight==HighlightKind.CeoDefeated))
+                profile.Career.RecordCampaignClear(Session.Shift.CampaignStage);
+            OffDuty.Net.SteamPlatform.SyncFromProgress(AlbumMask,profile.Career.CampaignClearedMask,
+                RoundHighlight,FinalAward.StyleGrade);
+            OffDuty.Net.SteamPlatform.CloudWriteText("career-summary.txt",
+                "coins="+profile.Career.LifetimeCoins+";campaign="+profile.Career.CampaignClearedMask+";stamps="+AlbumMask);
         }
 
         private static string FilesAffected(bool score,bool trip)
@@ -311,12 +361,13 @@ namespace OffDuty.Desktop
             {
                 var kit=fx.Showdown.Kit(slot);
                 EarnedCoins=kit.Coins;
-                runModsMask|=(int)kit.Mods & 15;
+                runModsMask|=(int)kit.Mods & 63;
                 if(fx.Showdown.Highlight!=HighlightKind.None)
                 {
                     RoundHighlight=fx.Showdown.Highlight;
                     RoundHighlightCount=fx.Showdown.HighlightCount;
                 }
+                FinalAward=RoundAward.Evaluate(fx.Showdown,slot);
                 for(int fi=0;fi<fx.Showdown.FloorCount;++fi)
                     if(fx.Showdown.Floor(fi).Approved) runApprovalsMask|=1<<fi;
                 if(fx.Showdown.Director.Alive) directorWasAlive=true;
@@ -361,7 +412,7 @@ namespace OffDuty.Desktop
                     riding=p.RideTicks>0;
                     floor=p.Floor;
                     input.CrossFloor(bringingCart);
-                    MapOpen=AlbumOpen=false;
+                    MapOpen=AlbumOpen=EmoteWheelOpen=false;
                     seatTick=recoverTick=bonusTick=-100;
                     grabPending=false;
                     pendingSlide=0;
@@ -519,6 +570,15 @@ namespace OffDuty.Desktop
             if(key==Keys.X && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
             {
                 Session.Explore();
+                if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+                Begin(Session.Simulation.Current.RoundId);
+                Present(null);
+                return;
+            }
+            if(key==Keys.K && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
+            {
+                Session.StartCampaign(NextCampaignStage,1);
+                if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
                 Begin(Session.Simulation.Current.RoundId);
                 Present(null);
                 return;
@@ -527,7 +587,8 @@ namespace OffDuty.Desktop
             {
                 if(key==Keys.Escape)
                 {
-                    if(Client.ToggleOverlays && MapOpen) MapOpen=false;
+                    if(EmoteWheelOpen) EmoteWheelOpen=false;
+                    else if(Client.ToggleOverlays && MapOpen) MapOpen=false;
                     else Pause();
                 }
                 else if(key==Keys.F9 && Room!=null)
@@ -536,9 +597,28 @@ namespace OffDuty.Desktop
                 }
                 else if(riding && !(bringingCart && key==Keys.LButton)) return;
                 else if(key==Keys.Tab) MapOpen=Tower && !(Client.ToggleOverlays && MapOpen);
+                else if(key==Keys.V && Tower)
+                {
+                    if(EmoteWheelOpen)
+                    {
+                        EmoteWheelOpen=false;
+                        input.TriggerEmote(SmartEmote());
+                    }
+                    else EmoteWheelOpen=true;
+                }
+                else if(EmoteWheelOpen && key>=Keys.D1 && key<=Keys.D6)
+                {
+                    EmoteWheelOpen=false;
+                    input.TriggerEmote((EmoteKind)(1+(key-Keys.D1)));
+                }
                 else if(IsShift(key))
                 {
+                    shiftHeld=true;
                     if(bringingCart) input.SetBoost(true);
+                }
+                else if(key==Keys.RButton && shiftHeld && Tower && !bringingCart)
+                {
+                    input.TriggerToss();
                 }
                 else
                 {
@@ -696,6 +776,7 @@ namespace OffDuty.Desktop
             var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost,SettingsTab);
             OnLesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
             OnExploreCard=Tower && Room==null && !PracticeOnly && layout.OnExplore(x,y);
+            OnCampaignCard=Tower && Room==null && !PracticeOnly && layout.OnCampaign(x,y);
             if(dragging) {Drag(layout.LocalX(x));return;}
             int next=layout.Hit(x,y);
             if(next>=0 && pressed<0) Select(next);
@@ -719,11 +800,12 @@ namespace OffDuty.Desktop
             var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost,SettingsTab);
             bool lesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
             bool explore=Tower && Room==null && !PracticeOnly && layout.OnExplore(x,y);
+            bool campaign=Tower && Room==null && !PracticeOnly && layout.OnCampaign(x,y);
             bool langBtn=layout.OnLanguage(x,y);
             bool colBtn=Tower && layout.OnCollection(x,y);
             int tab=Page==GamePage.Settings?layout.SettingsTabAt(x,y):-1;
             int lanExtra=layout.LanExtraAt(x,y);
-            int next=lesson?-2:explore?-6:langBtn?-7:colBtn?-8:tab>=0?-3-tab:lanExtra>=0?-lanExtra:layout.Hit(x,y);
+            int next=lesson?-2:explore?-6:campaign?-9:langBtn?-7:colBtn?-8:tab>=0?-3-tab:lanExtra>=0?-lanExtra:layout.Hit(x,y);
             if(held)
             {
                 if(!down.Add(Keys.LButton)) return;
@@ -742,6 +824,7 @@ namespace OffDuty.Desktop
             if(dragging) {dragging=false; Drag(layout.LocalX(x));Mixer.Select(true);return;}
             if(lesson && from==next) {Key(Keys.V,true); Key(Keys.V,false); return;}
             if(explore && from==next) {Key(Keys.X,true); Key(Keys.X,false); return;}
+            if(campaign && from==next) {Key(Keys.K,true); Key(Keys.K,false); return;}
             if(langBtn && from==next) {ToggleLanguage(); return;}
             if(colBtn && from==next) {AlbumOpen=true; WardrobeNotice=""; Mixer.Select(false); return;}
             if(tab>=0 && from==next) {SwitchSettingsTab(tab); return;}

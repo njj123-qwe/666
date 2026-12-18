@@ -130,6 +130,12 @@ namespace OffDuty.Desktop
             }
         }
 
+        internal bool OnCampaign(int x,int y)
+        {
+            double u=x/Scale-X-836,v=y/Scale-Y-370;
+            return Page==GamePage.Door && Math.Abs(u-.048*v)<=162 && Math.Abs(v+.048*u)<=40;
+        }
+
         internal bool OnRehearsal(int x,int y)
         {
             double u=x/Scale-X-836,v=y/Scale-Y-472;

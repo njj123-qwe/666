@@ -254,11 +254,15 @@ namespace OffDuty.Desktop
             Symbol("clock",x+28,y+26,27,low?Gold:Green);
             int seconds=(state.Remaining+49)/50;
             Type((seconds/60).ToString("00")+":"+(seconds%60).ToString("00"),x+97,y+26,28,digits,limit:98);
-            if(practice && (local==null || !local.MapOpen))
+            bool inCampaign=local!=null && local.InCampaign && local.Session.Shift!=null;
+            if((practice || inCampaign) && (local==null || !local.MapOpen))
             {
                 double tip=Top+60+(Driving?76:0);
-                Glass(Right-154,tip,154,30,Deep,10,.86);
-                Type(Loc.T("PRACTICE","练习模式"),Right-77,tip+15,14,Gold);
+                Glass(Right-154,tip,154,30,inCampaign?0x451c14:Deep,10,.90,inCampaign?0xff8254:0);
+                string tag=inCampaign
+                    ?Loc.T("CAMPAIGN "+local.Session.Shift.CampaignStage+"/5","逃离战役 "+local.Session.Shift.CampaignStage+"/5")
+                    :Loc.T("PRACTICE","练习模式");
+                Type(tag,Right-77,tip+15,14,inCampaign?0xffa878:Gold,limit:142);
             }
         }
 

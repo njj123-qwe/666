@@ -37,7 +37,7 @@ namespace OffDuty.Net
         internal const byte Hello = 1, Room = 2, Ready = 3, Refused = 4, Pulse = 5, Input = 6, Hands = 7;
         internal const byte View = 8, Goodbye = 9, Extended = 254;
         internal const byte TowerView = 10, TowerInput = 11, TowerRoom = 12, TowerReady = 13, TowerHands = 14;
-        internal const byte ClassicProtocol = 3, TowerProtocol = 7;
+        internal const byte ClassicProtocol = 3, TowerProtocol = 8;
         internal const int FrameHeaderBytes = 1, ExtendedHeaderBytes = 3;
         internal const int PulseBodyBytes = 1, GoodbyeBodyBytes = 1, RefusedBodyBytes = 2, ReadyBodyBytes = 2, RoomBodyBytes = 4;
         internal const int HelloHeaderBytes = 2, ContentHashBytes = 64, PasscodeTokenBytes = 8, MaxRevisionBytes = 32;
@@ -48,7 +48,7 @@ namespace OffDuty.Net
         internal const int MaxClassicHelloBodyBytes = HelloFixedBytes + MaxRevisionBytes;
         internal const int MaxTowerHelloBodyBytes = TowerHelloFixedBytes + MaxRevisionBytes;
         internal const int MaxBody = MaxTowerHelloBodyBytes;
-        internal const int ClassicInputBodyBytes = 46, TowerInputBodyBytes = 49, HandsBodyBytes = 18;
+        internal const int ClassicInputBodyBytes = 46, TowerInputBodyBytes = 50, HandsBodyBytes = 18;
         internal const int MaxView = 4096;
         private static readonly byte[] ZeroPasscodeToken = new byte[PasscodeTokenBytes];
         internal static byte Protocol(Session content) { return content.IsTower ? TowerProtocol : ClassicProtocol; }
@@ -146,6 +146,7 @@ namespace OffDuty.Net
                 {
                     writer.Write((ushort)viewTick);
                     writer.Write((byte)((input.LiftPressed ? 1 : 0) | (input.SlidePressed ? 2 : 0) | ((int)input.Kit << 2)));
+                    writer.Write((byte)(((int)input.Emote & 7) | (input.TossPressed ? 8 : 0) | (input.RerollPressed ? 16 : 0)));
                 }
             }
             return packet;
@@ -176,10 +177,14 @@ namespace OffDuty.Net
                 {
                     input.ViewTick = reader.ReadUInt16();
                     int edges = reader.ReadByte();
+                    int extra = reader.ReadByte();
                     if (input.ViewTick > Quota.For(1).LimitTicks) return false;
                     input.LiftPressed = (edges & 1) != 0;
                     input.SlidePressed = (edges & 2) != 0;
                     input.Kit = (KitKeys)(edges >> 2);
+                    input.Emote = (EmoteKind)(extra & 7);
+                    input.TossPressed = (extra & 8) != 0;
+                    input.RerollPressed = (extra & 16) != 0;
                 }
             }
             return HostBridge.Valid(input);

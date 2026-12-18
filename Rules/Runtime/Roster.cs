@@ -12,13 +12,14 @@ namespace OffDuty.Rules
         private readonly string[] ids;
         public readonly string Key, Hazard, Gear, Revision, Ticket;
         public readonly TowerPlan Tower;
-        public readonly int Players;
+        public readonly int Players, CampaignStage;
         public readonly bool Practice, Explore;
+        public bool IsCampaign { get { return CampaignStage > 0; } }
         public bool Recordable { get { return !Practice; } }
         public string[] Ids { get { return (string[])ids.Clone(); } }
 
         internal Shift(string key, string slots, string gear, int players, string revision, bool practice, string ticket,
-            TowerPlan tower = null, bool explore = false)
+            TowerPlan tower = null, bool explore = false, int campaignStage = 0)
         {
             ids = new string[Quota.For(players).Total];
             for (int i = 0; i < slots.Length; ++i) ids[i] = slots[i].ToString();
@@ -30,6 +31,7 @@ namespace OffDuty.Rules
             Revision = revision;
             Practice = practice;
             Explore = explore;
+            CampaignStage = campaignStage;
             Ticket = ticket;
             Tower = tower;
         }

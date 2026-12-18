@@ -85,7 +85,7 @@ namespace OffDuty.Play.Tests
             }
             Check.Eq(3, events.Distinct().Count());
             Check.Eq(true, names.Distinct().Count() > 1);
-            foreach (byte version in new byte[] { 1, 2, 3, 4, 5, 6, 8 })
+            foreach (byte version in new byte[] { 1, 2, 3, 4, 5, 6, 7, 9 })
             using (var host = LanHost.Listen(content, IPAddress.Loopback, 0))
             using (var wire = new TcpClient())
             {
@@ -533,11 +533,15 @@ namespace OffDuty.Play.Tests
             Check.Eq(null, got.Target);
             Check.Eq(false, Wire.ReadControls(data.Take(data.Length - 1).ToArray(), 1, out got, true));
             Check.Eq(false, Wire.ReadControls(data.Concat(new byte[] { 2 }).ToArray(), 1, out got, true));
-            data[data.Length - 1] = 32;
-            Check.Eq(true, Wire.ReadControls(data, 1, out got, true), "Shop1 bit is valid in v7");
+            data[data.Length - 2] = 32;
+            Check.Eq(true, Wire.ReadControls(data, 1, out got, true), "Shop1 bit is valid in v8");
             Check.Eq(KitKeys.Shop1, got.Kit);
+            data[data.Length - 1] = 27; // Emote=3 (Boss) | TossPressed(8) | RerollPressed(16)
+            Check.Eq(true, Wire.ReadControls(data, 1, out got, true), "v8 extra byte decodes Emote/Toss/Reroll");
+            Check.Eq(EmoteKind.Boss, got.Emote);
+            Check.Eq(true, got.TossPressed && got.RerollPressed);
+            data[data.Length - 4] = 0xff;
             data[data.Length - 3] = 0xff;
-            data[data.Length - 2] = 0xff;
             Check.Eq(false, Wire.ReadControls(data, 1, out got, true), "out-of-range viewTick rejected");
             command.Forward = double.NaN;
             Check.Eq(false, Wire.ReadControls(Wire.Controls(command, true, 44).Skip(1).ToArray(), 2, out got, true));

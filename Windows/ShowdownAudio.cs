@@ -40,7 +40,33 @@ namespace OffDuty.Desktop
                     case Bulletin.ChuteDrop: Start(TowerSounds.ChuteSwoosh,.66,0); break;
                     case Bulletin.RotorWind: Start(TowerSounds.RotorWind,.64,0); break;
                     case Bulletin.DirectorIn: Start(TowerSounds.AuditAlarm,.72,0,true); break;
+                    case Bulletin.ThrowMicrowave: Start(TowerSounds.MicrowaveBeep,.68,0); break;
+                    case Bulletin.MicrowaveBoom: Start(TowerSounds.Explosion,.82,0,true); break;
+                    case Bulletin.SpillPlaced:
+                    case Bulletin.Slipped: Start(TowerSounds.CoffeeSplash,.66,0); break;
+                    case Bulletin.GrappleYank: Start(TowerSounds.GrappleZip,.68,0); break;
+                    case Bulletin.AlleyOop:
+                    case Bulletin.StyleUp: Start(TowerSounds.ComboUnlock,.76,0,true); break;
+                    case Bulletin.ShopReroll:
+                    case Bulletin.WeaponOverclock: Start(TowerSounds.Vending,.70,0,true); break;
+                    case Bulletin.EmotePing: Start(TowerSounds.EmoteChirp,.64,0); break;
+                    case Bulletin.FriendlyBlast: Start(TowerSounds.Penalty,.74,0); break;
+                    case Bulletin.ForkliftRam: Start(TowerSounds.EventSiren,.70,0); break;
+                    case Bulletin.CrateLoot: Start(TowerSounds.Find,.72,0,true); break;
+                    case Bulletin.CeoPhase2:
+                    case Bulletin.CeoPhase3: Start(TowerSounds.AuditAlarm,.78,0,true); break;
+                    case Bulletin.CeoDown: Start(TowerSounds.ComboUnlock,.85,0,true); break;
                 }
+            }
+            double pan;
+            for(int i=0;i<view.PropCount;++i)
+            {
+                var pr=view.Prop(i);
+                if(pr.Floor!=ear.Floor || pr.Born<first) continue;
+                double d=Direction(pr.Position,out pan);
+                if(pr.Kind==ChaosPropKind.BlastWave) Start(TowerSounds.Explosion,.78*d,pan,true);
+                else if(pr.Kind==ChaosPropKind.CoffeeSpill) Start(TowerSounds.CoffeeSplash,.55*d,pan);
+                else if(pr.Kind==ChaosPropKind.GrappleBeam) Start(TowerSounds.GrappleZip,.58*d,pan);
             }
             if(view.EventAt>=first && view.BigEvent!=BigEventKind.None)
             {
@@ -48,7 +74,6 @@ namespace OffDuty.Desktop
                     view.BigEvent==BigEventKind.FireDrill?TowerSounds.EventSiren:TowerSounds.AuditAlarm;
                 Start(clip,.68,0,true);
             }
-            double pan;
             ComedySignals(room,kit,bodies,first);
             if(room.DoorTick>=first && room.DoorTick!=room.SignedAt)
             {
@@ -158,6 +183,14 @@ namespace OffDuty.Desktop
             .52*Chime(t-.07,659,.07)+.58*Chime(t-.14,784,.08)+.72*Chime(t-.22,1047,.14));
         internal static readonly short[] FoamJet=Clip(480,733,(t,l,a,g)=>(.55*g+.42*a)*Decay(t,.185)+
             .28*l*Decay(t,.22)+.32*Math.Sin(Tau*t*(340-410*t))*Decay(t,.14));
+        internal static readonly short[] MicrowaveBeep=Clip(240,811,(t,l,a,g)=>.64*Chime(t,1920,.045)+.54*Chime(t-.11,2240,.045));
+        internal static readonly short[] Explosion=Clip(680,913,(t,l,a,g)=>.88*Chime(t,1480,.032)+
+            .92*l*Decay(t-.025,.24)+.75*(a+g)*Decay(t-.025,.19)+.62*Math.Sin(Tau*t*(110-95*t))*Decay(t-.025,.28));
+        internal static readonly short[] CoffeeSplash=Clip(360,829,(t,l,a,g)=>(.65*a+.55*g)*Decay(t,.11)+
+            .45*Math.Sin(Tau*t*(420-680*t))*Decay(t,.09));
+        internal static readonly short[] GrappleZip=Clip(310,857,(t,l,a,g)=>.66*Math.Sin(Tau*t*(420+2400*t))*Decay(t,.12)+
+            .42*Chime(t-.12,1560,.04));
+        internal static readonly short[] EmoteChirp=Clip(210,883,(t,l,a,g)=>.60*Chime(t,880,.045)+.66*Chime(t-.065,1319,.055));
         internal static readonly short[] ChuteSwoosh=Clip(460,829,(t,l,a,g)=>.34*a*Decay(t,.18)+
             .64*Math.Sin(Tau*t*(920-1280*t))*Decay(t,.21)+.32*Chime(t-.21,440,.065));
         internal static readonly short[] RotorWind=Clip(520,907,(t,l,a,g)=>

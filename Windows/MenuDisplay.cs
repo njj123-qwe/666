@@ -138,6 +138,16 @@ namespace OffDuty.Desktop
             }
             if(flow.Tower && !flow.PracticeOnly)
             {
+                At(836,370,-.042);
+                Box(-155,-34,314,76,Deep,12,.42);
+                Box(-158,-38,314,76,Ink,12);
+                Box(-153,-33,304,66,flow.OnCampaignCard?0xffb585:0xff8254,9);
+                Key("K",-118,-1,38,34,Ink,Gold);
+                int nextStage=flow.NextCampaignStage;
+                Type(Loc.T("CAMPAIGN · "+flow.Career.CampaignClearedCount()+"/5","逃离战役 · "+flow.Career.CampaignClearedCount()+"/5"),22,-10,20,Ink,limit:210);
+                Type(Loc.CampaignStageName(nextStage),22,14,14,0x4d1709,bold:false,limit:216);
+                Back();
+
                 At(836,472,-.042);
                 Box(-155,-34,314,76,Deep,12,.40);
                 Box(-158,-38,314,76,Ink,12);
@@ -353,9 +363,11 @@ namespace OffDuty.Desktop
             var best=flow.Best;
             int color=r.Passed?0x087162:0x803c37;
             PaperSheet(280,44,720,603,color);
-            Type(flow.FreeExplore?Loc.T("FREE ROAM  /  TOUR LOG","九层自由探索  /  漫游手记"):
+            Type(flow.InCampaign?Loc.T("CAMPAIGN  /  "+Loc.CampaignStageName(flow.Session.Shift.CampaignStage),
+                    "逃离战役  /  "+Loc.CampaignStageName(flow.Session.Shift.CampaignStage)):
+                flow.FreeExplore?Loc.T("FREE ROAM  /  TOUR LOG","九层自由探索  /  漫游手记"):
                 flow.Tower?Loc.T("4-FLOOR SHIFT  /  TIME CARD","四层随机局  /  下班打卡单"):Loc.T("FLOOR 16  /  TIME CARD","十六楼  /  下班打卡单"),
-                326,100,23,White,0,limit:350);
+                326,100,23,White,0,limit:360);
             string activeTitle=Loc.ActiveTitle(flow.Career);
             if(flow.Tower && !string.IsNullOrEmpty(activeTitle))
                 Type("★ "+activeTitle,326,68,15,Gold,0,limit:260);
@@ -373,11 +385,20 @@ namespace OffDuty.Desktop
                 ?Loc.T("Delivered "+r.Delivered+"  ·  Quota "+r.Need,"送达 "+r.Delivered+" 人 · 目标 "+r.Need+" 人")
                 :Loc.T("Delivered "+r.Delivered+"  ·  Short by "+(r.Need-r.Delivered),"送达 "+r.Delivered+" 人，还差 "+(r.Need-r.Delivered)+" 人");
             Type(left,329,244,20,Ink,0,limit:310);
-            if(flow.Tower && !flow.Rehearsal && !flow.FreeExplore && flow.EarnedCoins>0)
+            if(flow.Tower && !flow.Rehearsal && !flow.FreeExplore && (flow.EarnedCoins>0 || flow.FinalAward.StylePoints>0))
             {
-                Box(616,227,150,34,Ink,11);
-                Box(618,229,146,30,0xffe48c,9);
-                Type("+"+flow.EarnedCoins+Loc.T(" COINS"," 币"),691,244,16,Ink,limit:136);
+                if(flow.EarnedCoins>0)
+                {
+                    Box(616,227,150,34,Ink,11);
+                    Box(618,229,146,30,0xffe48c,9);
+                    Type("+"+flow.EarnedCoins+Loc.T(" COINS"," 币"),691,244,16,Ink,limit:136);
+                }
+                var aw=flow.FinalAward;
+                if(aw.StylePoints>0)
+                {
+                    Box(616,186,150,32,Deep,10);
+                    Type(StaffKit.StyleGradeName(aw.StyleGrade)+" · "+aw.StylePoints+"SP",691,202,14,Gold,limit:138);
+                }
             }
             double appear=Math.Max(0,1-flow.Seconds/.27);
             double scale=flow.Settings.ReducedMotion?1:1+.12*appear*appear;
@@ -402,11 +423,16 @@ namespace OffDuty.Desktop
                 Type(value[i],at[i],361,25,Ink);
                 if(i<3) Box(i==0?465:i==1?668:811,316,2,54,0xd5b98f);
             }
-            if(flow.Tower && flow.RoundHighlight!=HighlightKind.None)
+            if(flow.Tower && (flow.RoundHighlight!=HighlightKind.None || flow.FinalAward.StylePoints>0))
             {
                 Box(323,404,633,52,Ink,12);
                 Box(326,407,627,46,0xffdf7a,10);
-                Type(Loc.HighlightText(flow.RoundHighlight,flow.RoundHighlightCount),640,430,17,Ink,limit:600);
+                string awardTag="★ "+Loc.AwardTitle(flow.FinalAward.Kind);
+                string lineText=flow.RoundHighlight!=HighlightKind.None
+                    ? awardTag+"  ·  "+Loc.HighlightText(flow.RoundHighlight,flow.RoundHighlightCount)
+                    : awardTag+"  ·  "+Loc.T("Style "+StaffKit.StyleGradeName(flow.FinalAward.StyleGrade)+" (×"+flow.FinalAward.StyleMultiplier.ToString("0.00")+")",
+                        "花式评级 "+StaffKit.StyleGradeName(flow.FinalAward.StyleGrade)+"（×"+flow.FinalAward.StyleMultiplier.ToString("0.00")+"）");
+                Type(lineText,640,430,16,Ink,limit:604);
             }
             else
             {

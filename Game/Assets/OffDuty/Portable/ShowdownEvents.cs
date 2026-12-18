@@ -9,7 +9,7 @@ namespace OffDuty.Play
     {
         private const int RankedEventTick = 1750;
         private const int ExploreEventPeriod = 2250;
-        private int eventCycles;
+        private int eventCycles, nextCrateAt;
         private int directorAttacks;
         private Pursuit directorWay;
 
@@ -23,6 +23,21 @@ namespace OffDuty.Play
             return bigEvent == BigEventKind.FireDrill && eventUntil > tick;
         }
 
+        internal bool BlackoutActive(int tick)
+        {
+            return bigEvent == BigEventKind.Blackout && eventUntil > tick;
+        }
+
+        internal bool SprinklerActive(int tick)
+        {
+            return bigEvent == BigEventKind.SprinklerFlood && eventUntil > tick;
+        }
+
+        internal bool DeliveryStormActive(int tick)
+        {
+            return bigEvent == BigEventKind.DeliveryStorm && eventUntil > tick;
+        }
+
         internal bool FastLift(int tick)
         {
             return FireDrillActive(tick);
@@ -33,7 +48,7 @@ namespace OffDuty.Play
             var f0 = layout.For(0);
             int f1Num = layout.FloorCount > 1 ? layout.For(1).Number : 0;
             int mix = f0.Number * 31 + f0.Layout * 7 + f1Num * 13 + layout.FloorCount * 5 + salt * 17;
-            int idx = ((mix % 3) + 3) % 3;
+            int idx = ((mix % 6) + 6) % 6;
             return (BigEventKind)(1 + idx);
         }
 
@@ -72,8 +87,42 @@ namespace OffDuty.Play
                 for (int i = 0; i < kits.Length; ++i)
                     if (active[i]) kits[i].BoostUntil = Math.Max(kits[i].BoostUntil, boostTo);
             }
+            if (DeliveryStormActive(now) && now >= nextCrateAt)
+            {
+                nextCrateAt = now + 95;
+                SpawnDeliveryCrate();
+            }
 
             StepDirector();
+        }
+
+        private void SpawnDeliveryCrate()
+        {
+            int targetFloor = ValidPlayer(0) ? people[0].Floor : 0;
+            if (targetFloor < 0 || targetFloor >= rooms.Length) targetFloor = 0;
+            if (rooms[targetFloor].Number == 0) Open(targetFloor);
+            var map = layout.For(targetFloor);
+            PlanPoint[] spots = {
+                new PlanPoint(12.0, 12.5), new PlanPoint(8.5, 16.5), new PlanPoint(15.5, 16.5),
+                new PlanPoint(12.0, 7.5), new PlanPoint(2.5, 14.0), new PlanPoint(21.5, 14.0)
+            };
+            int startIdx = Math.Abs(now * 13 + targetFloor * 7) % spots.Length;
+            PlanPoint chosen = spots[0];
+            for (int k = 0; k < spots.Length; ++k)
+            {
+                var cand = spots[(startIdx + k) % spots.Length];
+                if (map.CanStand(cand, 0.45)) { chosen = cand; break; }
+            }
+            AddProp(new ChaosProp
+            {
+                Kind = ChaosPropKind.DeliveryCrate,
+                Floor = targetFloor,
+                Owner = 0,
+                Born = now,
+                FuseUntil = now + 400, // lands at Born + 40, lingers as loot until Born + 400
+                Position = chosen,
+                Target = chosen
+            });
         }
 
         private void StartBigEvent(BigEventKind kind)
@@ -110,6 +159,25 @@ namespace OffDuty.Play
                 }
                 Gag(directorFloor, -1, -1, Mishap.Director, director.Position);
                 rooms[directorFloor].Instigator = Role.Director;
+            }
+            else if (kind == BigEventKind.Blackout)
+            {
+                eventUntil = now + 1100;
+                for (int i = 0; i < kits.Length; ++i)
+                    if (active[i]) Tell(i, Bulletin.EventBlackout);
+            }
+            else if (kind == BigEventKind.SprinklerFlood)
+            {
+                eventUntil = now + 1000;
+                for (int i = 0; i < kits.Length; ++i)
+                    if (active[i]) Tell(i, Bulletin.EventSprinkler);
+            }
+            else if (kind == BigEventKind.DeliveryStorm)
+            {
+                eventUntil = now + 1100;
+                nextCrateAt = now + 20;
+                for (int i = 0; i < kits.Length; ++i)
+                    if (active[i]) Tell(i, Bulletin.EventDelivery);
             }
         }
 
@@ -195,6 +263,13 @@ namespace OffDuty.Play
                         if (!On(i, directorFloor) || Sheltered(i)) continue;
                         if (!HitShapes.InCircle(map, start, people[i].Position, ShowdownTuning.AuditWaveRadius)) continue;
                         HurtByDirector(directorFloor, i, Strike.Audit);
+                        if (!kits[i].Shield(now))
+                        {
+                            var push = people[i].Position - start;
+                            double len = push.Length;
+                            var dir = len > 0.05 ? push * (1.0 / len) : PlanPoint.Forward(director.Yaw);
+                            ApplyPlayerImpulse(i, dir * 7.2, ShowdownTuning.TumbleSealTicks);
+                        }
                     }
                 }
                 return;

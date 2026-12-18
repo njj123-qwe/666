@@ -7,11 +7,11 @@ namespace OffDuty.Play
     {
         private readonly int[] attacks;
 
-        private Manager Spawn(int floor, bool chief)
+        private Manager Spawn(int floor, bool chief, BossKind kind = BossKind.Classic)
         {
             var map = layout.For(floor);
             int n = ConnectedCount();
-            int health = chief ? 6 + (n - 1) * 2 : 2 + n / 3;
+            int health = chief ? BossBaseHealth(kind, n) : 2 + n / 3;
             var at = chief ? new PlanPoint(12.32, 11.6) :
                 new PlanPoint(map.Layout == 0 ? 8.55 : 15.45, 7.85);
             int delay = floor == 0 && !chief ? 138 : chief ? 55 : 85;
@@ -119,6 +119,8 @@ namespace OffDuty.Play
                 foe.Impact = now;
                 bool furious = chief && foe.Health * 2 <= foe.Maximum;
                 foe.Ready = now + (chief ? furious ? 44 : 73 : 165);
+                if (chief && ExecuteArchetypeStrike(floor, rooms[floor].BossArchetype, ref foe, map, move, start, aim, furious))
+                    return;
                 if (move == Strike.Pie)
                 {
                     // ShowdownWire serializes Owner as a byte in 0..players-1; keep 0 as the
@@ -148,7 +150,17 @@ namespace OffDuty.Play
                         {
                             if (!HitShapes.InReportCone(start, axis, pos)) continue;
                         }
+                        int prevHurt = kits[i].HurtAt;
                         Hurt(floor, i, move);
+                        if (move == Strike.Seal && rooms[floor].BossArchetype != BossKind.Classic &&
+                            kits[i].HurtAt == now && prevHurt != now &&
+                            kits[i].SlowUntil > now && !state.Holders.ContainsKey(i))
+                        {
+                            var push = pos - aim;
+                            double len = push.Length;
+                            var dir = len > 0.05 ? push * (1.0 / len) : PlanPoint.Forward(foe.Yaw);
+                            ApplyPlayerImpulse(i, dir * 4.8, ShowdownTuning.TumbleSealTicks);
+                        }
                     }
                 }
                 return;
@@ -207,7 +219,7 @@ namespace OffDuty.Play
             // Reinforcements arrive once, and only from the floor's Snitch (source < 0).
             // Monitor deputy camera photos (source >= 0) slow without summoning the boss.
             if (source < 0 && cause == Strike.Report && rooms[floor].Boss.Maximum == 0)
-                rooms[floor].Boss = Spawn(floor, true);
+                rooms[floor].Boss = Spawn(floor, true, rooms[floor].BossArchetype);
         }
 
         private void Damage(int floor, bool chief, int slot, int damage, int interruptStep = 2)
@@ -222,15 +234,18 @@ namespace OffDuty.Play
                 foe.Walking = false;
                 foe.OutAt = now;
                 foe.Attack = Strike.Waiting;
+                bool ceo = chief && rooms[floor].BossArchetype == BossKind.CeoMech;
                 for (int i = 0; i < kits.Length; ++i)
                 {
                     if (i != slot && !On(i, floor)) continue;
                     if (!chief) Gain(i, StampBook.Snitch);
                     ClearSlow(i, slot);
                     if (chief) kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 340);
-                    AwardCoins(i, chief ? ShowdownTuning.CoinBossDown : ShowdownTuning.CoinRivalDown, chief ? 80 : 25);
-                    Tell(i, chief ? Bulletin.ChiefDown : Bulletin.SnitchDown);
+                    AwardCoins(i, ceo ? 400 : chief ? ShowdownTuning.CoinBossDown : ShowdownTuning.CoinRivalDown,
+                        ceo ? 200 : chief ? 80 : 25);
+                    Tell(i, ceo ? Bulletin.CeoDown : chief ? Bulletin.ChiefDown : Bulletin.SnitchDown);
                 }
+                if (ceo) RecordHighlight(HighlightKind.CeoDefeated, 1);
             }
             else if (foe.Attack != Strike.Waiting &&
                 (!chief || damage >= 2 || (foe.Maximum - foe.Health) % interruptStep == 0))

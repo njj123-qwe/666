@@ -206,11 +206,89 @@ namespace OffDuty.Play
             }
         }
 
+        public static PlanPoint ForkliftPosition(int tick, bool turbo)
+        {
+            double speed = turbo ? 0.044 : 0.022;
+            double x = 12.0 + 15.0 * Math.Sin(tick * speed);
+            return new PlanPoint(x, 13.8);
+        }
+
+        public static double ForkliftYaw(int tick, bool turbo)
+        {
+            double speed = turbo ? 0.044 : 0.022;
+            return Math.Cos(tick * speed) >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        }
+
+        private void StepWarehouse(int floor, ref DepartmentState room)
+        {
+            if (room.Number != 2) return;
+            var map = layout.For(floor);
+            bool turbo = room.FeatureAt > 0 && now - room.FeatureAt < 180;
+            var fork = ForkliftPosition(now, turbo);
+            double fyaw = ForkliftYaw(now, turbo);
+            var fdir = PlanPoint.Forward(fyaw);
+
+            for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
+            {
+                var a = room.Actor(j);
+                if (!a.Alive || Signing(floor, j) || a.Position.DistanceTo(fork) > 1.75) continue;
+                var push = (fdir + new PlanPoint(0, a.Position.Y < fork.Y ? -0.6 : 0.6)) * 2.8;
+                Pull(floor, j, push, 2.8);
+                if (turbo)
+                {
+                    HitActor(floor, j, 0, j == 1 ? 3 : 4, false, 1);
+                    RecordHighlight(HighlightKind.ForkliftKo, 1);
+                }
+                a = room.Actor(j);
+                if (a.Alive && !(j == 1 && a.Attack == Strike.Seal))
+                {
+                    CancelSpecial(floor, j);
+                    Doze(ref a, Math.Max(a.Stunned, now + (turbo ? 110 : 75)));
+                    SetActor(floor, j, a);
+                }
+            }
+            for (int i = 0; i < people.Length; ++i)
+            {
+                if (!On(i, floor) || kits[i].Tumbling(now)) continue;
+                if (people[i].Position.DistanceTo(fork) > 1.45) continue;
+                var away = new PlanPoint(0, people[i].Position.Y < fork.Y ? -1 : 1) + fdir * 0.5;
+                ApplyPlayerImpulse(i, away * (turbo ? 7.2 : 5.2), 18);
+            }
+
+            double westSpeed = 4.5 * GroundMotion.Step;
+            double eastSpeed = 4.2 * GroundMotion.Step;
+            for (int i = 0; i < riders.Length; ++i)
+            {
+                if (!Free(i, floor)) continue;
+                var p = riders[i].Position;
+                if (p.Y >= 5.5 && p.Y <= 24.5)
+                {
+                    if (p.X >= -10.0 && p.X <= -5.2)
+                        riders[i].Position = GroundMotion.Slide(p, new PlanPoint(0, -westSpeed), OfficeLayout.PassengerRadius, map);
+                    else if (p.X >= 29.2 && p.X <= 34.0)
+                        riders[i].Position = GroundMotion.Slide(p, new PlanPoint(0, eastSpeed), OfficeLayout.PassengerRadius, map);
+                }
+            }
+            for (int i = 0; i < people.Length; ++i)
+            {
+                if (!On(i, floor)) continue;
+                var p = people[i].Position;
+                if (p.Y >= 5.5 && p.Y <= 24.5)
+                {
+                    if (p.X >= -10.0 && p.X <= -5.2)
+                        people[i].Position = GroundMotion.Slide(p, new PlanPoint(0, -westSpeed * 0.72), OfficeLayout.PlayerRadius, map);
+                    else if (p.X >= 29.2 && p.X <= 34.0)
+                        people[i].Position = GroundMotion.Slide(p, new PlanPoint(0, eastSpeed * 0.72), OfficeLayout.PlayerRadius, map);
+                }
+            }
+        }
+
         private void Department(int floor, ref DepartmentState room, CartBody cart)
         {
             var map = layout.For(floor);
             var point = map.Annex.Feature(now);
             int kind = room.Number;
+            StepWarehouse(floor, ref room);
             if (kind == 16)
                 for (int i = 0; i < kits.Length; ++i)
                 {
@@ -259,7 +337,12 @@ namespace OffDuty.Play
                     {
                         if (!On(i, floor) || people[i].Position.DistanceTo(point) > 1.22 ||
                             !map.Visible(people[i].Position, point)) continue;
-                        if (kind == 3)
+                        if (kind == 2)
+                        {
+                            AwardCoins(i, 35, 35);
+                            Feature(floor, i, ref room, Bulletin.ForkliftRam);
+                        }
+                        else if (kind == 3)
                         {
                             for (int j = 0; j < people.Length; ++j)
                                 if (On(j, floor) && people[i].Position.DistanceTo(people[j].Position) < 5)

@@ -90,6 +90,7 @@ namespace OffDuty.Desktop
             double spin=reduce?0:tick*.026;
             double radius=d.Number==23?1.88:d.Number==28?1.45:d.Number==8?1.38:1.215;
             if(d.Number==1) DrawDriftCharger(map,d,tick,reduce);
+            if(d.Number==2) DrawWarehouseMachines(d,tick,reduce);
             if(d.Number==28)
             {
                 DrawChuteProp(map,d,tick,reduce);
@@ -366,6 +367,205 @@ namespace OffDuty.Desktop
                         V3.At(end+side*(s*(far-.08)),.073),V3.At(end+side*(s*far),.073),0xff3729,.98);
                 for(double u=.95+(reduced?0:tick%17*.09);u<len;u+=1.75)
                     GroundChevron(p+dir*u,yaw,.49,.073,0xffdf8f,pulse);
+            }
+        }
+
+        private void DrawWarehouseMachines(DepartmentState d,int tick,bool reduced)
+        {
+            // Dual Heavy Conveyor Belts: West lane (northbound) & East lane (southbound).
+            for(int side=0;side<2;++side)
+            {
+                double cx=side==0?-7.6:31.6;
+                double dirYaw=side==0?0:Math.PI;
+                GroundRect(cx-2.1,5.5,4.2,19.0,0x1d2b36,.88,.014);
+                GroundRect(cx-2.25,5.5,.16,19.0,0xf2b530,.95,.018);
+                GroundRect(cx+2.09,5.5,.16,19.0,0xf2b530,.95,.018);
+                double scroll=reduced?0:(tick*.08)%2.0;
+                for(double y=6.5;y<24.0;y+=2.0)
+                {
+                    double cy=side==0?y-scroll:y+scroll;
+                    if(cy<5.8 || cy>24.2) continue;
+                    GroundChevron(new PlanPoint(cx,cy),dirYaw,.85,.022,side==0?0x58f0ff:0xffb848,.90);
+                }
+            }
+            // Automated Patrol Forklift moving along y=13.8!
+            bool turbo=d.FeatureAt>0 && tick-d.FeatureAt<180;
+            var fp=ShowdownPlay.ForkliftPosition(tick,turbo);
+            double fyaw=ShowdownPlay.ForkliftYaw(tick,turbo);
+            g.Push();
+            g.Move(fp.X,0,fp.Y);
+            g.RotateY(-fyaw);
+            int body=turbo?0xff6c28:0xf2b724;
+            int dark=0x1e2b38;
+            // Four chunky black rubber wheels
+            for(int sx=-1;sx<=1;sx+=2)
+            for(int sz=-1;sz<=1;sz+=2)
+            {
+                double wx=sx*.56, wz=sz*.46;
+                g.Quad(new V3(wx-.09,.36,wz+.22),new V3(wx+.09,.36,wz+.22),new V3(wx+.09,.02,wz+.22),new V3(wx-.09,.02,wz+.22),dark);
+                g.Quad(new V3(wx+.09,.36,wz-.22),new V3(wx-.09,.36,wz-.22),new V3(wx-.09,.02,wz-.22),new V3(wx+.09,.02,wz-.22),dark);
+                g.Quad(new V3(wx-.09,.36,wz-.22),new V3(wx-.09,.36,wz+.22),new V3(wx-.09,.02,wz+.22),new V3(wx-.09,.02,wz-.22),0x141e27);
+                g.Quad(new V3(wx+.09,.36,wz+.22),new V3(wx+.09,.36,wz-.22),new V3(wx+.09,.02,wz-.22),new V3(wx+.09,.02,wz+.22),0x141e27);
+            }
+            // Lower body chassis + rear heavy counterweight
+            g.Quad(new V3(-.54,.76,.68),new V3(.54,.76,.68),new V3(.54,.22,.68),new V3(-.54,.22,.68),dark);
+            g.Quad(new V3(.54,.76,-.68),new V3(-.54,.76,-.68),new V3(-.54,.22,-.68),new V3(.54,.22,-.68),body);
+            g.Quad(new V3(-.54,.76,-.68),new V3(-.54,.76,.68),new V3(-.54,.22,.68),new V3(-.54,.22,-.68),body);
+            g.Quad(new V3(.54,.76,.68),new V3(.54,.76,-.68),new V3(.54,.22,-.68),new V3(.54,.22,.68),body);
+            g.Quad(new V3(-.54,.76,-.68),new V3(.54,.76,-.68),new V3(.54,.76,.68),new V3(-.54,.76,.68),0xffd966);
+            // Driver seat + 4 dark roll-cage pillars + overhead roof guard
+            g.Quad(new V3(-.24,1.12,.38),new V3(.24,1.12,.38),new V3(.24,.76,.38),new V3(-.24,.76,.38),dark);
+            for(int sx=-1;sx<=1;sx+=2)
+            for(int sz=-1;sz<=1;sz+=2)
+            {
+                double px=sx*.46, pz=sz*.38;
+                g.Quad(new V3(px-.035,1.64,pz+.035),new V3(px+.035,1.64,pz+.035),new V3(px+.035,.76,pz+.035),new V3(px-.035,.76,pz+.035),dark);
+                g.Quad(new V3(px+.035,1.64,pz-.035),new V3(px-.035,1.64,pz-.035),new V3(px-.035,.76,pz-.035),new V3(px+.035,.76,pz-.035),dark);
+            }
+            g.Quad(new V3(-.50,1.65,-.42),new V3(.50,1.65,-.42),new V3(.50,1.65,.42),new V3(-.50,1.65,.42),dark);
+            // Glowing amber warning beacon atop cab
+            int beaconCol=(tick/6)%2==0?0xffe866:0xff5a2c;
+            g.Quad(new V3(-.10,1.86,.10),new V3(.10,1.86,.10),new V3(.10,1.66,.10),new V3(-.10,1.66,.10),beaconCol);
+            g.Quad(new V3(.10,1.86,-.10),new V3(-.10,1.86,-.10),new V3(-.10,1.66,-.10),new V3(.10,1.66,-.10),beaconCol);
+            // Front vertical dual lift mast + horizontal crossbar + steel forks
+            for(int s=-1;s<=1;s+=2)
+            {
+                g.Quad(new V3(s*.32-.045,1.88,-.72),new V3(s*.32+.045,1.88,-.72),new V3(s*.32+.045,.14,-.72),new V3(s*.32-.045,.14,-.72),0x374c5e);
+                g.Quad(new V3(s*.26-.055,.15,-.72),new V3(s*.26+.055,.15,-.72),
+                    new V3(s*.26+.055,.15,-1.62),new V3(s*.26-.055,.15,-1.62),0xd8e4ed);
+            }
+            g.Quad(new V3(-.36,.52,-.74),new V3(.36,.52,-.74),new V3(.36,.38,-.74),new V3(-.36,.38,-.74),0xffc83b);
+            g.Pop();
+            RingAt(fp,turbo?1.75:1.42,.10,.04,turbo?0xff4d2e:0xffcc38,.92,28,3,reduced?0:tick*.08);
+            if(Range(fp)<18)
+                WorldTag(fp,turbo?Loc.T("TURBO FORKLIFT!","暴走叉车！"):Loc.T("FORKLIFT","巡逻叉车"),2.05,turbo?0xff5c38:0xffd04a,1.55,.34);
+        }
+
+        private void DrawChaosProps(ShowdownFrame scene,int floor,int tick,bool reduced)
+        {
+            for(int i=0;i<scene.PropCount;++i)
+            {
+                var pr=scene.Prop(i);
+                if(pr.Floor!=floor) continue;
+                var p=pr.Position;
+                if(pr.Kind==ChaosPropKind.Microwave)
+                {
+                    int left=Math.Max(0,pr.FuseUntil-tick);
+                    double urgent=1.0-Math.Min(1.0,left/(double)ShowdownTuning.MicrowaveFuseTicks);
+                    double pulse=reduced?.85:.55+.45*Math.Sin(tick*(.25+urgent*.75));
+                    double rad=4.6;
+                    RingAt(p,rad,.12,.06,0xff3a2c,.35+.55*pulse,44,3,reduced?0:tick*.04);
+                    RingAt(p,Math.Max(.35,rad*(1-urgent)),.10,.065,0xffe162,.85,36);
+                    // 3D Retro Overloaded Microwave Box
+                    double wobble=reduced?0:Math.Sin(tick*(.5+urgent*1.2))*.045;
+                    double bounce=reduced?0:Math.Abs(Math.Sin(tick*.35))*(.08+urgent*.12);
+                    double cy=.24+bounce;
+                    double w=.34, h=.23, d=.24;
+                    g.Push();
+                    g.Move(p.X,cy,p.Y);
+                    g.RotateY(wobble*3.0);
+                    int bodyCol=pulse>.75?0xff6d4d:0xf0f4f8;
+                    // Front/Back/Sides/Top quads
+                    g.Quad(new V3(-w,h,d),new V3(w,h,d),new V3(w,-h,d),new V3(-w,-h,d),bodyCol);
+                    g.Quad(new V3(w,h,-d),new V3(-w,h,-d),new V3(-w,-h,-d),new V3(w,-h,-d),0xcfd8e2);
+                    g.Quad(new V3(-w,h,-d),new V3(-w,h,d),new V3(-w,-h,d),new V3(-w,-h,-d),0xd8e0e8);
+                    g.Quad(new V3(w,h,d),new V3(w,h,-d),new V3(w,-h,-d),new V3(w,-h,d),0xd8e0e8);
+                    g.Quad(new V3(-w,h,-d),new V3(w,h,-d),new V3(w,h,d),new V3(-w,h,d),0xffffff);
+                    // Glowing yellow-orange window on front face
+                    g.Quad(new V3(-w*.72,h*.62,d+.008),new V3(w*.28,h*.62,d+.008),
+                        new V3(w*.28,-h*.58,d+.008),new V3(-w*.72,-h*.58,d+.008),0xffb938,.95);
+                    g.Pop();
+                    if(!reduced)
+                    {
+                        for(int k=0;k<4;++k)
+                        {
+                            double a=tick*.35+k*1.57;
+                            var sp=p+PlanPoint.Forward(a)*(.38+urgent*.25);
+                            g.Shadow(sp.X,cy+.22+.12*Math.Sin(a*2),sp.Y,.07,.07,k%2==0?0xfff176:0xff5533,.9);
+                        }
+                    }
+                    if(Range(p)<16)
+                        WorldTag(p,Loc.T("DING! ","即将爆炸 ")+((left+49)/50)+"s",1.12,0xff5238,1.35,.34);
+                }
+                else if(pr.Kind==ChaosPropKind.BlastWave)
+                {
+                    int age=Math.Max(0,tick-pr.Born);
+                    double f=Math.Min(1.0,age/(double)Math.Max(1,pr.FuseUntil-pr.Born));
+                    double rad=.7+f*4.6;
+                    RingAt(p,rad,.32*(1-f*.6),.10,0xff6828,(1-f)*.95,44);
+                    RingAt(p,rad*.76,.20*(1-f*.5),.14,0xffe468,(1-f)*.95,36,3);
+                    RingAt(p,rad*.45,.45*(1-f*.4),.08,0xffffff,(1-f)*.70,28);
+                    if(!reduced)
+                    {
+                        for(int k=0;k<10;++k)
+                        {
+                            double a=k*.628+f*1.4;
+                            var q=p+PlanPoint.Forward(a)*(rad*.82);
+                            double h=.4+Math.Sin(f*Math.PI)*(1.1+(k%3)*.45);
+                            g.Shadow(q.X,h,q.Y,.16*(1-f*.5),.16*(1-f*.5),k%2==0?0xff8c2e:0xfff08a,1-f);
+                        }
+                    }
+                }
+                else if(pr.Kind==ChaosPropKind.CoffeeSpill)
+                {
+                    double fade=Math.Min(1.0,(pr.FuseUntil-tick)/50.0);
+                    double r=ShowdownTuning.CoffeeSpillRadius;
+                    RingAt(p,r,r-.02,.032,0x3a2012,.76*fade,32);
+                    RingAt(p,r*.82,r*.78,.036,0x5c3318,.82*fade,28);
+                    RingAt(p,r,.09,.040,0xffc94a,.88*fade,32,4,reduced?0:tick*.02);
+                    if(!reduced)
+                    {
+                        for(int k=0;k<4;++k)
+                        {
+                            double a=tick*.04+k*1.57;
+                            var st=p+PlanPoint.Forward(a)*(r*.42);
+                            double sh=.18+((tick+k*17)%45)*.015;
+                            g.Shadow(st.X,sh,st.Y,.10,.10,0xf8e5c8,.32*fade);
+                        }
+                    }
+                    if(Range(p)<11) WorldTag(p,Loc.T("WET COFFEE!","咖啡渍打滑！"),.62,0xffcc48,1.35,.30);
+                }
+                else if(pr.Kind==ChaosPropKind.DeliveryCrate)
+                {
+                    int age=Math.Max(0,tick-pr.Born);
+                    bool falling=age<40;
+                    double cy=falling?5.2*(1.0-age/40.0)+.34:.34+(reduced?0:Math.Sin(tick*.15)*.05);
+                    if(falling)
+                    {
+                        double f=age/40.0;
+                        RingAt(p,2.1,.11,.05,0xff5938,.85,32,3);
+                        RingAt(p,Math.Max(.2,2.1*(1-f)),.09,.06,0xffe466,.95,28);
+                    }
+                    else
+                    {
+                        RingAt(p,1.15,.08,.04,0x58ffd2,.92,28,4,reduced?0:tick*.05);
+                    }
+                    double s=.36;
+                    g.Push();
+                    g.Move(p.X,cy,p.Y);
+                    g.Quad(new V3(-s,s,s),new V3(s,s,s),new V3(s,-s,s),new V3(-s,-s,s),0xe89c42);
+                    g.Quad(new V3(s,s,-s),new V3(-s,s,-s),new V3(-s,-s,-s),new V3(s,-s,-s),0xc97e2c);
+                    g.Quad(new V3(-s,s,-s),new V3(-s,s,s),new V3(-s,-s,s),new V3(-s,-s,-s),0xd88e36);
+                    g.Quad(new V3(s,s,s),new V3(s,s,-s),new V3(s,-s,-s),new V3(s,-s,s),0xd88e36);
+                    g.Quad(new V3(-s,s,-s),new V3(s,s,-s),new V3(s,s,s),new V3(-s,s,s),0xffd268);
+                    g.Pop();
+                    if(!falling && Range(p)<14) WorldTag(p,Loc.T("LOOT DROP!","盲盒补给！"),1.22,0x58ffd2,1.35,.32);
+                }
+                else if(pr.Kind==ChaosPropKind.GrappleBeam)
+                {
+                    var from=pr.Position;
+                    var to=pr.Target;
+                    var diff=to-from;
+                    double len=diff.Length;
+                    if(len>.05)
+                    {
+                        double fade=Math.Max(0,(pr.FuseUntil-tick)/(double)Math.Max(1,pr.FuseUntil-pr.Born));
+                        var side=new PlanPoint(-diff.Y/len,diff.X/len)*.055;
+                        double y=1.18;
+                        g.Quad(V3.At(from-side,y),V3.At(from+side,y),V3.At(to+side,y),V3.At(to-side,y),0x5ef8ff,.92*fade);
+                        RingAt(to,.52,.10,y,0xffe466,.95*fade,20);
+                    }
+                }
             }
         }
 

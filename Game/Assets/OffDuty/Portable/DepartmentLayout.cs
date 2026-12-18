@@ -21,6 +21,7 @@ namespace OffDuty.Play
             switch (floor.Number)
             {
                 case 1: room.Parking(a); break;
+                case 2: room.Warehouse(a); break;
                 case 3: room.Canteen(a); break;
                 case 8: room.Parcel(a); break;
                 case 12: room.Nap(a); break;
@@ -254,18 +255,35 @@ namespace OffDuty.Play
             Desk(-5.0, 13.0); Desk(29.0, 13.0); Desk(-5.5, 24.5); Desk(29.5, 24.5); Desk(0.5, 2.0); Desk(12.0, 25.5);
         }
 
-        // 28F Company Atrium: wide sunlit plaza with glass-balcony side counters,
-        // a central sculptural landmark, a shifting bridge, and a clear lane to the chute.
+        // B2 Underground Logistics Warehouse: asymmetric cargo bay with notched VoidGap
+        // loading wells, west/east heavy conveyor lanes, and a central patrol forklift highway.
+        private void Warehouse(bool a)
+        {
+            Add(BlockKind.Landmark, 4.4, 9.5, 8.2, 11.9, 2.85);
+            Add(BlockKind.Rack, 16.0, 9.5, 19.6, 11.9, 1.95);
+            Add(BlockKind.VoidGap, -4.4, 17.4, -2.2, 22.6, 1.15);
+            Add(BlockKind.VoidGap, 26.2, 17.4, 28.4, 22.6, 1.15);
+            Add(BlockKind.Crate, 3.6, 4.0, 6.8, 6.2, 1.55);
+            Add(BlockKind.Crate, 22.8, 4.0, 26.2, 6.2, 1.55);
+            Add(BlockKind.Rack, 2.8, 20.6, 7.6, 23.0, 1.65);
+            Add(BlockKind.Rack, 16.4, 20.6, 21.2, 23.0, 1.65);
+            double x = a ? 23.4 : -1.2;
+            Add(BlockKind.Partition, x, 4.0, x + 2.0, 10.8, 1.85);
+            Desk(-6.8, 10.5); Desk(30.8, 10.5); Desk(-6.8, 25.2); Desk(30.8, 25.2); Desk(12.0, 25.5); Desk(1.2, 2.0);
+        }
+
+        // 28F Company Atrium: wide sunlit plaza with glass-balcony VoidGap chasms flanking
+        // the central catwalk, a sculptural landmark, shifting bridge, and chute lane.
         private void Atrium(bool a)
         {
             Add(BlockKind.Landmark, 4.4, 9.45, 8.1, 12.1, 2.9);
-            Add(BlockKind.Counter, 15.9, 9.45, 19.6, 12.1, 1.35);
+            Add(BlockKind.VoidGap, 15.9, 9.45, 19.6, 12.1, 1.15);
             Add(BlockKind.Bench, 3.4, 3.9, 7.0, 5.9, .95);
             Add(BlockKind.Bench, 23.0, 3.9, 26.6, 5.9, .95);
-            Add(BlockKind.Counter, -5.2, 4.0, -3.2, 8.8, 1.15);
-            Add(BlockKind.Counter, -5.2, 13.0, -3.2, 18.8, 1.15);
-            Add(BlockKind.Counter, 27.2, 4.0, 29.2, 8.8, 1.15);
-            Add(BlockKind.Counter, 27.2, 13.0, 29.2, 18.8, 1.15);
+            Add(BlockKind.VoidGap, -5.2, 4.0, -3.2, 8.8, 1.15);
+            Add(BlockKind.VoidGap, -5.2, 13.0, -3.2, 18.8, 1.15);
+            Add(BlockKind.VoidGap, 27.2, 4.0, 29.2, 8.8, 1.15);
+            Add(BlockKind.VoidGap, 27.2, 13.0, 29.2, 18.8, 1.15);
             Add(BlockKind.Bench, 4.4, 20.6, 8.8, 22.8, .95);
             Add(BlockKind.Bench, 15.2, 20.6, 19.6, 22.8, .95);
             double x = a ? 19.6 : -3.2;
@@ -273,16 +291,16 @@ namespace OffDuty.Play
             Desk(-7.5, 11.0); Desk(31.5, 11.0); Desk(0.8, 25.5); Desk(23.2, 25.5); Desk(1.2, 2.0); Desk(22.0, 2.0);
         }
 
-        // 50F Rooftop Helipad: open wind-swept deck with rotor beacon landmark,
-        // perimeter windbreak crates, a shifting cargo barrier, and a central wind corridor.
+        // 50F Rooftop Helipad: open wind-swept octagonal sky deck with rotor beacon landmark,
+        // VoidGap sky-drop ledges, shifting cargo barrier, and a central wind corridor.
         private void Helipad(bool a)
         {
             Add(BlockKind.Landmark, 4.5, 9.45, 8.15, 11.9, 2.95);
             Add(BlockKind.Crate, 16.0, 9.5, 19.6, 11.9, 1.55);
-            Add(BlockKind.Rack, 3.6, 3.9, 6.8, 6.2, 1.55);
-            Add(BlockKind.Rack, 23.0, 3.9, 26.6, 6.2, 1.55);
+            Add(BlockKind.VoidGap, 3.6, 3.9, 6.8, 6.2, 1.15);
+            Add(BlockKind.VoidGap, 23.0, 3.9, 26.6, 6.2, 1.15);
             Add(BlockKind.Crate, 24.4, 11.2, 27.0, 14.8, 1.55);
-            Add(BlockKind.Crate, 24.4, 19.4, 27.0, 23.2, 1.45);
+            Add(BlockKind.VoidGap, 24.4, 19.4, 27.0, 23.2, 1.15);
             Add(BlockKind.Crate, 3.4, 20.6, 7.8, 23.2, 1.35);
             Add(BlockKind.Crate, 16.2, 20.6, 20.6, 23.2, 1.35);
             double y = a ? 15.6 : 6.4;

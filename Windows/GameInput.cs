@@ -59,6 +59,8 @@ namespace OffDuty.Desktop
                 case Keys.D3:pending.SetShop1(down); break;
                 case Keys.D4:pending.SetShop2(down); break;
                 case Keys.D5:d5Held=down; pending.SetShop3(d5Held || shiftBoost); break;
+                case Keys.D6:pending.SetReroll(down); break;
+                case Keys.C:pending.SetToss(down); break;
                 case Keys.F:pending.SetLift(down); break;
                 case Keys.E:pending.SetUse(down); break;
                 case Keys.R:pending.SetRecover(down); break;
@@ -74,6 +76,17 @@ namespace OffDuty.Desktop
             if(shiftBoost==held) return;
             shiftBoost=held;
             pending.SetShop3(d5Held || shiftBoost);
+        }
+
+        internal void TriggerEmote(EmoteKind kind)
+        {
+            pending.TriggerEmote(kind);
+        }
+
+        internal void TriggerToss()
+        {
+            pending.SetToss(true);
+            pending.SetToss(false);
         }
 
         private void AccumulateLook(double yawDelta,double pitchDelta)

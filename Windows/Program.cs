@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Forms;
+using OffDuty.Net;
 using OffDuty.Play;
 
 namespace OffDuty.Desktop
@@ -7,15 +8,16 @@ namespace OffDuty.Desktop
     internal static class Program
     {
         [STAThread]
-        public static int Main()
+        public static int Main(string[] args)
         {
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            SteamPlatform.Initialize(args);
             bool running = false;
-            AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs args)
+            AppDomain.CurrentDomain.UnhandledException += delegate(object sender, UnhandledExceptionEventArgs eventArgs)
             {
-                var ex = args.ExceptionObject as Exception;
+                var ex = eventArgs.ExceptionObject as Exception;
                 if (ex != null) ClientLog.WriteCrash(ex, running ? "运行期间（后台线程）" : "启动初始化（后台线程）");
             };
             try
@@ -40,6 +42,10 @@ namespace OffDuty.Desktop
                 if (!string.IsNullOrEmpty(log)) text += "\n\n详细错误日志已保存至：\n" + log;
                 MessageBox.Show(text, "下班了，捞人！", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
+            }
+            finally
+            {
+                SteamPlatform.Shutdown();
             }
         }
     }

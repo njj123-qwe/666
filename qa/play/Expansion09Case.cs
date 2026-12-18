@@ -898,7 +898,7 @@ namespace OffDuty.Play.Tests
                 h.Wait(20);
             }
             Check.Eq(false, h.View.Director.Alive, "KPI Director defeated");
-            Check.Eq(coinsBefore + ShowdownTuning.CoinDirectorDown, h.Kit0.Coins, "+200 coins reward");
+            Check.Eq(true, h.Kit0.Coins >= coinsBefore + ShowdownTuning.CoinDirectorDown, "+200 coins base reward (scaled by Style rank)");
             Check.Eq(Weapon.Pan, h.Kit0.Weapon, "Director drop unlocks Golden Pan");
             Check.Eq(Bulletin.DirectorDown, h.Kit0.Story);
             Check.Eq(HighlightKind.DirectorDown, h.View.Highlight);

@@ -17,8 +17,8 @@ namespace OffDuty.Desktop
                 flow.Page == GamePage.Join ? Loc.T("JOIN ROOM", "加入房间") :
                 flow.Page == GamePage.Connecting ? Loc.T("CONNECTING...", "正在连接") : Loc.T("CO-OP MULTIPLAYER", "一起玩");
             Type(title, 382, topY + 52, 28, White, 0, limit: 350);
-            Type(flow.Tower ? Loc.T("4-Floor Co-op · 1–4P", "四层随机局 · 1–4 人") : Loc.T("LAN · 1–4P", "局域网 · 1–4 人"),
-                956, topY + 52, 17, Green, 1);
+            Type(flow.Tower ? OffDuty.Net.SteamPlatform.StatusLabel(Loc.IsEn) : Loc.T("LAN · 1–4P", "局域网 · 1–4 人"),
+                956, topY + 52, 16, OffDuty.Net.SteamPlatform.IsActive ? Gold : Green, 1, limit: 290);
             string note = Loc.T("Esc Back", "Esc 返回");
             if (flow.Page == GamePage.Lan)
             {

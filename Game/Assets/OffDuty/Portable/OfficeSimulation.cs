@@ -20,7 +20,7 @@ namespace OffDuty.Play
         private readonly bool[] blocked;
         private readonly LiftRide[] rides;
         private readonly bool[] travelling;
-        private readonly bool[] lastSlide;
+        private readonly bool[] lastSlide, lastToss, lastReroll;
         private readonly KitKeys[] lastKit;
         private readonly ShowdownPlay showdown;
         private readonly int[] floors;
@@ -31,6 +31,7 @@ namespace OffDuty.Play
         public CartBody Cart { get; private set; }
         public PlayerBody Player(int slot) { return people[slot]; }
         public PassengerBody Passenger(int index) { return riders[index]; }
+        public void SetChaosFriendlyFire(bool enabled) { if (showdown != null) showdown.ChaosFriendlyFire = enabled; }
         internal bool TapMode(int slot) { return commands[slot].TapMode; }
 
         // A newly attached input bridge needs both the last consumed sequence
@@ -78,6 +79,8 @@ namespace OffDuty.Play
             blocked = new bool[people.Length];
             travelling = new bool[people.Length];
             lastSlide = new bool[people.Length];
+            lastToss = new bool[people.Length];
+            lastReroll = new bool[people.Length];
             lastKit = new KitKeys[people.Length];
             var offsets = new[] { new PlanPoint(), new PlanPoint(-.75, 0),
                                   new PlanPoint(.75, 0), new PlanPoint(0, .75) };
@@ -102,7 +105,7 @@ namespace OffDuty.Play
             }
             var tower = Layout == null ? null : new TowerState(Layout, visited, riders, null);
             if (Layout != null) showdown = new ShowdownPlay(Layout, people, riders, active, travelling,
-                shift.Explore, studioRehearsal);
+                shift.Explore, studioRehearsal, shift.CampaignStage);
             Effects = new OfficeEffects(Current, shift.Gear, Cart, riders, null, tower, null,
                 showdown == null ? null : showdown.Frame());
             UpdateFocus();
@@ -183,17 +186,23 @@ namespace OffDuty.Play
             var cart = Cart;
             if (Layout != null) AdvanceRides(frame, ref cart);
             int driver = Reach.Owner(Current, Reach.Handle, active);
+            bool iceFloor = showdown != null && showdown.SprinklerActive(frame.Tick);
             for (int slot = 0; slot < people.Length; ++slot)
                 if (active[slot] && !travelling[slot] && slot != driver)
+                {
+                    var pMap = Map(people[slot].Floor);
                     GroundMotion.Walk(ref people[slot], commands[slot], Current.Holders.ContainsKey(slot),
-                        Map(people[slot].Floor), showdown == null ? 1 : showdown.Scale(slot, frame.Tick));
+                        pMap, showdown == null ? 1 : showdown.Scale(slot, frame.Tick));
+                    if (showdown != null) showdown.ApplyExternalMotion(slot, ref people[slot], pMap, iceFloor);
+                }
+                else if (showdown != null && travelling[slot]) showdown.ClearPlayerMotion(slot);
             var cartMap = Map(cart.Floor);
             bool recovered = CartRecovery.Advance(ref cart, people, commands, active, driver, cartMap);
             if (recovered && Layout != null) motor.Toys.Park(cartMap, cart.Position, frame.Tick);
             bool jetBoost = showdown != null && showdown.JetBoosting(driver, frame.Tick);
             Cart = recovered || cart.Riding ? cart :
                 motor.Move(cart, Current, driver, people, driver < 0 ? default(PlayerIntent) : commands[driver],
-                    WaxLane.Affects(Current.Incident, cart.Position, cart.Floor, Effects.IncidentFloor),
+                    iceFloor || WaxLane.Affects(Current.Incident, cart.Position, cart.Floor, Effects.IncidentFloor),
                     cartMap, Effects.IncidentFloor, jetBoost);
             frame.CartSpeed = Cart.RuleSpeed;
             frame.YawRadians = Cart.YawRate;
@@ -259,9 +268,11 @@ namespace OffDuty.Play
                 for (int i = 0; i < riders.Length; ++i)
                 {
                     if (riders[i].Id != id) continue;
-                    bool rocket = showdown != null && showdown.HasMod(slot, ComboMod.RocketChair);
-                    ChairSlide.Launch(ref riders[i], next.Tick, slot, people[slot].Yaw, rocket);
+                    bool airToss = commands[slot].TossPressed;
+                    bool rocket = !airToss && showdown != null && showdown.HasMod(slot, ComboMod.RocketChair);
+                    ChairSlide.Launch(ref riders[i], next.Tick, slot, people[slot].Yaw, rocket, airToss);
                     if (rocket) showdown.MarkRocketChair(i, next.Tick);
+                    if (airToss && showdown != null) showdown.NoteAirToss(slot);
                     if (actions == null) actions = new List<ChairAction>();
                     actions.Add(new ChairAction(next.Tick, riders[i], -1));
                     break;
@@ -317,6 +328,8 @@ namespace OffDuty.Play
                 // Only an accepted sample may re-arm the right button.
                 if (commands[slot].Sequence < 0 || commands[slot].MissingPose) continue;
                 if (commands[slot].BeforeCut.Known) lastSlide[slot] = commands[slot].BeforeCut.Slide;
+                if (commands[slot].BeforeCut.Known) lastToss[slot] = commands[slot].BeforeCut.Toss;
+                if (commands[slot].BeforeCut.Known) lastReroll[slot] = commands[slot].BeforeCut.Reroll;
                 if (commands[slot].BeforeCut.Known) lastKit[slot] = commands[slot].BeforeCut.Kit;
                 var buttons = commands[slot].Kit;
                 commands[slot].Kit &= ~lastKit[slot];
@@ -324,6 +337,12 @@ namespace OffDuty.Play
                 bool pressed = commands[slot].SlidePressed;
                 commands[slot].SlidePressed = pressed && !lastSlide[slot];
                 lastSlide[slot] = pressed;
+                bool tossed = commands[slot].TossPressed;
+                commands[slot].TossPressed = tossed && !lastToss[slot];
+                lastToss[slot] = tossed;
+                bool rerolled = commands[slot].RerollPressed;
+                commands[slot].RerollPressed = rerolled && !lastReroll[slot];
+                lastReroll[slot] = rerolled;
             }
         }
     }

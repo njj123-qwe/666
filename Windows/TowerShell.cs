@@ -187,12 +187,49 @@ namespace OffDuty.Desktop
                 case BlockKind.Planter:
                     FlowerBox(t,width,depth,b.Height,color,seed);
                     break;
+                case BlockKind.VoidGap:
+                    VoidWell(t,width,depth,b.Height,map.Number);
+                    break;
                 case BlockKind.Landmark:
                     DepartmentArt.Landmark(m,map);
                     break;
                 default:
                     ServiceBank(t,width,depth,b.Height,color,seed);
                     break;
+            }
+        }
+
+        private static void VoidWell(OfficeMesh t,double w,double d,double h,int number)
+        {
+            // Deep recessed glass-atrium / rooftop sky chasm framed by hazard curb & translucent railings.
+            int abyss=number==50?0x1b3352:number==28?0x112d40:0x141d26;
+            int railCol=number==50?0xffc63d:number==28?0x68f0ff:0xf2a629;
+            t.Tile(0,.012,0,w-.16,d-.16,abyss);
+            t.Tile(0,.018,0,w-.36,d-.36,0x08131d);
+            // Yellow/cyan perimeter curb around the drop edge
+            double curb=.10;
+            t.Box(0,.07,d*.5-curb*.5,w,.14,curb,0x223242);
+            t.Box(0,.07,-d*.5+curb*.5,w,.14,curb,0x223242);
+            t.Box(w*.5-curb*.5,.07,0,curb,.14,d-curb*2,0x223242);
+            t.Box(-w*.5+curb*.5,.07,0,curb,.14,d-curb*2,0x223242);
+            t.Tile(0,.145,d*.5-curb*.5,w-.06,.06,railCol);
+            t.Tile(0,.145,-d*.5+curb*.5,w-.06,.06,railCol);
+            t.Tile(w*.5-curb*.5,.145,0,.06,d-.06,railCol);
+            t.Tile(-w*.5+curb*.5,.145,0,.06,d-.06,railCol);
+            // Corner stanchions & safety top rails up to ~1.05m
+            double rh=Math.Min(1.08,Math.Max(.88,h));
+            for(int sx=-1;sx<=1;sx+=2)
+            for(int sz=-1;sz<=1;sz+=2)
+                t.Rod(new V3(sx*(w*.5-.06),.12,sz*(d*.5-.06)),new V3(sx*(w*.5-.06),rh,sz*(d*.5-.06)),.032,0x374c5e,8);
+            for(int sz=-1;sz<=1;sz+=2)
+            {
+                t.Rod(new V3(-w*.5+.06,rh,sz*(d*.5-.06)),new V3(w*.5-.06,rh,sz*(d*.5-.06)),.028,railCol,8);
+                t.Rod(new V3(-w*.5+.06,rh*.55,sz*(d*.5-.06)),new V3(w*.5-.06,rh*.55,sz*(d*.5-.06)),.018,0x85dce8,6);
+            }
+            for(int sx=-1;sx<=1;sx+=2)
+            {
+                t.Rod(new V3(sx*(w*.5-.06),rh,-d*.5+.06),new V3(sx*(w*.5-.06),rh,d*.5-.06),.028,railCol,8);
+                t.Rod(new V3(sx*(w*.5-.06),rh*.55,-d*.5+.06),new V3(sx*(w*.5-.06),rh*.55,d*.5-.06),.018,0x85dce8,6);
             }
         }
 

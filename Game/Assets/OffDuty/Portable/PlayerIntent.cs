@@ -11,7 +11,8 @@ namespace OffDuty.Play
         public double Forward, Strafe, YawDelta, PitchDelta;
         public bool GrabPressed, GrabReleased, GrabHeld, TapMode;
         public KitKeys Kit;
-        public bool UseHeld, Brake, RecoverHeld, Cancel, LiftPressed, SlidePressed;
+        public EmoteKind Emote;
+        public bool UseHeld, Brake, RecoverHeld, Cancel, LiftPressed, SlidePressed, TossPressed, RerollPressed;
         // Host-only gap between real samples. Never accepted on the wire.
         internal bool PauseRecovery;
         // The last confirmed view known when an input was made. A delayed
@@ -23,19 +24,23 @@ namespace OffDuty.Play
         // establish the previous button levels, never an action of its own.
         internal struct ButtonHistory
         {
-            internal bool Known, Lift, Slide;
+            internal bool Known, Lift, Slide, Toss, Reroll;
             internal KitKeys Kit;
+            internal EmoteKind Emote;
             internal void Observe(PlayerIntent sample)
             {
                 if (sample.MissingPose) return;
                 Known = true;
                 Lift = sample.LiftPressed;
                 Slide = sample.SlidePressed;
+                Toss = sample.TossPressed;
+                Reroll = sample.RerollPressed;
                 Kit = sample.Kit;
+                Emote = sample.Emote;
             }
         }
         internal ButtonHistory BeforeCut;
-        internal bool HasEdge { get { return GrabPressed || GrabReleased || LiftPressed || SlidePressed || Kit != KitKeys.None; } }
+        internal bool HasEdge { get { return GrabPressed || GrabReleased || LiftPressed || SlidePressed || TossPressed || RerollPressed || Emote != EmoteKind.None || Kit != KitKeys.None; } }
         // Optional expected target. Never overrides authoritative focus/range.
         public string Target;
 
@@ -50,7 +55,8 @@ namespace OffDuty.Play
         {
             get
             {
-                return (byte)Kit <= 63 && Math.Abs(Forward) <= 1 && Math.Abs(Strafe) <= 1 &&
+                return (byte)Kit <= 63 && (byte)Emote <= (byte)EmoteKind.Nice &&
+                    Math.Abs(Forward) <= 1 && Math.Abs(Strafe) <= 1 &&
                     Math.Abs(YawDelta) <= 2 * Math.PI && Math.Abs(PitchDelta) <= 2 * Math.PI;
             }
         }
@@ -83,7 +89,8 @@ namespace OffDuty.Play
             }
         }
 
-        private Button grab, use, brake, recover, cancel, lift, slide, tool, weapon, wear, shop1, shop2, shop3;
+        private Button grab, use, brake, recover, cancel, lift, slide, toss, reroll, tool, weapon, wear, shop1, shop2, shop3;
+        private EmoteKind pendingEmote;
         private double yaw, pitch;
         public double Forward, Strafe;
         public bool TapMode;
@@ -101,6 +108,9 @@ namespace OffDuty.Play
         public void SetShop2(bool held) { shop2.Set(held); }
         public void SetShop3(bool held) { shop3.Set(held); }
         public void SetSlide(bool held) { slide.Set(held); }
+        public void SetToss(bool held) { toss.Set(held); }
+        public void SetReroll(bool held) { reroll.Set(held); }
+        public void TriggerEmote(EmoteKind kind) { if (kind != EmoteKind.None) pendingEmote = kind; }
 
         public void Look(double yawDelta, double pitchDelta)
         {
@@ -125,6 +135,10 @@ namespace OffDuty.Play
             cancel.Read(out input.Cancel, out released);
             lift.Read(out input.LiftPressed, out released);
             slide.Read(out input.SlidePressed, out released);
+            toss.Read(out input.TossPressed, out released);
+            reroll.Read(out input.RerollPressed, out released);
+            input.Emote = pendingEmote;
+            pendingEmote = EmoteKind.None;
             tool.Read(out pressed, out released);
             if (pressed) input.Kit |= KitKeys.Tool;
             weapon.Read(out pressed, out released);

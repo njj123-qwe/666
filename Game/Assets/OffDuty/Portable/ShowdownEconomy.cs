@@ -45,12 +45,25 @@ namespace OffDuty.Play
         internal void AwardCoins(int slot, int coins, int style)
         {
             if (!ValidPlayer(slot)) return;
-            if (coins > 0 && TeamBuildingActive(now))
-                coins = (coins * 3) / 2;
-            if (coins > 0)
-                kits[slot].Coins = Math.Min(9999, kits[slot].Coins + coins);
+            int oldGrade = kits[slot].StyleGrade();
             if (style > 0)
-                kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + style);
+            {
+                int bonusStyle = BlackoutActive(now) ? (style * 3) / 2 : style;
+                kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + bonusStyle);
+            }
+            int newGrade = kits[slot].StyleGrade();
+            if (newGrade > oldGrade)
+            {
+                Tell(slot, Bulletin.StyleUp);
+                if (newGrade >= 5) RecordHighlight(HighlightKind.StyleGod, kits[slot].StylePoints);
+            }
+            if (coins > 0)
+            {
+                double mult = kits[slot].StyleMultiplier();
+                if (TeamBuildingActive(now)) mult *= 1.5;
+                int scaled = Math.Max(coins, (int)Math.Round(coins * mult));
+                kits[slot].Coins = Math.Min(9999, kits[slot].Coins + scaled);
+            }
         }
 
         private void AwardFloorCoins(int floor, int preferredSlot, int coins, int style)
@@ -70,12 +83,19 @@ namespace OffDuty.Play
         {
             switch (kind)
             {
-                case HighlightKind.DirectorDown: return 10;
+                case HighlightKind.CeoDefeated: return 12;
+                case HighlightKind.DirectorDown: return 11;
+                case HighlightKind.ForkliftKo: return 10;
+                case HighlightKind.StyleGod: return 10;
+                case HighlightKind.MicrowaveBlast: return 10;
+                case HighlightKind.AlleyOop: return 9;
                 case HighlightKind.ApprovedRail: return 9;
                 case HighlightKind.RicochetChain: return 8;
                 case HighlightKind.RocketStrike: return 7;
+                case HighlightKind.GrappleSave: return 7;
                 case HighlightKind.StunBoss: return 6;
                 case HighlightKind.JetDrift: return 5;
+                case HighlightKind.FriendlyChaos: return 5;
                 case HighlightKind.ChuteDrop: return 4;
                 case HighlightKind.RelayHero: return 3;
                 case HighlightKind.Crossfire: return 2;
@@ -180,87 +200,197 @@ namespace OffDuty.Play
             if (tripped) RecordHighlight(HighlightKind.JetDrift, 1);
         }
 
-        private void HandleVending(int slot, int floor, KitKeys keys)
+        internal static int OfferPrice(ShopOffer offer)
+        {
+            switch (offer)
+            {
+                case ShopOffer.WeaponMod: return ShowdownTuning.CostWeaponMod;
+                case ShopOffer.MobilityMod: return ShowdownTuning.CostMobilityMod;
+                case ShopOffer.SupplyPack: return ShowdownTuning.CostEmergencySupply;
+                case ShopOffer.Microwave: return ShowdownTuning.CostMicrowave;
+                case ShopOffer.CoffeeSpill: return ShowdownTuning.CostCoffeeSpill;
+                case ShopOffer.Grapple: return ShowdownTuning.CostGrapple;
+                case ShopOffer.Overclock: return ShowdownTuning.CostOverclock;
+                case ShopOffer.MagnetCart: return ShowdownTuning.CostMagnetCart;
+                case ShopOffer.CoffeeRush: return ShowdownTuning.CostCoffeeRush;
+                default: return ShowdownTuning.CostEmergencySupply;
+            }
+        }
+
+        private static ShopOffer RollOffer(int floorNum, int reroll, int slotIdx, ShopOffer avoidA, ShopOffer avoidB)
+        {
+            ShopOffer[] pool = {
+                ShopOffer.Microwave, ShopOffer.Grapple, ShopOffer.Overclock,
+                ShopOffer.CoffeeSpill, ShopOffer.MagnetCart, ShopOffer.WeaponMod,
+                ShopOffer.MobilityMod, ShopOffer.CoffeeRush, ShopOffer.SupplyPack
+            };
+            int seed = Math.Abs(floorNum * 37 + reroll * 19 + slotIdx * 11 + 5);
+            for (int step = 0; step < pool.Length; ++step)
+            {
+                var cand = pool[(seed + step) % pool.Length];
+                if (cand != avoidA && cand != avoidB) return cand;
+            }
+            return ShopOffer.Microwave;
+        }
+
+        private void RerollFloorShop(int floor)
+        {
+            int next = Math.Min(250, rooms[floor].ShopRerolls + 1);
+            rooms[floor].ShopRerolls = (byte)next;
+            int num = rooms[floor].Number;
+            var o0 = RollOffer(num, next, 0, ShopOffer.SupplyPack, ShopOffer.SupplyPack);
+            var o1 = RollOffer(num, next, 1, o0, o0);
+            var o2 = RollOffer(num, next, 2, o0, o1);
+            rooms[floor].ShopOffer0 = o0;
+            rooms[floor].ShopOffer1 = o1;
+            rooms[floor].ShopOffer2 = o2;
+        }
+
+        private void RotateOfferSlot(int floor, int slotIdx)
+        {
+            int next = Math.Min(250, rooms[floor].ShopRerolls + 1);
+            rooms[floor].ShopRerolls = (byte)next;
+            int num = rooms[floor].Number;
+            if (slotIdx == 0)
+                rooms[floor].ShopOffer0 = RollOffer(num, next, 0, rooms[floor].ShopOffer1, rooms[floor].ShopOffer2);
+            else if (slotIdx == 1)
+                rooms[floor].ShopOffer1 = RollOffer(num, next, 1, rooms[floor].ShopOffer0, rooms[floor].ShopOffer2);
+            else
+                rooms[floor].ShopOffer2 = RollOffer(num, next, 2, rooms[floor].ShopOffer0, rooms[floor].ShopOffer1);
+        }
+
+        private void HandleVending(int slot, int floor, KitKeys keys, bool rerollPressed)
         {
             var map = layout.For(floor);
             var pos = people[slot].Position;
             if (pos.DistanceTo(map.Annex.Vending) > AnnexPlan.VendingRadius ||
                 !map.Visible(pos, map.Annex.Vending)) return;
 
-            if ((keys & KitKeys.Shop1) != 0)
+            if (rerollPressed)
             {
-                if (kits[slot].Coins < ShowdownTuning.CostWeaponMod) { Tell(slot, Bulletin.NoCoins); return; }
-                kits[slot].Coins -= ShowdownTuning.CostWeaponMod;
-                bool ownsPan = kits[slot].Weapon == Weapon.Pan || kits[slot].Has(StampBook.Boss);
-                if (ownsPan && !kits[slot].HasMod(ComboMod.RicochetPan))
+                if (kits[slot].Coins < ShowdownTuning.CostReroll) { Tell(slot, Bulletin.NoCoins); return; }
+                kits[slot].Coins -= ShowdownTuning.CostReroll;
+                RerollFloorShop(floor);
+                Tell(slot, Bulletin.ShopReroll);
+                return;
+            }
+
+            int pickIndex = (keys & KitKeys.Shop1) != 0 ? 0 :
+                (keys & KitKeys.Shop2) != 0 ? 1 :
+                (keys & KitKeys.Shop3) != 0 ? 2 : -1;
+            if (pickIndex < 0) return;
+
+            var offer = rooms[floor].Offer(pickIndex);
+            int price = OfferPrice(offer);
+            if (kits[slot].Coins < price) { Tell(slot, Bulletin.NoCoins); return; }
+            kits[slot].Coins -= price;
+
+            switch (offer)
+            {
+                case ShopOffer.WeaponMod:
                 {
-                    kits[slot].Mods |= ComboMod.RicochetPan;
-                    kits[slot].Weapon = Weapon.Pan;
-                    burst[slot] = 0;
-                }
-                else if (!kits[slot].HasMod(ComboMod.StunStapler))
-                {
-                    Gain(slot, StampBook.Gun(Weapon.Stapler));
-                    kits[slot].Weapon = Weapon.Stapler;
-                    burst[slot] = 0;
-                    kits[slot].Mods |= ComboMod.StunStapler;
-                }
-                else if (!kits[slot].HasMod(ComboMod.RicochetPan))
-                {
-                    kits[slot].Mods |= ComboMod.RicochetPan;
-                    if (ownsPan)
+                    bool ownsPan = kits[slot].Weapon == Weapon.Pan || kits[slot].Has(StampBook.Boss);
+                    if (ownsPan && !kits[slot].HasMod(ComboMod.RicochetPan))
                     {
+                        kits[slot].Mods |= ComboMod.RicochetPan;
                         kits[slot].Weapon = Weapon.Pan;
                         burst[slot] = 0;
+                    }
+                    else if (!kits[slot].HasMod(ComboMod.StunStapler))
+                    {
+                        Gain(slot, StampBook.Gun(Weapon.Stapler));
+                        kits[slot].Weapon = Weapon.Stapler;
+                        burst[slot] = 0;
+                        kits[slot].Mods |= ComboMod.StunStapler;
+                    }
+                    else if (!kits[slot].HasMod(ComboMod.RicochetPan))
+                    {
+                        kits[slot].Mods |= ComboMod.RicochetPan;
+                        if (ownsPan)
+                        {
+                            kits[slot].Weapon = Weapon.Pan;
+                            burst[slot] = 0;
+                        }
+                        else
+                        {
+                            kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + 35);
+                            kits[slot].ReadyAt = now;
+                        }
                     }
                     else
                     {
                         kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + 35);
                         kits[slot].ReadyAt = now;
                     }
+                    Tell(slot, Bulletin.BuyMod);
+                    break;
                 }
-                else
+                case ShopOffer.MobilityMod:
+                    if (!kits[slot].HasMod(ComboMod.RocketChair))
+                        kits[slot].Mods |= ComboMod.RocketChair;
+                    else if (!kits[slot].HasMod(ComboMod.JetCart))
+                        kits[slot].Mods |= ComboMod.JetCart;
+                    else
+                    {
+                        kits[slot].RushUntil = Math.Max(kits[slot].RushUntil, now + 400);
+                        kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 400);
+                    }
+                    Tell(slot, Bulletin.BuyMobility);
+                    break;
+                case ShopOffer.SupplyPack:
                 {
-                    kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + 35);
+                    Supply[] pool = { Supply.Bubble, Supply.Coffee, Supply.Remote };
+                    Supply pick = pool[(now + slot + shopBuys[slot]) % pool.Length];
+                    kits[slot].Item = pick;
+                    Gain(slot, 6 + (int)pick);
+                    ClearSlow(slot, -1);
+                    kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 200);
+                    Tell(slot, Bulletin.BuySupply);
+                    CheckAutoCombos(slot);
+                    break;
+                }
+                case ShopOffer.Microwave:
+                    kits[slot].Item = Supply.Microwave;
+                    Tell(slot, Bulletin.BuySupply);
+                    break;
+                case ShopOffer.CoffeeSpill:
+                    kits[slot].Item = Supply.CoffeeSpill;
+                    Tell(slot, Bulletin.BuySupply);
+                    break;
+                case ShopOffer.Grapple:
+                    kits[slot].Item = Supply.Grapple;
+                    Tell(slot, Bulletin.BuySupply);
+                    break;
+                case ShopOffer.Overclock:
+                    kits[slot].WeaponTier = (byte)Math.Min(2, kits[slot].WeaponTier + 1);
+                    kits[slot].Mods |= ComboMod.Overclock;
                     kits[slot].ReadyAt = now;
-                }
-                Tell(slot, Bulletin.BuyMod);
-                RecordShopPurchase(slot);
-                return;
+                    AwardCoins(slot, 0, 35);
+                    Tell(slot, Bulletin.WeaponOverclock);
+                    break;
+                case ShopOffer.MagnetCart:
+                    kits[slot].Mods |= ComboMod.MagnetCart;
+                    kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 260);
+                    AwardCoins(slot, 0, 30);
+                    Tell(slot, Bulletin.BuyMobility);
+                    break;
+                case ShopOffer.CoffeeRush:
+                    for (int i = 0; i < kits.Length; ++i)
+                    {
+                        if (!On(i, floor)) continue;
+                        ClearSlow(i, slot);
+                        kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 380);
+                        kits[i].GuardUntil = Math.Max(kits[i].GuardUntil, now + 300);
+                    }
+                    AwardCoins(slot, 0, 25);
+                    Tell(slot, Bulletin.Rush);
+                    break;
             }
-
-            if ((keys & KitKeys.Shop2) != 0)
-            {
-                if (kits[slot].Coins < ShowdownTuning.CostMobilityMod) { Tell(slot, Bulletin.NoCoins); return; }
-                kits[slot].Coins -= ShowdownTuning.CostMobilityMod;
-                if (!kits[slot].HasMod(ComboMod.RocketChair))
-                    kits[slot].Mods |= ComboMod.RocketChair;
-                else if (!kits[slot].HasMod(ComboMod.JetCart))
-                    kits[slot].Mods |= ComboMod.JetCart;
-                else
-                {
-                    kits[slot].RushUntil = Math.Max(kits[slot].RushUntil, now + 400);
-                    kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 400);
-                }
-                Tell(slot, Bulletin.BuyMobility);
-                RecordShopPurchase(slot);
-                return;
-            }
-
-            if ((keys & KitKeys.Shop3) != 0)
-            {
-                if (kits[slot].Coins < ShowdownTuning.CostEmergencySupply) { Tell(slot, Bulletin.NoCoins); return; }
-                kits[slot].Coins -= ShowdownTuning.CostEmergencySupply;
-                Supply[] pool = { Supply.Bubble, Supply.Coffee, Supply.Remote };
-                Supply pick = pool[(now + slot + shopBuys[slot]) % pool.Length];
-                kits[slot].Item = pick;
-                Gain(slot, 6 + (int)pick);
-                ClearSlow(slot, -1);
-                kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 200);
-                Tell(slot, Bulletin.BuySupply);
-                CheckAutoCombos(slot);
-                RecordShopPurchase(slot);
-            }
+            // Keep first 3 classic offers intact on initial un-rerolled shelf so classic combos stay predictable,
+            // and rotate roguelite shelves on subsequent buys/rerolls!
+            if (rooms[floor].ShopRerolls > 0 || (int)offer > 2)
+                RotateOfferSlot(floor, pickIndex);
+            RecordShopPurchase(slot);
         }
 
         private void RecordShopPurchase(int slot)

@@ -53,6 +53,7 @@ namespace OffDuty.Desktop
             switch (number)
             {
                 case 1: return "Parking";
+                case 2: return "Warehouse";
                 case 3: return "Canteen";
                 case 8: return "Mailroom";
                 case 12: return "Nap Lounge";
@@ -77,6 +78,7 @@ namespace OffDuty.Desktop
             switch (number)
             {
                 case 1: return "DRIFT & CHARGE";
+                case 2: return "FORKLIFT & BELTS";
                 case 3: return "NIGHT SNACK BAR";
                 case 8: return "RETURN TO SENDER";
                 case 12: return "DO NOT DISTURB";
@@ -93,13 +95,14 @@ namespace OffDuty.Desktop
         {
             if (!IsEn)
             {
-                return number == 1 ? "车库值班室" : number == 3 ? "后厨储藏间" : number == 8 ? "退件仓库" :
+                return number == 1 ? "车库值班室" : number == 2 ? "叉车总控室" : number == 3 ? "后厨储藏间" : number == 8 ? "退件仓库" :
                     number == 12 ? "枕头备品间" : number == 16 ? "资料室" : number == 23 ? "器材间" :
                     number == 28 ? "中庭VIP金库" : number == 38 ? "花房工具间" : number == 50 ? "总裁保险柜" : "暗室";
             }
             switch (number)
             {
                 case 1: return "GARAGE BOOTH";
+                case 2: return "FREIGHT CONTROL";
                 case 3: return "PANTRY VAULT";
                 case 8: return "LOST PARCELS";
                 case 12: return "PILLOW CLOSET";
@@ -158,6 +161,8 @@ namespace OffDuty.Desktop
                 case Trait.Lost: return "Lost Soul";
                 case Trait.Shy: return "Box Hider";
                 case Trait.Slacker: return "Slacker";
+                case Trait.Workaholic: return "Workaholic";
+                case Trait.Clinger: return "Desk Clinger";
                 default: return "";
             }
         }
@@ -172,6 +177,8 @@ namespace OffDuty.Desktop
                 case Trait.Lost: return "Wanders wrong lift";
                 case Trait.Shy: return "Hides near Boss";
                 case Trait.Slacker: return "Fakes work near Boss";
+                case Trait.Workaholic: return "Bolts back for PPT";
+                case Trait.Clinger: return "Clings to desks";
                 default: return "";
             }
         }
@@ -203,13 +210,22 @@ namespace OffDuty.Desktop
 
         internal static string ToolShort(Supply s)
         {
-            if (!IsEn) return s == Supply.None ? "" : StampBook.Title(6 + (int)s);
+            if (!IsEn)
+            {
+                if (s == Supply.Microwave) return "微波炉";
+                if (s == Supply.CoffeeSpill) return "咖啡渍";
+                if (s == Supply.Grapple) return "抓钩";
+                return s == Supply.None ? "" : StampBook.Title(6 + (int)s);
+            }
             switch (s)
             {
                 case Supply.Tape: return "Tape";
                 case Supply.Bubble: return "Shield";
                 case Supply.Remote: return "Remote";
                 case Supply.Coffee: return "Coffee";
+                case Supply.Microwave: return "Microwave";
+                case Supply.CoffeeSpill: return "Spill";
+                case Supply.Grapple: return "Grapple";
                 default: return "";
             }
         }
@@ -222,6 +238,56 @@ namespace OffDuty.Desktop
                 case ComboMod.RicochetPan: return T("BOUNCE", "弹锅");
                 case ComboMod.RocketChair: return T("ROCKET", "火箭");
                 case ComboMod.JetCart: return T("JET", "喷车");
+                case ComboMod.Overclock: return T("OC+", "超频");
+                case ComboMod.MagnetCart: return T("MAG", "磁吸");
+                default: return "";
+            }
+        }
+
+        internal static string ShopOfferName(ShopOffer offer)
+        {
+            switch (offer)
+            {
+                case ShopOffer.WeaponMod: return T("Weapon Mod", "武器改装");
+                case ShopOffer.MobilityMod: return T("Mobility Mod", "滑椅·推车改装");
+                case ShopOffer.SupplyPack: return T("Supply Pack", "应急大补给");
+                case ShopOffer.Microwave: return T("Boom Microwave", "过载微波炉");
+                case ShopOffer.CoffeeSpill: return T("Coffee Spill", "湿滑咖啡渍");
+                case ShopOffer.Grapple: return T("Badge Grapple", "工牌抓钩");
+                case ShopOffer.Overclock: return T("Weapon Lv+", "武器超频升阶");
+                case ShopOffer.MagnetCart: return T("Magnet Cart", "磁吸推车套件");
+                case ShopOffer.CoffeeRush: return T("Team Rush!", "全员咖啡狂飙");
+                default: return T("Supply", "补给");
+            }
+        }
+
+        internal static string AwardTitle(AwardKind kind)
+        {
+            switch (kind)
+            {
+                case AwardKind.CeoSlayer: return T("CEO MECH SLAYER", "终极总裁终结者");
+                case AwardKind.OffDutyGod: return T("SSS OFF-DUTY GOD", "SSS 摸鱼之神");
+                case AwardKind.MicrowaveMenace: return T("MICROWAVE MENACE", "职场爆破狂魔");
+                case AwardKind.AlleyOopMvp: return T("ALLEY-OOP MVP", "空中抛接灌篮王");
+                case AwardKind.FriendlyHazard: return T("FRIENDLY FIRE HAZARD", "最佳友尽内鬼");
+                case AwardKind.ForkliftFury: return T("FORKLIFT FURY", "仓库叉车战神");
+                case AwardKind.BossBaitMaster: return T("PTO BAIT MASTER", "骗假影帝");
+                case AwardKind.RicochetLegend: return T("GOLDEN PAN LEGEND", "甩锅连弹大师");
+                case AwardKind.DriftKing: return T("DRIFT KING", "推车秋名山车神");
+                default: return T("PUNCTUAL PRO", "准点下班达人");
+            }
+        }
+
+        internal static string EmoteText(EmoteKind kind)
+        {
+            switch (kind)
+            {
+                case EmoteKind.Help: return T("HELP!", "救命！");
+                case EmoteKind.Catch: return T("CATCH!", "接住！");
+                case EmoteKind.Boss: return T("BOSS!", "老板来了！");
+                case EmoteKind.Sorry: return T("SORRY!", "误伤抱歉！");
+                case EmoteKind.GoLift: return T("GO LIFT!", "进电梯！");
+                case EmoteKind.Nice: return T("NICE!", "干得漂亮！");
                 default: return "";
             }
         }
@@ -234,6 +300,9 @@ namespace OffDuty.Desktop
                 case BigEventKind.TeamBuilding: return "TEAM BUILDING";
                 case BigEventKind.FireDrill: return "FIRE DRILL";
                 case BigEventKind.YearEndAudit: return "YEAR-END AUDIT";
+                case BigEventKind.Blackout: return "POWER BLACKOUT";
+                case BigEventKind.SprinklerFlood: return "SPRINKLER ICE";
+                case BigEventKind.DeliveryStorm: return "LOOT DROP STORM";
                 default: return "";
             }
         }
@@ -245,7 +314,36 @@ namespace OffDuty.Desktop
                 case BigEventKind.TeamBuilding: return T("1.5x Coins + Speed", "1.5×币 · 加速");
                 case BigEventKind.FireDrill: return T("Fast Lifts · Rivals Flee", "极速换层 · 反派乱窜");
                 case BigEventKind.YearEndAudit: return T("KPI Director Incoming!", "KPI 总监空降查岗！");
+                case BigEventKind.Blackout: return T("Flashlight Mode · +50% Style", "手电摸黑 · 花式分+50%");
+                case BigEventKind.SprinklerFlood: return T("Slippery Ice Floor!", "全地板冰面漂移！");
+                case BigEventKind.DeliveryStorm: return T("Crates Bonk Rivals + Loot!", "空投砸反派 · 碰箱领神器");
                 default: return "";
+            }
+        }
+
+        internal static string BossArchetypeName(BossKind kind)
+        {
+            switch (kind)
+            {
+                case BossKind.SecurityChief: return T("Security Chief", "保安拖车队长");
+                case BossKind.HeadChef: return T("Executive Chef", "大锅饭总厨");
+                case BossKind.StreamProducer: return T("Hype Producer", "带货运营总监");
+                case BossKind.KpiAuditor: return T("KPI Auditor", "KPI 激光审计官");
+                case BossKind.CeoMech: return T("OVERTIME CEO MECH", "终极加班总裁机甲");
+                default: return RoleName(Role.Boss);
+            }
+        }
+
+        internal static string CampaignStageName(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return T("Stage 1 · B2 Warehouse", "第1关 · B2 地下仓库");
+                case 2: return T("Stage 2 · Pantry Run", "第2关 · 食堂与后勤");
+                case 3: return T("Stage 3 · Live Broadcast", "第3关 · 会议与直播间");
+                case 4: return T("Stage 4 · Sky Atrium", "第4关 · 中庭高空审计");
+                case 5: return T("Stage 5 · 50F CEO Finale", "第5关 · 50F 总裁终局战");
+                default: return T("Friday Escape", "周五逃离大厦");
             }
         }
 
@@ -260,6 +358,7 @@ namespace OffDuty.Desktop
             switch (number)
             {
                 case 1: return "DRIFT PAD";
+                case 2: return "FORKLIFT TURBO";
                 case 3: return "SNACK BELT";
                 case 8: return "RETURN CHUTE";
                 case 12: return "NAP MOON";
@@ -434,6 +533,13 @@ namespace OffDuty.Desktop
                 case HighlightKind.RelayHero: return "Highlight: Clutch chair relay catch (" + count + "x)";
                 case HighlightKind.Crossfire: return "Highlight: Rivals friendly-fired " + count + "x";
                 case HighlightKind.Shopaholic: return "Highlight: Vending machine spree (" + count + " buys)";
+                case HighlightKind.AlleyOop: return "Highlight: Air-toss Alley-Oop catch (" + count + "x)!";
+                case HighlightKind.MicrowaveBlast: return "Highlight: Overloaded Microwave blasted " + count + " rivals!";
+                case HighlightKind.GrappleSave: return "Highlight: Clutch Badge Grapple pull (" + count + "x)!";
+                case HighlightKind.FriendlyChaos: return "Highlight: Friendly-fire slapstick chaos (" + count + "x)!";
+                case HighlightKind.StyleGod: return "Highlight: Reached SSS OFF DUTY GOD rank!";
+                case HighlightKind.CeoDefeated: return "Highlight: Defeated the 50F Overtime CEO Mech!";
+                case HighlightKind.ForkliftKo: return "Highlight: Rammed rivals with the B2 Turbo Forklift!";
                 default: return "";
             }
         }
@@ -513,6 +619,28 @@ namespace OffDuty.Desktop
                 case Bulletin.AuditLaser: return "Hit by KPI laser!";
                 case Bulletin.AuditWave: return "Hit by KPI audit wave!";
                 case Bulletin.Taped: return "Taped! Rival frozen in place";
+                case Bulletin.ThrowMicrowave: return "Microwave armed — STAND BACK! (2.3s)";
+                case Bulletin.MicrowaveBoom: return "DING!! Microwave blasted the room!";
+                case Bulletin.SpillPlaced: return "Hot Coffee Spill splashed — watch your step!";
+                case Bulletin.Slipped: return "WHOA! Slipped on hot coffee!";
+                case Bulletin.GrappleYank: return "YOINK! Badge Grapple pull!";
+                case Bulletin.AlleyOop: return "ALLEY-OOP! Clean mid-air catch (+60 Coins)";
+                case Bulletin.FriendlyBlast: return "FRIENDLY CHAOS! Watch the blast zone!";
+                case Bulletin.ShopReroll: return "Vending shelf restocked!";
+                case Bulletin.WeaponOverclock: return "WEAPON OVERCLOCK! +1 DMG & faster fire";
+                case Bulletin.EmotePing: return EmoteText(k.Emote);
+                case Bulletin.StyleUp: return "STYLE UP! Rank " + StaffKit.StyleGradeName(k.StyleGrade()) + " (x" + k.StyleMultiplier().ToString("0.00") + " Coins)";
+                case Bulletin.CoworkerToss: return "AIR TOSS! Catch on the other side!";
+                case Bulletin.EventBlackout: return "POWER BLACKOUT! Flashlight on · +50% Style!";
+                case Bulletin.EventSprinkler: return "SPRINKLER FLOOD! Entire floor is slippery ice!";
+                case Bulletin.EventDelivery: return "LOOT DROP STORM! Grab crates for chaos gear!";
+                case Bulletin.ForkliftRam: return "TURBO FORKLIFT! Watch the central lane!";
+                case Bulletin.CrateLoot: return "MYSTERY CRATE! Equipped Chaos Gadget +35 Coins";
+                case Bulletin.CeoPhase2: return "CEO PHASE 2! Rotor overdrive + Microwave toss!";
+                case Bulletin.CeoPhase3: return "CEO PHASE 3! GOLDEN OVERDRIVE — FINISH HIM!";
+                case Bulletin.CeoDown: return "CEO DEFEATED!! +400 Coins · Chopper Ready!";
+                case Bulletin.WorkaholicBolt: return "Workaholic ran back to save PPT! Catch them!";
+                case Bulletin.ClingerPop: return "Popped Desk Clinger loose! +25 Coins";
                 default: return "";
             }
         }
@@ -591,6 +719,28 @@ namespace OffDuty.Desktop
                 case Bulletin.AuditLaser: return "被 KPI 激光扫中！";
                 case Bulletin.AuditWave: return "被审计冲击波命中！";
                 case Bulletin.Taped: return "胶带定身命中！";
+                case Bulletin.ThrowMicrowave: return "过载微波炉已扔出——快闪开！(2.3秒)";
+                case Bulletin.MicrowaveBoom: return "叮！！过载微波炉掀翻全场！";
+                case Bulletin.SpillPlaced: return "湿滑咖啡渍已泼洒——小心打滑！";
+                case Bulletin.Slipped: return "哎呀！踩中咖啡渍打滑了！";
+                case Bulletin.GrappleYank: return "咻！工牌抓钩隔空拉回！";
+                case Bulletin.AlleyOop: return "空中接力！丝滑抛接成功（+60币）";
+                case Bulletin.FriendlyBlast: return "友军整活！误伤起飞！";
+                case Bulletin.ShopReroll: return "售货机已刷新货架！";
+                case Bulletin.WeaponOverclock: return "武器超频升级！伤害+1 射速提升";
+                case Bulletin.EmotePing: return EmoteText(k.Emote);
+                case Bulletin.StyleUp: return "花式评级提升！当前 " + StaffKit.StyleGradeName(k.StyleGrade()) + "（×" + k.StyleMultiplier().ToString("0.00") + " 币）";
+                case Bulletin.CoworkerToss: return "高抛同事！对面队友快接住！";
+                case Bulletin.EventBlackout: return "全楼跳闸大停电！手电开启 · 花式分+50%";
+                case Bulletin.EventSprinkler: return "消防喷淋爆管！全地板变成超滑冰面！";
+                case Bulletin.EventDelivery: return "加班外卖盲盒雨！快去捡高危道具！";
+                case Bulletin.ForkliftRam: return "暴走叉车加速冲锋！小心中路！";
+                case Bulletin.CrateLoot: return "捡到空投盲盒！获得整活神器 +35 币";
+                case Bulletin.CeoPhase2: return "总裁二阶段！旋翼狂风 + 扔出过载微波炉！";
+                case Bulletin.CeoPhase3: return "总裁三阶段！黄金暴走激光模式——干翻他！";
+                case Bulletin.CeoDown: return "终极总裁已击倒！！+400 币 · 直升机已就位！";
+                case Bulletin.WorkaholicBolt: return "死忠卷王逃回工位改 PPT 了！快追！";
+                case Bulletin.ClingerPop: return "成功拔下抱柱社恐！+25 币";
                 default: return "";
             }
         }

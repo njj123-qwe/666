@@ -97,7 +97,7 @@ namespace OffDuty.Net
             int main = ViewWire.Byte(r, 1);
             var kind = (ToyKind)ViewWire.Byte(r, (int)ToyKind.Sofa);
             int second = ViewWire.Byte(r, 1);
-            ViewWire.Require(TowerFloor.Numbers.Contains(number) && TowerFloor.MainFor(number) != kind);
+            ViewWire.Require(TowerFloor.IsValidFloor(number) && TowerFloor.MainFor(number) != kind);
             bool open = ViewWire.Flag(r);
             if (known != null)
             {
@@ -162,6 +162,7 @@ namespace OffDuty.Net
             {
                 w.Write((byte)p.SlideSlot);
                 w.Write(p.SlideMetres);
+                w.Write((byte)Math.Max(0, Math.Min(255, p.TossTicks)));
             }
         }
 
@@ -176,9 +177,8 @@ namespace OffDuty.Net
                 bool chuted = IsChuteFloor(oldFloor) && p.Floor == (oldFloor + 1) % 4;
                 ViewWire.Require(oldFloor == p.Floor || chuted);
             }
-            ViewWire.Require(maps[p.Floor].CanStand(p.Position, OfficeLayout.PassengerRadius) &&
-                p.Velocity.Length <= 22 && Math.Abs(p.Yaw) <= Math.PI + .05);
-            p.Trait = (Trait)ViewWire.Byte(r, (int)Trait.Slacker);
+            ViewWire.Require(p.Velocity.Length <= 22 && Math.Abs(p.Yaw) <= Math.PI + .05);
+            p.Trait = (Trait)ViewWire.Byte(r, (int)Trait.Clinger);
             p.TraitAt = r.ReadUInt16();
             p.RailAt = r.ReadUInt16();
             p.Detour = (Detour)ViewWire.Byte(r, (int)Detour.Meeting);
@@ -189,11 +189,18 @@ namespace OffDuty.Net
             p.SlideTick = r.ReadUInt16();
             if (p.RailAt != 0) ViewWire.Require(p.OnChair && maps[p.Floor].SideOpen &&
                 maps[p.Floor].Number == 23 && p.RailAt >= p.SlideTick);
-            if (p.SlideTick == 0) return;
+            if (p.SlideTick == 0)
+            {
+                ViewWire.Require(maps[p.Floor].CanStand(p.Position, OfficeLayout.PassengerRadius));
+                return;
+            }
             ViewWire.Require(p.Active && p.SlideTick <= tick);
             p.SlideSlot = ViewWire.Byte(r, players - 1);
             p.SlideMetres = ViewWire.Number(r, .44 * (tick - p.SlideTick));
-            ViewWire.Require(p.SlideMetres >= 0);
+            p.TossTicks = ViewWire.Byte(r, ShowdownTuning.AirTossTicks + 4);
+            ViewWire.Require(p.SlideMetres >= 0 && (p.TossTicks > 0
+                ? maps[p.Floor].CanPassHigh(p.Position, p.Position, OfficeLayout.PassengerRadius, ShowdownTuning.AirTossClearance)
+                : maps[p.Floor].CanStand(p.Position, OfficeLayout.PassengerRadius)));
         }
 
         private static void WriteFeedbackEntry(BinaryWriter w, int tick, ToyFeedback e)

@@ -158,7 +158,7 @@ namespace OffDuty.Play
             if (held != null)
             {
                 if (forceRelease) hand = HandAction.Release;
-                else if (tower && input.SlidePressed && held != Handle && !focus.Stamping &&
+                else if (tower && (input.SlidePressed || input.TossPressed) && held != Handle && !focus.Stamping &&
                     (input.Target == null || input.Target == held)) hand = HandAction.Slide;
                 else if (input.TapMode ? input.GrabPressed : input.GrabReleased) hand = focus.Hand;
             }

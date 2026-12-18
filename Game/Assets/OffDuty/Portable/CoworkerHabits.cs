@@ -58,10 +58,14 @@ namespace OffDuty.Play
             var random = new Random(10513 + mix * 15739 + floor * 37409);
             var main = (Trait)Choose(ref personalities, 5, random.Next());
             int extras = 31 ^ (1 << ((int)main - 1));
+            bool chaosTraits = campaignStage > 0 || rooms[floor].Number == 2 || rooms[floor].Number == 50 || isExplore;
             for (int i = 0; i < riders.Length; ++i)
             {
                 if (riders[i].Floor != floor) continue;
-                riders[i].Trait = i < 4 ? main : (Trait)Choose(ref extras, 5, random.Next());
+                if (chaosTraits && i >= 1 && (i + floor) % 2 == 1)
+                    riders[i].Trait = (i % 2 == 1) ? Trait.Workaholic : Trait.Clinger;
+                else
+                    riders[i].Trait = i < 4 ? main : (Trait)Choose(ref extras, 5, random.Next());
                 detours[i] = new Pursuit();
             }
             room.Left = Hire((Role)Choose(ref entourage, 6, random.Next()), false);
@@ -148,13 +152,20 @@ namespace OffDuty.Play
                     continue;
                 }
                 int by = Reach.Owner(state, r.Id, active);
-                if (by < 0 || r.Trait != Trait.Lost || r.Position.Y < 5.85 || !On(by, r.Floor) ||
+                if (by < 0 || (r.Trait != Trait.Lost && r.Trait != Trait.Workaholic) || r.Position.Y < 5.85 || !On(by, r.Floor) ||
                     kits[by].RailAt > 0 || r.TraitAt > 0 && now - r.TraitAt < 248) continue;
-                // A short wrong turn only. No floor change, no theft from a lift,
-                // no override of a catch, a chair shot, a phone or the remote.
+                // A short wrong turn or Workaholic sprint back to desk to save PPT!
                 riders[i].TraitAt = now;
-                Divert(i, Detour.WrongLift, layout.For(r.Floor).BlueArrival, 78);
-                Tell(by, Bulletin.Confused);
+                if (r.Trait == Trait.Workaholic)
+                {
+                    Divert(i, Detour.WrongLift, layout.For(r.Floor).Stations[Math.Min(i, layout.For(r.Floor).Stations.Count - 1)], 95);
+                    Tell(by, Bulletin.WorkaholicBolt);
+                }
+                else
+                {
+                    Divert(i, Detour.WrongLift, layout.For(r.Floor).BlueArrival, 78);
+                    Tell(by, Bulletin.Confused);
+                }
             }
             if (next.Finished)
                 for (int i = 0; i < kits.Length; ++i) kits[i].RailAt = 0;

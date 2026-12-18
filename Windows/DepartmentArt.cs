@@ -14,6 +14,7 @@ namespace OffDuty.Desktop
         private const double Pi=Math.PI;
         private static readonly DepartmentArt[] Directory={
             new DepartmentArt(1,"地下停车场","限高两米二 · 漂移充电",0xe69e24,0x1e2c3a,0x58e9ff,0x556470),
+            new DepartmentArt(2,"地下物流仓库","叉车避让 · 双向传送带",0xe08420,0x1e2833,0x72f0ff,0x5b646d),
             new DepartmentArt(3,"深夜食堂","最后一笼留给早班",0xf17729,0x972d1c,0xffad38,0xa8735b),
             new DepartmentArt(8,"快递部","本人拒收",0xffbc22,0x1d344e,0xffca55,0x586884),
             new DepartmentArt(12,"午休中心","请勿叫醒闹钟",0x7164bb,0x312554,0xffb584,0x524887),
@@ -28,7 +29,7 @@ namespace OffDuty.Desktop
         {
             Number=number;
             Name=name;
-            Code=number==1?"B1":number.ToString("00")+"F";
+            Code=number==1?"B1":number==2?"B2":number.ToString("00")+"F";
             Title=Code+"  "+Name;
             Aside=aside;
             Color=color;
@@ -62,6 +63,7 @@ namespace OffDuty.Desktop
             switch(map.Number)
             {
                 case 1: art.ParkingBuggy(stand,hero,b); break;
+                case 2: art.ParkingBuggy(stand,hero,b); break;
                 case 3: art.SteamKitchen(stand,hero,b); break;
                 case 8: art.SortingGate(stand,hero,b); break;
                 case 12: art.MoonBed(stand,hero,b); break;
@@ -84,6 +86,7 @@ namespace OffDuty.Desktop
             switch(map.Number)
             {
                 case 1: ParkingBeacon(hero,tick); break;
+                case 2: ParkingBeacon(hero,tick); break;
                 case 3: Steam(hero,tick); break;
                 case 8: Scanner(hero,tick); break;
                 case 12: Mobile(hero,tick); break;

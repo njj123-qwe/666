@@ -186,6 +186,7 @@ namespace OffDuty.Desktop
             if(scene.DirectorFloor==floor && scene.Director.Maximum>0)
                 Threat(map,scene.Director,true,tick,reduced,0,true);
             DrawShotEffects(scene,floor,tick,reduced);
+            DrawChaosProps(scene,floor,tick,reduced);
             Burst(d.Effect,d.EffectAt,tick,0xffe684,reduced);
             Burst(d.Impact,d.ImpactAt,tick,0xff753d,reduced);
             if(viewer>=0 && viewer<scene.Count && scene.Kit(viewer).Item==Supply.Tape)

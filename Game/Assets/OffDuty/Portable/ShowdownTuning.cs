@@ -84,6 +84,35 @@ namespace OffDuty.Play
         internal const int EventAuditTicks = (int)(35.0 * Round.TicksPerSecond + 0.5);        // 1750 ticks
         internal const int DirectorBaseHealth = 8;
         internal const double AuditWaveRadius = 3.2;
+
+        // 0.95 P0 Chaos Physics, High-Risk Gadgets, Air-Toss, Style Rank & Roguelite Shop tuning.
+        internal const int CostReroll = 20;
+        internal const int CostMicrowave = 55;
+        internal const int CostCoffeeSpill = 40;
+        internal const int CostGrapple = 50;
+        internal const int CostOverclock = 90;
+        internal const int CostMagnetCart = 75;
+        internal const int CostCoffeeRush = 45;
+        internal const int MicrowaveFuseTicks = (int)(2.30 * Round.TicksPerSecond + 0.5);     // 115 ticks
+        internal const int MicrowaveWaveTicks = (int)(0.44 * Round.TicksPerSecond + 0.5);     // 22 ticks
+        internal const double MicrowaveBlastRadius = 4.8;
+        internal const double MicrowaveFriendlyRadius = 4.4;
+        internal const int MicrowaveDamage = 4;
+        internal const int MicrowaveBossDamage = 3;
+        internal const int CoffeeSpillDurationTicks = (int)(16.0 * Round.TicksPerSecond + 0.5); // 800 ticks
+        internal const double CoffeeSpillRadius = 2.3;
+        internal const int SlipDurationTicks = (int)(1.70 * Round.TicksPerSecond + 0.5);      // 85 ticks
+        internal const int TumbleBlastTicks = (int)(0.76 * Round.TicksPerSecond + 0.5);       // 38 ticks
+        internal const int TumbleSealTicks = (int)(0.40 * Round.TicksPerSecond + 0.5);        // 20 ticks
+        internal const double GrappleRange = 11.5;
+        internal const int GrappleBeamTicks = (int)(0.36 * Round.TicksPerSecond + 0.5);       // 18 ticks
+        internal const int AirTossTicks = (int)(0.52 * Round.TicksPerSecond + 0.5);           // 26 ticks
+        internal const double AirTossSpeed = 11.4;
+        internal const double AirTossClearance = 1.50;
+        internal const int EmoteDurationTicks = (int)(2.80 * Round.TicksPerSecond + 0.5);     // 140 ticks
+        internal const int CoinAlleyOop = 60;
+        internal const int CoinMicrowaveMulti = 45;
+        internal const double MagnetCartRadius = 2.45;
     }
 
     // Shared planar hit-volume queries used by boss/snitch attacks, crossfire, and projectiles.

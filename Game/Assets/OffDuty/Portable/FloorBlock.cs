@@ -5,7 +5,7 @@ namespace OffDuty.Play
     public enum BlockKind
     {
         Wall, Island, LiftWall, Tea, Workstation, Print, Meeting, Delivery,
-        BlueLift, Wax, Toy, Landmark, Partition, Cabinet, Counter, Rack, Pod, Bench, Stage, Planter, Archive, Crate
+        BlueLift, Wax, Toy, Landmark, Partition, Cabinet, Counter, Rack, Pod, Bench, Stage, Planter, Archive, Crate, VoidGap
     }
 
     // Axis-aligned footprint. Only entries in FloorMap.Blocks are solid.

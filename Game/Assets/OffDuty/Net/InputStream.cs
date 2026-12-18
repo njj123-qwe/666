@@ -113,6 +113,9 @@ namespace OffDuty.Net
             second.PitchDelta = Math.Max(-2 * Math.PI, Math.Min(2 * Math.PI, first.PitchDelta + second.PitchDelta));
             second.LiftPressed |= first.LiftPressed;
             second.SlidePressed |= first.SlidePressed;
+            second.TossPressed |= first.TossPressed;
+            second.RerollPressed |= first.RerollPressed;
+            if (second.Emote == EmoteKind.None) second.Emote = first.Emote;
             second.Kit |= first.Kit;
             if (!second.GrabPressed && !second.GrabReleased)
             {

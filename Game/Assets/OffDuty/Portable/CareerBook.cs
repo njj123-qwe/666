@@ -69,6 +69,7 @@ namespace OffDuty.Play
         public int EquippedTitle { get; private set; }
         public int VisitedFloorsMask { get; private set; }
         public int DiscoveredModsMask { get; private set; }
+        public int CampaignClearedMask { get; private set; }
         public bool Unsaved { get; private set; }
 
         internal CareerBook(PlayerFiles files)
@@ -87,14 +88,27 @@ namespace OffDuty.Play
             EquippedTitle = -1;
             VisitedFloorsMask = 0;
             DiscoveredModsMask = 0;
+            CampaignClearedMask = 0;
         }
 
         public static int FloorBit(int floorNumber)
         {
+            if (floorNumber == 2) return 9;
             var list = TowerFloor.Numbers;
             for (int i = 0; i < list.Count; ++i)
                 if (list[i] == floorNumber) return i;
             return -1;
+        }
+
+        public int CampaignClearedCount() { return PopCount(CampaignClearedMask & 31); }
+
+        public bool RecordCampaignClear(int stage)
+        {
+            if (stage < 1 || stage > 5) return false;
+            int bit = 1 << (stage - 1);
+            if ((CampaignClearedMask & bit) != 0) return true;
+            CampaignClearedMask |= bit;
+            return Save();
         }
 
         public GloveSkin ActiveSkin()
@@ -125,7 +139,7 @@ namespace OffDuty.Play
             if (delivered < 0) delivered = 0;
             if (approvals < 0) approvals = 0;
             if (directorsDown < 0) directorsDown = 0;
-            int validFloors = (1 << TowerFloor.Numbers.Count) - 1;
+            int validFloors = (1 << (TowerFloor.Numbers.Count + 1)) - 1;
             int beforeL = LifetimeCoins, beforeD = TotalDelivered, beforeA = TotalApprovals,
                 beforeDir = TotalDirectors, beforeF = VisitedFloorsMask, beforeM = DiscoveredModsMask;
             LifetimeCoins = Math.Min(9999999, LifetimeCoins + earnedCoins);
@@ -133,7 +147,7 @@ namespace OffDuty.Play
             TotalApprovals = Math.Min(999999, TotalApprovals + approvals);
             TotalDirectors = Math.Min(999999, TotalDirectors + directorsDown);
             VisitedFloorsMask |= visitedFloorNumbersMask & validFloors;
-            DiscoveredModsMask |= modsMask & 15;
+            DiscoveredModsMask |= modsMask & 63;
             if (LifetimeCoins == beforeL && TotalDelivered == beforeD && TotalApprovals == beforeA &&
                 TotalDirectors == beforeDir && VisitedFloorsMask == beforeF && DiscoveredModsMask == beforeM)
                 return true;
@@ -208,24 +222,24 @@ namespace OffDuty.Play
         private string Encode()
         {
             string body = string.Format(CultureInfo.InvariantCulture,
-                "career1|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}|{10}",
+                "career2|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}|{10}|{11}",
                 LifetimeCoins, SpentCoins, TotalDelivered, TotalApprovals, TotalDirectors,
                 UnlockedSkinsMask, EquippedSkin, UnlockedTitlesMask, EquippedTitle,
-                VisitedFloorsMask, DiscoveredModsMask);
+                VisitedFloorsMask, DiscoveredModsMask, CampaignClearedMask);
             return body + "|" + Hash(body) + "\n";
         }
 
         private static bool IsValid(string text)
         {
-            int a, b, c, d, e, f, g, h, i, j, k;
-            return Parse(text, out a, out b, out c, out d, out e, out f, out g, out h, out i, out j, out k);
+            int a, b, c, d, e, f, g, h, i, j, k, m;
+            return Parse(text, out a, out b, out c, out d, out e, out f, out g, out h, out i, out j, out k, out m);
         }
 
         private bool TryDecode(string text)
         {
-            int life, spent, del, app, dir, skins, eqSkin, titles, eqTitle, floors, mods;
+            int life, spent, del, app, dir, skins, eqSkin, titles, eqTitle, floors, mods, camp;
             if (!Parse(text, out life, out spent, out del, out app, out dir,
-                out skins, out eqSkin, out titles, out eqTitle, out floors, out mods)) return false;
+                out skins, out eqSkin, out titles, out eqTitle, out floors, out mods, out camp)) return false;
             LifetimeCoins = life;
             SpentCoins = spent;
             TotalDelivered = del;
@@ -237,19 +251,23 @@ namespace OffDuty.Play
             EquippedTitle = eqTitle;
             VisitedFloorsMask = floors;
             DiscoveredModsMask = mods;
+            CampaignClearedMask = camp & 31;
             return true;
         }
 
         private static bool Parse(string text, out int life, out int spent, out int del, out int app, out int dir,
-            out int skins, out int eqSkin, out int titles, out int eqTitle, out int floors, out int mods)
+            out int skins, out int eqSkin, out int titles, out int eqTitle, out int floors, out int mods, out int camp)
         {
-            life = spent = del = app = dir = skins = eqSkin = titles = eqTitle = floors = mods = 0;
+            life = spent = del = app = dir = skins = eqSkin = titles = eqTitle = floors = mods = camp = 0;
             if (string.IsNullOrEmpty(text)) return false;
             string trimmed = text.Trim();
             string[] parts = trimmed.Split('|');
-            if (parts.Length != 13 || parts[0] != "career1" || parts[12].Length != 64) return false;
-            string body = string.Join("|", parts, 0, 12);
-            if (!string.Equals(Hash(body), parts[12], StringComparison.Ordinal)) return false;
+            bool v1 = parts.Length == 13 && parts[0] == "career1" && parts[12].Length == 64;
+            bool v2 = parts.Length == 14 && parts[0] == "career2" && parts[13].Length == 64;
+            if (!v1 && !v2) return false;
+            int hashIdx = v2 ? 13 : 12;
+            string body = string.Join("|", parts, 0, hashIdx);
+            if (!string.Equals(Hash(body), parts[hashIdx], StringComparison.Ordinal)) return false;
             var inv = CultureInfo.InvariantCulture;
             if (!int.TryParse(parts[1], NumberStyles.Integer, inv, out life) || life < 0 ||
                 !int.TryParse(parts[2], NumberStyles.Integer, inv, out spent) || spent < 0 || spent > life ||
@@ -262,6 +280,8 @@ namespace OffDuty.Play
                 !int.TryParse(parts[9], NumberStyles.Integer, inv, out eqTitle) || eqTitle < -1 || eqTitle >= Titles.Length ||
                 !int.TryParse(parts[10], NumberStyles.Integer, inv, out floors) || floors < 0 ||
                 !int.TryParse(parts[11], NumberStyles.Integer, inv, out mods) || mods < 0)
+                return false;
+            if (v2 && (!int.TryParse(parts[12], NumberStyles.Integer, inv, out camp) || camp < 0))
                 return false;
             return true;
         }

@@ -81,6 +81,22 @@ namespace OffDuty.Play
             return true;
         }
 
+        // Airborne tosses and thrown gadgets clear low furniture (Height <= clearanceHeight)
+        // while still colliding with full-height walls, lifts, and tall partitions.
+        public bool CanPassHigh(PlanPoint from, PlanPoint to, double radius, double clearanceHeight)
+        {
+            if (!(radius >= 0) || !Inside(from, radius) || !Inside(to, radius)) return false;
+            for (int i = 0; i < Blocks.Count; ++i)
+            {
+                var b = Blocks[i];
+                if (b.Height > 0 && b.Height <= clearanceHeight &&
+                    b.Kind != BlockKind.Wall && b.Kind != BlockKind.LiftWall && b.Kind != BlockKind.BlueLift)
+                    continue;
+                if (b.IntersectsSweep(from, to, radius)) return false;
+            }
+            return true;
+        }
+
         private bool Inside(PlanPoint p, double radius)
         {
             return p.X > MinX + radius && p.X < MaxX - radius &&
