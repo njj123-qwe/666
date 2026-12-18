@@ -19,6 +19,8 @@ namespace OffDuty.Desktop
         private int slot;
         private bool bottomPrimaryDrawn;
         private bool bottomToastDrawn;
+        private bool vendingDrawn;
+        private double vendingTopY;
         private readonly SubtitleEntry[] activeSubtitles=new SubtitleEntry[SubtitleQueue.MaxLines];
         private bool Driving {get{return hand==Reach.Handle;}}
         private bool LocalCart {get{return cart.Floor==player.Floor && !cart.Riding;}}
@@ -37,7 +39,8 @@ namespace OffDuty.Desktop
         {
             state=snapshot; fx=effects; cart=board; player=viewer; slot=index;
             hints=messages; options=settings; local=flow;
-            bottomPrimaryDrawn=bottomToastDrawn=false;
+            bottomPrimaryDrawn=bottomToastDrawn=vendingDrawn=false;
+            vendingTopY=0;
             voteNotice=local!=null && local.Room!=null?local.Room.VoteNotice:"";
             state.Holders.TryGetValue(index,out hand);
             double design=Math.Min(G.Width/1070.0,G.Height/720.0);
@@ -120,6 +123,7 @@ namespace OffDuty.Desktop
             if(count==0) return;
             double baseY=riding
                 ?H-Top-34
+                :vendingDrawn?vendingTopY-22
                 :bottomPrimaryDrawn && bottomToastDrawn?H-Top-144
                 :bottomPrimaryDrawn || bottomToastDrawn?H-Top-96
                 :H-Top-46;

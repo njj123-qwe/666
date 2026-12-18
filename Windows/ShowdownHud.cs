@@ -189,7 +189,9 @@ namespace OffDuty.Desktop
 
         private void VendingBar(StaffKit k)
         {
-            double baseY=H-Top-(bottomPrimaryDrawn || bottomToastDrawn?158:106);
+            double baseY=H-Top-(bottomPrimaryDrawn && bottomToastDrawn?174:bottomPrimaryDrawn || bottomToastDrawn?122:78);
+            vendingDrawn=true;
+            vendingTopY=baseY-34;
             double slotW=176, gap=10, totalW=slotW*3+gap*2;
             double x0=Mid-totalW*.5;
             Plate(x0,baseY-34,totalW,28,0x0d3847,10,.94);

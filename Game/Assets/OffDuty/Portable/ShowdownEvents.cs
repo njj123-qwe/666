@@ -123,8 +123,15 @@ namespace OffDuty.Play
                 new PlanPoint(12.0, 16.0),
                 new PlanPoint(12.0, 6.2)
             };
+            bool hasBoss = rooms[floor].Boss.Alive;
+            var bossAt = rooms[floor].Boss.Position;
+            bool picked = false;
             for (int i = 0; i < fallbacks.Length; ++i)
-                if (map.CanStand(fallbacks[i], OfficeLayout.PassengerRadius)) { spot = fallbacks[i]; break; }
+            {
+                if (!map.CanStand(fallbacks[i], OfficeLayout.PassengerRadius)) continue;
+                if (!picked) { spot = fallbacks[i]; picked = true; }
+                if (!hasBoss || fallbacks[i].DistanceTo(bossAt) >= 2.8) { spot = fallbacks[i]; break; }
+            }
             int n = ConnectedCount();
             int hp = ShowdownTuning.DirectorBaseHealth + (n - 1) * 2;
             directorFloor = floor;
