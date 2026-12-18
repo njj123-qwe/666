@@ -355,16 +355,19 @@ namespace OffDuty.Desktop
                 case Keys.Home:case Keys.End:case Keys.Tab:case Keys.Enter:case Keys.Escape:
                 case Keys.Up:case Keys.Down:case Keys.Left:case Keys.Right:break;
                 default:
-                    // Finish a number key that was pressed on the address
-                    // page even when Enter or Escape changed the menu first.
-                    if((Game.Page!=GamePage.Join && msg.Msg==0x100) || !((key>=Keys.D0 && key<=Keys.D9) ||
-                        (key>=Keys.NumPad0 && key<=Keys.NumPad9) || key==Keys.Back || key==Keys.Delete ||
-                        key==Keys.OemPeriod || key==Keys.OemSemicolon || key==Keys.Decimal || key==Keys.Divide))
+                    // Finish a key pressed on the Join or Host passcode field
+                    // even when Enter or Escape changed the menu first.
+                    bool editing=Game.Page==GamePage.Join || (Game.Page==GamePage.Host && Game.HostPasscodeFocused);
+                    bool textKey=(key>=Keys.D0 && key<=Keys.D9) || (key>=Keys.NumPad0 && key<=Keys.NumPad9) ||
+                        (key>=Keys.A && key<=Keys.Z) || key==Keys.Back || key==Keys.Delete ||
+                        key==Keys.OemPeriod || key==Keys.OemSemicolon || key==Keys.Decimal || key==Keys.Divide;
+                    if((!editing && msg.Msg==0x100) || !textKey)
                         return base.PreProcessMessage(ref msg);
                     break;
             }
             if(msg.Msg==0x100 && (msg.LParam.ToInt64() & 0x40000000)!=0) return true;
             var page=Game.Page;
+            Game.SetShiftHeld((modifiers & Keys.Shift)!=0);
             Game.Key(key,msg.Msg==0x100);
             if(Game.Page!=page || Game.Exiting) Transition();
             return true;

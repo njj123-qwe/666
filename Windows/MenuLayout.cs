@@ -57,6 +57,34 @@ namespace OffDuty.Desktop
             return -1;
         }
 
+        internal static Rectangle HostPasscodeRect() { return new Rectangle(340,282,344,46); }
+        internal static Rectangle HostGenerateRect() { return new Rectangle(696,282,130,46); }
+        internal static Rectangle HostClearRect() { return new Rectangle(838,282,102,46); }
+        internal static Rectangle HostPublicRect() { return new Rectangle(340,340,600,46); }
+        internal static Rectangle JoinPublicRect() { return new Rectangle(340,384,600,48); }
+        internal static Rectangle RoomCopyRect() { return new Rectangle(792,175,152,44); }
+
+        internal int LanExtraAt(int x,int y)
+        {
+            int localX=(int)LocalX(x), localY=(int)(y/Scale-Y);
+            if(Page==GamePage.Host)
+            {
+                if(HostPasscodeRect().Contains(localX,localY)) return 10;
+                if(HostGenerateRect().Contains(localX,localY)) return 11;
+                if(HostClearRect().Contains(localX,localY)) return 12;
+                if(HostPublicRect().Contains(localX,localY)) return 13;
+            }
+            else if(Page==GamePage.Join)
+            {
+                if(JoinPublicRect().Contains(localX,localY)) return 14;
+            }
+            else if(Page==GamePage.Room)
+            {
+                if(RoomCopyRect().Contains(localX,localY)) return 15;
+            }
+            return -1;
+        }
+
         internal Rectangle Item(int i)
         {
             switch(Page)
@@ -66,9 +94,9 @@ namespace OffDuty.Desktop
                 case GamePage.Lan:
                     return new Rectangle(450,296+i*83,380,63);
                 case GamePage.Host:
-                    return new Rectangle(340+(i%2)*314,392+(i/2)*83,286,62);
+                    return new Rectangle(340+(i%2)*314,412+(i/2)*78,286,58);
                 case GamePage.Join:
-                    return i==0?new Rectangle(340,307,600,76):new Rectangle(340+(i-1)*314,475,286,62);
+                    return i==0?new Rectangle(340,266,600,68):new Rectangle(340+(i-1)*314,474,286,60);
                 case GamePage.Connecting:
                     return new Rectangle(450,435,380,62);
                 case GamePage.Room:

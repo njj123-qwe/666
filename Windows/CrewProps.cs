@@ -232,8 +232,8 @@ namespace OffDuty.Desktop
             }
             Segment(a.Model.Shirt,shoulder,elbow,t.Z,a.Arm);
             Segment(a.Model.Forearm,elbow,hand.P,t.Z,a.Arm);
-            GlovedHand(hand,curl,curl);
-            Joint.Bone(hand.P,elbow,t.Z).Place(matrix,gauntlet);
+            GlovedHand(hand,curl,curl,false);
+            Joint.Bone(hand.P,elbow,t.Z).Place(matrix,gloveSets[0].Gauntlet);
         }
     }
 }
