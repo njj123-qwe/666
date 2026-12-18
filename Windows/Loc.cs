@@ -472,6 +472,14 @@ namespace OffDuty.Desktop
             "Leave Master", "Drift King", "Chute Ace", "Mod Maniac", "KPI Buster", "Clock-Out Legend"
         };
 
+        private static readonly string[] EnHeadgearNames = {
+            "Standard Badge", "All-Nighter Shades", "996 Turbo Headband", "Site Safety Hardhat", "Chairman Gold Crown"
+        };
+
+        private static readonly string[] EnCartSkinNames = {
+            "Standard HQ Cart", "996 Crimson Turbo", "Chairman Gold Limo", "Cyber Matrix Cart"
+        };
+
         internal static string SkinName(int index)
         {
             if (index < 0 || index >= CareerBook.Skins.Length) return "";
@@ -482,6 +490,18 @@ namespace OffDuty.Desktop
         {
             if (index < 0 || index >= CareerBook.Titles.Length) return "";
             return IsEn ? EnTitleNames[index] : CareerBook.Titles[index].Name;
+        }
+
+        internal static string HeadgearName(int index)
+        {
+            if (index < 0 || index >= CareerBook.Headgears.Length) return "";
+            return IsEn ? EnHeadgearNames[index] : CareerBook.Headgears[index].Name;
+        }
+
+        internal static string CartSkinName(int index)
+        {
+            if (index < 0 || index >= CareerBook.CartSkins.Length) return "";
+            return IsEn ? EnCartSkinNames[index] : CareerBook.CartSkins[index].Name;
         }
 
         internal static string ActiveTitle(CareerBook career)

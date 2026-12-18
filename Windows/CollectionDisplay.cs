@@ -11,7 +11,9 @@ namespace OffDuty.Desktop
 
         private static Rectangle AlbumTabRect(int tab)
         {
-            return tab==0?new Rectangle(304,17,208,44):new Rectangle(524,17,242,44);
+            if(tab==0) return new Rectangle(290,17,166,44);
+            if(tab==1) return new Rectangle(464,17,166,44);
+            return new Rectangle(638,17,166,44);
         }
 
         private static Rectangle SkinCardRect(int i)
@@ -24,6 +26,16 @@ namespace OffDuty.Desktop
             return new Rectangle(18+(i%3)*390,414+(i/3)*80,376,70);
         }
 
+        private static Rectangle HeadgearCardRect(int i)
+        {
+            return new Rectangle(18+(i%3)*390,206+(i/3)*84,376,74);
+        }
+
+        private static Rectangle CartCardRect(int i)
+        {
+            return new Rectangle(18+(i%2)*586,414+(i/2)*84,568,74);
+        }
+
         internal static bool AlbumHit(int x,int y,int width,int height,int page,out int kind,out int index)
         {
             kind=0; index=-1;
@@ -31,18 +43,23 @@ namespace OffDuty.Desktop
             double w=width/scale, h=height/scale;
             int lx=(int)(x/scale-(w*.5-596));
             int ly=(int)(y/scale-(h*.5-329));
-            for(int t=0;t<2;++t)
+            for(int t=0;t<3;++t)
             {
                 if(AlbumTabRect(t).Contains(lx,ly)) { kind=1; index=t; return true; }
             }
-            if(page!=1) return false;
-            for(int i=0;i<CareerBook.Skins.Length;++i)
+            if(page==1)
             {
-                if(SkinCardRect(i).Contains(lx,ly)) { kind=2; index=i; return true; }
+                for(int i=0;i<CareerBook.Skins.Length;++i)
+                    if(SkinCardRect(i).Contains(lx,ly)) { kind=2; index=i; return true; }
+                for(int i=0;i<CareerBook.Titles.Length;++i)
+                    if(TitleCardRect(i).Contains(lx,ly)) { kind=3; index=i; return true; }
             }
-            for(int i=0;i<CareerBook.Titles.Length;++i)
+            else if(page==2)
             {
-                if(TitleCardRect(i).Contains(lx,ly)) { kind=3; index=i; return true; }
+                for(int i=0;i<CareerBook.Headgears.Length;++i)
+                    if(HeadgearCardRect(i).Contains(lx,ly)) { kind=4; index=i; return true; }
+                for(int i=0;i<CareerBook.CartSkins.Length;++i)
+                    if(CartCardRect(i).Contains(lx,ly)) { kind=5; index=i; return true; }
             }
             return false;
         }
@@ -59,19 +76,21 @@ namespace OffDuty.Desktop
             Box(0,0,1192,78,Ink,22);
             Box(0,52,1192,26,Ink);
             Symbol("badge",50,39,40,Gold);
-            Type(Loc.T("COLLECTION","下班收藏册"),86,38,28,White,0,limit:205);
+            Type(Loc.T("COLLECTION","下班收藏册"),84,38,26,White,0,limit:194);
             int total=StampBook.Size(flow.AlbumMask);
             var career=flow.Career;
             int avail=career!=null?career.AvailableCoins:0;
-            for(int t=0;t<2;++t)
+            for(int t=0;t<3;++t)
             {
                 var r=AlbumTabRect(t);
                 bool on=flow.AlbumPage==t;
                 Box(r.X,r.Y,r.Width,r.Height,on?Gold:0x1b4e57,12);
                 string label=t==0
-                    ?Loc.T("[1] Stamps ("+total+"/30)","[1] 纪念章 ("+total+"/30)")
-                    :Loc.T("[2] Wardrobe ("+avail+")","[2] 工牌衣橱 ("+avail+"币)");
-                Type(label,r.X+r.Width*.5,r.Y+r.Height*.5,16,on?Ink:White,limit:r.Width-16);
+                    ?Loc.T("[1] Stamps ("+total+")","[1] 纪念章 ("+total+")")
+                    :t==1
+                    ?Loc.T("[2] Gloves","[2] 手套称号")
+                    :Loc.T("[3] 3D Gear","[3] 头饰涂装");
+                Type(label,r.X+r.Width*.5,r.Y+r.Height*.5,15,on?Ink:White,limit:r.Width-12);
             }
             if(flow.AlbumPage==1 && career!=null)
             {
@@ -79,11 +98,17 @@ namespace OffDuty.Desktop
                 Back();
                 return;
             }
+            if(flow.AlbumPage==2 && career!=null)
+            {
+                GearAndCartPage(flow,career);
+                Back();
+                return;
+            }
             int level=StampBook.Level(flow.AlbumMask);
             int ink=level>0?OfficeCast.Enamels[level]:Green;
-            Type(Loc.StampGrade(level),790,28,19,ink,0);
-            Type(level<5?Loc.T(StampBook.Needed(level)+" stamps for next badge",StampBook.Needed(level)+" 枚解锁新手套徽章")
-                :Loc.T("All glove badges unlocked!","手套徽章已全部解锁"),790,53,14,Paper,0,bold:false);
+            Type(Loc.StampGrade(level),818,28,18,ink,0,limit:220);
+            Type(level<5?Loc.T(StampBook.Needed(level)+" stamps to next badge",StampBook.Needed(level)+" 枚解锁新手套徽章")
+                :Loc.T("All glove badges unlocked!","手套徽章已全部解锁"),818,53,13,Paper,0,bold:false,limit:230);
             Type(total+" / "+StampBook.Count,1164,38,27,Gold,1);
             bool inRound=flow.Page!=GamePage.Door;
             int hints=0;
@@ -136,7 +161,7 @@ namespace OffDuty.Desktop
             for(int i=0;i<67;++i) Box(21+i*17.2,595,10,2,0xd4b68f);
             string save=flow.AlbumUnsaved?Loc.T("Temporary this session — check save folder permissions","收藏暂存本次运行 · 检查本机存储权限"):
                 inRound && flow.NewStamps!=0?Loc.T("Gold = new this shift (+"+StampBook.Size(flow.NewStamps)+") · Auto-saved","金底是本局新章  +"+StampBook.Size(flow.NewStamps)+"  ·  已存本机"):
-                Loc.T("[1] / [2] Switch tabs · Stamps save automatically","按 1 / 2 切换页签 · 纪念章自动保存");
+                Loc.T("[1] / [2] / [3] Switch tabs · Stamps save automatically","按 1 / 2 / 3 切换页签 · 纪念章自动保存");
             Type(save,30,622,16,flow.AlbumUnsaved?0xa73e32:Ink,0,bold:false);
             if(hints!=0)
             {
@@ -258,8 +283,84 @@ namespace OffDuty.Desktop
             for(int i=0;i<67;++i) Box(21+i*17.2,595,10,2,0xd4b68f);
             string foot=!string.IsNullOrEmpty(flow.WardrobeNotice)?flow.WardrobeNotice
                 :career.Unsaved?Loc.T("Career save unavailable — check storage permissions","生涯存档暂不可写 · 检查本机存储权限")
-                :Loc.T("Click any skin or title to buy/equip · Press [1] for Stamps","点击任意皮肤或称号即可购买/装备 · 按 1 返回纪念章");
-            Type(foot,30,622,16,!string.IsNullOrEmpty(flow.WardrobeNotice)?0x0e6e5d:career.Unsaved?0xa73e32:Ink,0,bold:false,limit:920);
+                :Loc.T("[1] Stamps · [2] Gloves & Titles · [3] 3D Headgear & Cart Skins","[1] 纪念章 · [2] 手套与称号 · [3] 3D 头饰与推车涂装");
+            Type(foot,30,622,16,career.Unsaved?0xa73e32:Ink,0,bold:false,limit:920);
+            Type(flow.Client.ToggleOverlays?Loc.T("Press","再按"):Loc.T("Release","松开"),998,622,16,Ink,bold:false);
+            Key("B",1053,623,32,25,Ink,White);
+            Type(Loc.T("Close","收起"),1104,622,16,Ink,bold:false);
+        }
+
+        private void GearAndCartPage(GameFlow flow,CareerBook career)
+        {
+            Type(Loc.T("COINS  ","可用摸鱼币  ")+career.AvailableCoins,1164,29,20,Gold,1);
+            Type(Loc.T("Lifetime ","累计赚取 ")+career.LifetimeCoins,1164,53,13,Paper,1,bold:false);
+
+            // Top Loadout Summary Banner
+            Box(18,95,1156,70,0xd5bf99,12,.75);
+            Box(18,92,1156,70,0xfffdf6,12);
+            Type(Loc.T("ACTIVE 3D LOADOUT","当前 3D 局内穿搭"),34,113,13,0x645b4f,0);
+            Type(Loc.T("Headgear: ","头饰：")+Loc.HeadgearName(career.EquippedHeadgear)+"   ·   "+
+                Loc.T("Cart Paint: ","推车涂装：")+Loc.CartSkinName(career.EquippedCart),
+                34,140,18,Ink,0,limit:840);
+            Type(Loc.T("Visible live in 3D & Co-op!","实时生效于 3D 局内推车与联机队友视角"),1156,127,14,0x0d7766,1,bold:false);
+
+            // Section 1: 5 3D Crew Headgear Accessories
+            Type(Loc.T("3D CREW HEADGEAR  ·  Worn by your crew in Co-op","3D 角色头饰  ·  联机局内实时佩戴"),
+                20,188,16,Ink,0);
+            for(int i=0;i<CareerBook.Headgears.Length;++i)
+            {
+                var item=CareerBook.Headgears[i];
+                var r=HeadgearCardRect(i);
+                bool unlocked=(career.UnlockedHeadgearMask&(1<<i))!=0;
+                bool equipped=career.EquippedHeadgear==i;
+                bool afford=career.AvailableCoins>=item.Cost;
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,12,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xd6f7eb:unlocked?0xfffefb:0xeee2ca,12);
+                if(equipped) Box(r.X,r.Y,5,r.Height,0x0e8772,3);
+                Box(r.X+14,r.Y+12,48,50,Ink,10);
+                Box(r.X+18,r.Y+18,40,22,item.Primary,6);
+                Box(r.X+22,r.Y+42,32,12,item.Accent,4);
+                Type(Loc.HeadgearName(i),r.X+74,r.Y+27,17,Ink,0,limit:184);
+                string sub=equipped?Loc.T("Equipped","当前佩戴"):unlocked?Loc.T("Unlocked","已解锁"):Loc.T("3D Accessory","3D 头饰");
+                Type(sub,r.X+74,r.Y+51,13,equipped?0x0d7a66:0x786d5f,0,bold:false,limit:184);
+                int btnBg=equipped?0x11826e:unlocked?0x265b63:afford?Gold:0xd8cbb2;
+                int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
+                string btnText=equipped?Loc.T("ACTIVE","佩戴中"):unlocked?Loc.T("EQUIP","戴上"):item.Cost.ToString();
+                Box(r.Right-100,r.Y+19,88,36,btnBg,9);
+                Type(btnText,r.Right-56,r.Y+37,15,btnFg,limit:80);
+            }
+
+            // Section 2: 4 3D Cart Paint Skins
+            Type(Loc.T("3D CART PAINT SKINS  ·  Custom bumper, racing stripes & underglow","3D 推车涂装套件  ·  局内实时更换车身配色与底盘流光"),
+                20,396,16,Ink,0);
+            for(int i=0;i<CareerBook.CartSkins.Length;++i)
+            {
+                var sk=CareerBook.CartSkins[i];
+                var r=CartCardRect(i);
+                bool unlocked=(career.UnlockedCartMask&(1<<i))!=0;
+                bool equipped=career.EquippedCart==i;
+                bool afford=career.AvailableCoins>=sk.Cost;
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,12,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xfff1bf:unlocked?0xfffefb:0xeee2ca,12);
+                if(equipped) Box(r.X,r.Y,5,r.Height,0xd98a1e,3);
+                Box(r.X+14,r.Y+12,72,50,Ink,10);
+                Box(r.X+18,r.Y+16,64,20,sk.Primary,6);
+                Box(r.X+18,r.Y+38,64,8,sk.Accent,3);
+                Box(r.X+22,r.Y+48,56,8,sk.Glow,3);
+                Type(Loc.CartSkinName(i),r.X+100,r.Y+27,18,Ink,0,limit:340);
+                string sub=equipped?Loc.T("Equipped on 3D Cart","当前局内推车涂装"):unlocked?Loc.T("Unlocked · Click to equip","已解锁 · 点击实时换装"):Loc.T("Custom 3D aero trim & underglow","专属车身导流板与底盘光带");
+                Type(sub,r.X+100,r.Y+51,13,equipped?0xa85f10:0x786d5f,0,bold:false,limit:340);
+                int btnBg=equipped?0xc97b12:unlocked?0x265b63:afford?Gold:0xd8cbb2;
+                int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
+                string btnText=equipped?Loc.T("ACTIVE","已换装"):unlocked?Loc.T("EQUIP","换上"):sk.Cost.ToString();
+                Box(r.Right-104,r.Y+19,92,36,btnBg,9);
+                Type(btnText,r.Right-58,r.Y+37,15,btnFg,limit:84);
+            }
+
+            for(int i=0;i<67;++i) Box(21+i*17.2,595,10,2,0xd4b68f);
+            string foot=!string.IsNullOrEmpty(flow.WardrobeNotice)?flow.WardrobeNotice
+                :Loc.T("Click any 3D Headgear or Cart Skin to unlock or equip immediately","点击任意 3D 头饰或推车涂装即可用摸鱼币解锁并实时生效");
+            Type(foot,30,622,16,Ink,0,bold:false,limit:920);
             Type(flow.Client.ToggleOverlays?Loc.T("Press","再按"):Loc.T("Release","松开"),998,622,16,Ink,bold:false);
             Key("B",1053,623,32,25,Ink,White);
             Type(Loc.T("Close","收起"),1104,622,16,Ink,bold:false);

@@ -7,6 +7,8 @@ namespace OffDuty.Desktop
     public sealed partial class OfficeScene
     {
         private Canvas3D.DrawList chassis, wheel, upperBar, supports, pad, brake, matTag, brakeTag, extinguisher;
+        private Canvas3D.DrawList[] cartSkins;
+        internal int CartSkinIndex;
         private long wheelRound;
         private int wheelTick = -1, wheelFloor;
         private PlanPoint wheelStart;
@@ -78,6 +80,26 @@ namespace OffDuty.Desktop
                 t.Rod(new V3(.24,.74,-.61),new V3(.24,.54,-.75),.024,0x1e2c3a,8);
                 t.Rod(new V3(.24,.54,-.75),new V3(.24,.50,-.84),.044,0x5ef3ff,10,.056);
             });
+            cartSkins = new Canvas3D.DrawList[CareerBook.CartSkins.Length];
+            for (int k = 1; k < CareerBook.CartSkins.Length; ++k)
+            {
+                var sk = CareerBook.CartSkins[k];
+                cartSkins[k] = Bake(t =>
+                {
+                    // Sleek painted aero side skirts + twin racing stripes + glowing front bumper spoiler!
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        t.Box(.415 * s, .24, 0, .048, .125, 1.24, sk.Primary);
+                        t.Box(.442 * s, .26, 0, .016, .036, 1.18, sk.Accent);
+                        t.Box(.395 * s, .155, 0, .032, .022, 1.12, sk.Glow);
+                    }
+                    // Front aero bumper + rear turbo diffuser bar
+                    t.Box(0, .23, .635, .84, .11, .06, sk.Primary);
+                    t.Box(0, .25, .668, .76, .036, .018, sk.Accent);
+                    t.Box(0, .22, -.63, .82, .09, .05, sk.Primary);
+                    t.Box(0, .145, .62, .74, .022, .03, sk.Glow);
+                });
+            }
         }
 
         private static bool HasJetCart(ShowdownFrame s)
@@ -145,6 +167,11 @@ namespace OffDuty.Desktop
                 g.Pop();
             }
             chassis.Draw();
+            if (CartSkinIndex > 0 && cartSkins != null && CartSkinIndex < cartSkins.Length && cartSkins[CartSkinIndex] != null)
+            {
+                cartSkins[CartSkinIndex].Draw();
+                g.Shadow(0, .012, 0, .74, 1.06, CareerBook.CartSkins[CartSkinIndex].Glow, .36);
+            }
             (foot ? brake : pad).Draw();
             // The stem is the only mesh crossing HandProjection's stretch region.
             g.Push();

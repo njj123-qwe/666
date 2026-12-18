@@ -7,6 +7,7 @@ namespace OffDuty.Desktop
     public sealed partial class OfficeCast
     {
         private readonly RivalCostume[,] bosses=new RivalCostume[9,2];
+        private readonly RivalCostume[,] archetypes=new RivalCostume[6,2];
         private static readonly Role[] RivalRoles={
             Role.Snitch,Role.Boss,Role.Credit,Role.Flatter,Role.Blame,Role.Meeting,Role.Monitor,Role.Overtime,Role.Director
         };
@@ -20,6 +21,8 @@ namespace OffDuty.Desktop
         {
             for(int i=0;i<RivalRoles.Length;++i)
             for(int j=0;j<2;++j) bosses[i,j]=new RivalCostume(RivalRoles[i],j==1,Bake);
+            for(int k=1;k<6;++k)
+            for(int j=0;j<2;++j) archetypes[k,j]=new RivalCostume(Role.Boss,j==1,Bake,(BossKind)k);
             ModelSupplies();
             MakeQuirks();
         }
@@ -27,24 +30,26 @@ namespace OffDuty.Desktop
         private void ShowdownFigures(PlayerBody[] players,ShowdownFrame world,int tick,int viewer,bool reduced)
         {
             var room=world.Floor(activeFloor);
-            Rival(room.Snitch,Role.Snitch,tick,reduced,false);
-            Rival(room.Boss,Role.Boss,tick,reduced,room.Applause(tick));
-            Rival(room.Left.Body,room.Left.Role,tick,reduced,room.Left.Working(tick));
-            Rival(room.Right.Body,room.Right.Role,tick,reduced,room.Right.Working(tick));
+            Rival(room.Snitch,Role.Snitch,tick,reduced,false,BossKind.Classic);
+            Rival(room.Boss,Role.Boss,tick,reduced,room.Applause(tick),room.BossArchetype);
+            Rival(room.Left.Body,room.Left.Role,tick,reduced,room.Left.Working(tick),BossKind.Classic);
+            Rival(room.Right.Body,room.Right.Role,tick,reduced,room.Right.Working(tick),BossKind.Classic);
             if(world.DirectorFloor==activeFloor)
-                Rival(world.Director,Role.Director,tick,reduced,world.Director.Attack!=Strike.Waiting);
+                Rival(world.Director,Role.Director,tick,reduced,world.Director.Attack!=Strike.Waiting,BossKind.Classic);
             if(room.Boss.Impact>0 && room.Boss.Impact==room.Boss.WindUp+Manager.Duration(Strike.Seal) &&
                 tick-room.Boss.Impact<26)
             {
                 double d=(tick-room.Boss.Impact)/26.0;
                 var stamp=Joint.From(V3.At(room.Boss.Aim,.51+1.6*d*d));
-                double size=2.4*(1-d*d);
-                stamp.Turn(.28).Size(size,size,size).Place(matrix,bosses[1,0].Stamp);
+                double size=(room.BossArchetype==BossKind.CeoMech?3.1:2.4)*(1-d*d);
+                var stampModel=room.BossArchetype!=BossKind.Classic && archetypes[(int)room.BossArchetype,0]!=null
+                    ? archetypes[(int)room.BossArchetype,0] : bosses[1,0];
+                stamp.Turn(.28).Size(size,size,size).Place(matrix,stampModel.Stamp);
             }
             Supplies(world,players,tick,viewer,reduced);
         }
 
-        private void Rival(Manager f,Role job,int tick,bool reduce,bool active)
+        private void Rival(Manager f,Role job,int tick,bool reduce,bool active,BossKind archetype)
         {
             if(f.Maximum==0 || (!f.Alive && (reduce || tick-f.OutAt>=48))) return;
             var at=V3.At(f.Position,0);
@@ -53,9 +58,11 @@ namespace OffDuty.Desktop
             if(job==Role.None) return;
             bool director=job==Role.Director;
             bool boss=job==Role.Boss || director;
+            bool mech=job==Role.Boss && archetype==BossKind.CeoMech;
             int id=RoleSlot(job);
             if(id<0) return;
-            var model=bosses[id,lod];
+            var model=(job==Role.Boss && archetype!=BossKind.Classic && (int)archetype<archetypes.GetLength(0))
+                ? archetypes[(int)archetype,lod] : bosses[id,lod];
             if(model==null) return;
             bool running=job==Role.Overtime;
             bool clap=job==Role.Flatter;
@@ -63,8 +70,8 @@ namespace OffDuty.Desktop
             double outTime=f.Alive?0:(tick-f.OutAt)/48.0;
             double fade=1-Smooth(outTime);
             double hit=f.HitAt==0?0:Math.Max(0,1-(tick-f.HitAt)/12.0);
-            double scale=(director?1.24:boss?1.18:job==Role.Credit?.95:job==Role.Meeting?1.014:job==Role.Flatter?.82:.87)*fade;
-            double girth=director?.96:boss?1.04:job==Role.Blame?1.12:job==Role.Monitor?.99:running?.71:.8;
+            double scale=(mech?1.56:director?1.24:boss?1.18:job==Role.Credit?.95:job==Role.Meeting?1.014:job==Role.Flatter?.82:.87)*fade;
+            double girth=mech?1.22:director?.96:boss?1.04:job==Role.Blame?1.12:job==Role.Monitor?.99:running?.71:.8;
             double p=tick*(boss?.185:running && active?.447:.214);
             bool sleep=f.Stunned>tick;
             bool warning=f.Attack!=Strike.Waiting;
@@ -88,8 +95,8 @@ namespace OffDuty.Desktop
                 .Lean(sleep?.345:(boss?-.066:.086)+Math.Sin(tick*.047)*strength*.035);
             head= head.Size(boss?1.05:1.04,1.015,1.06);
             head.Place(matrix,model.Head);
-            head.Place(matrix,sleep?model.Doze:hit>0 || !f.Alive?model.Surprise:model.Frown);
-            Shade(at.X,.012,at.Z,(boss?.69:.47)*fade,(boss?.49:.34)*fade,0x481330,.52);
+            if(!mech) head.Place(matrix,sleep?model.Doze:hit>0 || !f.Alive?model.Surprise:model.Frown);
+            Shade(at.X,.012,at.Z,(mech?1.05:boss?.69:.47)*fade,(mech?.78:boss?.49:.34)*fade,mech?0x5c1118:0x481330,.56);
             for(int side=-1;side<=1;side+=2)
             {
                 double kick=step*side, offset=f.Walking?Math.Max(0,Math.Cos(p)*side):0;

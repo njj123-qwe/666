@@ -54,13 +54,13 @@ namespace OffDuty.Desktop
             if(!busy)
             {
                 double eventH=BigEventBanner(centerFeedback?44:0);
-                bool fightShown=FightBanner((centerFeedback?44:0)+(int)eventH);
-                FloorComedy(room,fightShown,eventH);
+                double questH=CampaignQuestBanner(room,(centerFeedback?44:0)+(int)eventH,eventH>0);
+                bool fightShown=FightBanner((centerFeedback?44:0)+(int)(eventH+questH));
+                FloorComedy(room,fightShown,eventH+questH);
             }
             if(!playingOnline || (!local.Room.ExitHeld && local.Room.DepartureNotice.Length==0))
             {
-                double offset=playingOnline?(state.Connected.Count<=2?46:76)+(state.ExtraTicks>0?36:0):0;
-                ToolCard(k,Right-270,H-Top-60-offset);
+                ToolCard(k,Right-270,H-Top-60);
             }
             if(k.HitAt>0 && state.Tick-k.HitAt<10)
                 for(int n=0;n<4;++n)
@@ -460,6 +460,53 @@ namespace OffDuty.Desktop
             Type(title,x+14,y+slide+15,13,accent,0,limit:width-66);
             Type(remain+"s",x+width-12,y+slide+15,14,White,1);
             return 36;
+        }
+
+        // Fixed-stage Campaign Quest & Stage 5 Evac Chopper Objective ribbon (works solo & co-op).
+        private double CampaignQuestBanner(DepartmentState room,int offset,bool eventActive)
+        {
+            if(eventActive || centerFeedback || player.RideTicks>0 || room.BossArchetype==BossKind.Classic) return 0;
+            bool downed=!room.Boss.Alive && room.Boss.Maximum>0;
+            bool finale=room.BossArchetype==BossKind.CeoMech;
+            string text;
+            int bg, accent;
+            if(downed)
+            {
+                bg=0x0d3629;
+                accent=finale?Gold:Green;
+                text=finale
+                    ? Loc.T("★ EVAC CHOPPER CLEARED! BOARD GREEN LIFT TO ESCAPE 996!","★ 董事长机甲宕机！撤离直升机就位，全员冲绿梯逃离大厂！")
+                    : Loc.T("✓ BOSS DOWN · KEYCARD UNLOCKED — HAUL CREW TO GREEN LIFT!","✓ 专属 Boss 已放倒 · 门禁卡到手 — 火速捞同事冲绿梯！");
+            }
+            else
+            {
+                bg=finale?0x46121b:0x142838;
+                accent=finale?0xff5c38:Gold;
+                switch(room.BossArchetype)
+                {
+                    case BossKind.SecurityChief:
+                        text=Loc.T("QUEST: Smash B2 Security Chief for Keycard → Escape via Green Lift!","主线：干翻 B2 保安队长抢门禁卡 → 带同事冲绿梯！");
+                        break;
+                    case BossKind.HeadChef:
+                        text=Loc.T("QUEST: Dodge sizzling wok oil, KO Head Chef → Escape via Green Lift!","主线：躲开火锅滑油，干翻食堂大厨 → 带人打卡下班！");
+                        break;
+                    case BossKind.StreamProducer:
+                        text=Loc.T("QUEST: Lure Boss onto Leave Form → Shut down Stream Producer!","主线：骗老板在请假单盖章开近路 → 端掉直播间制片！");
+                        break;
+                    case BossKind.KpiAuditor:
+                        text=Loc.T("QUEST: Drop via 28F Chute → Defeat the KPI Auditor!","主线：走 28F 跨层滑道突袭 → 击溃 KPI 审计官！");
+                        break;
+                    default:
+                        text=Loc.T("STAGE 5 FINALE: DEFEAT CHAIRMAN MECH TO CALL 18:00 EVAC CHOPPER!","终局决战：击倒加班董事长机甲，召唤 18:00 撤离直升机！");
+                        break;
+                }
+            }
+            double width=Math.Min(W-2*Left-440,426);
+            double x=Mid-width*.5;
+            double y=Top+(Warning?(fx.IncidentFloor==player.Floor?74:44):0)+offset;
+            Glass(x,y,width,26,bg,9,.92,accent);
+            Type(text,Mid,y+13,12.5,accent,limit:width-20);
+            return 32;
         }
 
         private bool DirectorBanner(int offset)

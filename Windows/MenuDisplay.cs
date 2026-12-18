@@ -282,7 +282,7 @@ namespace OffDuty.Desktop
         private void Settings()
         {
             PaperSheet(285,27,710,633,Ink);
-            Type(Loc.T("SETTINGS","设置"),316,80,28,White,0);
+            Type(Loc.T("SETTINGS","设置"),308,81,22,White,0,limit:112);
             for(int t=0;t<2;++t)
             {
                 var r=MenuLayout.SettingsTabRect(t);
@@ -346,8 +346,17 @@ namespace OffDuty.Desktop
                 }
             }
             if(flow.SettingsTab==1)
-                Type(Loc.T("Use tabs above or Down arrow · Press [L] to switch language","点击顶部页签切换 · 按 [L] 快速切换 EN / 中文"),
-                    640,498,14,0x476665,bold:false);
+            {
+                var ffRect=MenuLayout.SettingsFfRect();
+                bool ff=c.ChaosFriendlyFire;
+                Box(ffRect.X,ffRect.Y,ffRect.Width,ffRect.Height,ff?0x4f2418:0x173e47,12);
+                Type(Loc.T("Chaos Friendly Fire","友伤整活物理"),ffRect.X+34,ffRect.Y+25,18,Paper,0,limit:220);
+                Type(ff?Loc.T("Blasts & coffee knock teammates!","爆炸与咖啡渍可坑飞队友！")
+                    :Loc.T("Safe mode · No friendly knockback","安全模式 · 关闭队友误伤"),
+                    ffRect.X+260,ffRect.Y+25,13,ff?Gold:0xa6c5c2,0,bold:false,limit:250);
+                Box(ffRect.Right-76,ffRect.Y+11,57,28,ff?0xd94826:0x607a7c,14);
+                Disk(ffRect.Right-62+(ff?29:0),ffRect.Y+25,10,ff?Gold:White);
+            }
             Button(12,Loc.T("RESET","恢复默认"),"repeat");
             Button(13,Loc.T("DONE","完成"),"back");
             string vote=flow.Room==null?"":flow.Room.MenuVote;

@@ -176,7 +176,7 @@ namespace OffDuty.Desktop
             }
             else if(state.ExtraTicks>0)
             {
-                double extraY=y-(fx.Tower==null?44:76);
+                double extraY=fx.Tower==null ? y-44 : H-Top-(state.Connected.Count<=2?126:156);
                 Glass(x,extraY-16,108,32,Deep,10,.86);
                 Type("+"+state.ExtraTicks/50+"s",x+54,extraY,15,Gold,limit:96);
             }

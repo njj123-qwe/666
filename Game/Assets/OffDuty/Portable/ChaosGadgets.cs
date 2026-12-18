@@ -179,6 +179,8 @@ namespace OffDuty.Play
                     var move = yank * (Math.Min(3.4, len - 1.5) / len);
                     if (bestFoe < 4) Pull(floor, bestFoe, move, 3.4);
                     else director.Position = GroundMotion.Slide(director.Position, move, OfficeLayout.PassengerRadius, map);
+                    if (bestFoe < 4) TryAbyssKnockout(floor, bestFoe, slot, move, map);
+                    else TryDirectorAbyssHit(floor, slot, move, map);
                 }
                 if (bestFoe < 4)
                 {
@@ -338,8 +340,12 @@ namespace OffDuty.Play
                 ++hits;
                 var dir = d > 0.05 ? diff * (1.0 / d) : new PlanPoint(0, 1);
                 Pull(floor, j, dir * 3.4, 3.4);
-                int dmg = j == 1 ? ShowdownTuning.MicrowaveBossDamage : ShowdownTuning.MicrowaveDamage;
-                HitActor(floor, j, bomb.Owner, dmg, false, 1);
+                bool abyss = TryAbyssKnockout(floor, j, bomb.Owner, dir * 3.4, map);
+                if (!abyss)
+                {
+                    int dmg = j == 1 ? ShowdownTuning.MicrowaveBossDamage : ShowdownTuning.MicrowaveDamage;
+                    HitActor(floor, j, bomb.Owner, dmg, false, 1);
+                }
                 a = rooms[floor].Actor(j);
                 if (a.Alive && !Signing(floor, j) && !(j == 1 && a.Attack == Strike.Seal))
                 {
@@ -357,7 +363,8 @@ namespace OffDuty.Play
                     ++hits;
                     var dir = d > 0.05 ? diff * (1.0 / d) : new PlanPoint(0, 1);
                     director.Position = GroundMotion.Slide(director.Position, dir * 3.0, OfficeLayout.PassengerRadius, map);
-                    HitDirector(bomb.Owner, ShowdownTuning.MicrowaveBossDamage, 1);
+                    if (!TryDirectorAbyssHit(floor, bomb.Owner, dir * 3.0, map))
+                        HitDirector(bomb.Owner, ShowdownTuning.MicrowaveBossDamage, 1);
                     if (director.Alive && director.Attack != Strike.Audit)
                         Doze(ref director, Math.Max(director.Stunned, now + 70));
                 }
@@ -460,6 +467,86 @@ namespace OffDuty.Play
                 ApplyPlayerImpulse(i, dir * 6.2, 16, spill.Owner, !isOwner);
                 Tell(i, Bulletin.Slipped);
             }
+        }
+
+        private static bool FindVoidGapHit(FloorMap map, PlanPoint pos, PlanPoint push, out PlanPoint gapCenter)
+        {
+            gapCenter = new PlanPoint();
+            if (map == null || map.Blocks == null) return false;
+            var probe = pos + GroundMotion.Limit(push, 1.35);
+            for (int k = 0; k < map.Blocks.Count; ++k)
+            {
+                var b = map.Blocks[k];
+                if (b.Kind != BlockKind.VoidGap) continue;
+                if (b.IntersectsSweep(pos, probe, 0.72))
+                {
+                    gapCenter = b.Center;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal bool TryAbyssKnockout(int floor, int actorSlot, int attacker, PlanPoint push, FloorMap map)
+        {
+            var a = rooms[floor].Actor(actorSlot);
+            if (!a.Alive || Signing(floor, actorSlot)) return false;
+            PlanPoint gap;
+            if (!FindVoidGapHit(map, a.Position, push, out gap)) return false;
+            int dmg = actorSlot == 1 ? 4 : Math.Max(4, a.Health);
+            HitActor(floor, actorSlot, attacker, dmg, false, 1);
+            a = rooms[floor].Actor(actorSlot);
+            if (a.Alive && !(actorSlot == 1 && a.Attack == Strike.Seal))
+            {
+                CancelSpecial(floor, actorSlot);
+                Doze(ref a, Math.Max(a.Stunned, now + 110));
+                SetActor(floor, actorSlot, a);
+            }
+            AddProp(new ChaosProp
+            {
+                Kind = ChaosPropKind.BlastWave,
+                Floor = floor,
+                Owner = Math.Max(0, attacker),
+                Born = now,
+                FuseUntil = now + ShowdownTuning.MicrowaveWaveTicks,
+                Position = gap,
+                Target = gap
+            });
+            Gag(floor, -1, actorSlot, Mishap.Explosion, gap);
+            if (ValidPlayer(attacker))
+            {
+                AwardCoins(attacker, 100, 120);
+                RecordHighlight(HighlightKind.MicrowaveBlast, 3);
+            }
+            return true;
+        }
+
+        internal bool TryDirectorAbyssHit(int floor, int attacker, PlanPoint push, FloorMap map)
+        {
+            if (directorFloor != floor || !director.Alive) return false;
+            PlanPoint gap;
+            if (!FindVoidGapHit(map, director.Position, push, out gap)) return false;
+            HitDirector(attacker, 4, 1);
+            if (director.Alive && director.Attack != Strike.Audit)
+                Doze(ref director, Math.Max(director.Stunned, now + 90));
+            AddProp(new ChaosProp
+            {
+                Kind = ChaosPropKind.BlastWave,
+                Floor = floor,
+                Owner = Math.Max(0, attacker),
+                Born = now,
+                FuseUntil = now + ShowdownTuning.MicrowaveWaveTicks,
+                Position = gap,
+                Target = gap
+            });
+            Gag(floor, -1, -1, Mishap.Explosion, gap);
+            rooms[floor].Victim = Role.Director;
+            if (ValidPlayer(attacker))
+            {
+                AwardCoins(attacker, 100, 120);
+                RecordHighlight(HighlightKind.MicrowaveBlast, 3);
+            }
+            return true;
         }
     }
 }

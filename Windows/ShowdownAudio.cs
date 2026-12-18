@@ -49,20 +49,40 @@ namespace OffDuty.Desktop
                     case Bulletin.DirectorIn: Start(TowerSounds.AuditAlarm,.72,0,true); break;
                     case Bulletin.ThrowMicrowave: Start(TowerSounds.MicrowaveBeep,.68,0); break;
                     case Bulletin.MicrowaveBoom: Start(TowerSounds.Explosion,.82,0,true); break;
-                    case Bulletin.SpillPlaced:
-                    case Bulletin.Slipped: Start(TowerSounds.CoffeeSplash,.66,0); break;
+                    case Bulletin.SpillPlaced: Start(TowerSounds.CoffeeSplash,.66,0); break;
+                    case Bulletin.Slipped:
+                        Start(TowerSounds.CoffeeSplash,.55,0);
+                        Start(TowerSounds.VocalSlip,.74,0);
+                        break;
                     case Bulletin.GrappleYank: Start(TowerSounds.GrappleZip,.68,0); break;
                     case Bulletin.AlleyOop:
+                        Start(TowerSounds.ComboUnlock,.72,0,true);
+                        Start(TowerSounds.VocalCelebrate,.70,0,true);
+                        break;
                     case Bulletin.StyleUp: Start(TowerSounds.ComboUnlock,.76,0,true); break;
                     case Bulletin.ShopReroll:
                     case Bulletin.WeaponOverclock: Start(TowerSounds.Vending,.70,0,true); break;
-                    case Bulletin.EmotePing: Start(TowerSounds.EmoteChirp,.64,0); break;
-                    case Bulletin.FriendlyBlast: Start(TowerSounds.Penalty,.74,0); break;
+                    case Bulletin.EmotePing:
+                        if(kit.Emote==EmoteKind.Help) Start(TowerSounds.VocalHelp,.74,0);
+                        else if(kit.Emote==EmoteKind.Boss) Start(TowerSounds.VocalBoss,.74,0);
+                        else if(kit.Emote==EmoteKind.Nice || kit.Emote==EmoteKind.Catch) Start(TowerSounds.VocalCelebrate,.72,0);
+                        else Start(TowerSounds.EmoteChirp,.64,0);
+                        break;
+                    case Bulletin.FriendlyBlast:
+                        Start(TowerSounds.Penalty,.66,0);
+                        Start(TowerSounds.VocalHelp,.76,0);
+                        break;
                     case Bulletin.ForkliftRam: Start(TowerSounds.EventSiren,.70,0); break;
                     case Bulletin.CrateLoot: Start(TowerSounds.Find,.72,0,true); break;
                     case Bulletin.CeoPhase2:
-                    case Bulletin.CeoPhase3: Start(TowerSounds.AuditAlarm,.78,0,true); break;
-                    case Bulletin.CeoDown: Start(TowerSounds.ComboUnlock,.85,0,true); break;
+                    case Bulletin.CeoPhase3:
+                        Start(TowerSounds.AuditAlarm,.76,0,true);
+                        Start(TowerSounds.VocalBoss,.68,0,true);
+                        break;
+                    case Bulletin.CeoDown:
+                        Start(TowerSounds.ComboUnlock,.82,0,true);
+                        Start(TowerSounds.VocalCelebrate,.78,0,true);
+                        break;
                 }
             }
             double pan;
@@ -71,7 +91,13 @@ namespace OffDuty.Desktop
                 var pr=view.Prop(i);
                 if(pr.Floor!=ear.Floor || pr.Born<first) continue;
                 double d=Direction(pr.Position,out pan);
-                if(pr.Kind==ChaosPropKind.BlastWave) Start(TowerSounds.Explosion,.78*d,pan,true);
+                if(pr.Kind==ChaosPropKind.BlastWave)
+                {
+                    Start(TowerSounds.Explosion,.78*d,pan,true);
+                    bool abyssFloor=room.Number==2 || room.Number==28 || room.Number==50;
+                    if(abyssFloor && (room.Snitch.OutAt>=first || room.Left.Body.OutAt>=first || room.Right.Body.OutAt>=first))
+                        Start(TowerSounds.AbyssFall,.76*d,pan,true);
+                }
                 else if(pr.Kind==ChaosPropKind.CoffeeSpill) Start(TowerSounds.CoffeeSplash,.55*d,pan);
                 else if(pr.Kind==ChaosPropKind.GrappleBeam) Start(TowerSounds.GrappleZip,.58*d,pan);
             }
@@ -219,5 +245,16 @@ namespace OffDuty.Desktop
             .52*Chime(t,1760,.028)+.62*Chime(t-.055,2349,.042));
         internal static readonly short[] OvertimeChime=Clip(680,1087,(t,l,a,g)=>
             .52*Chime(t,784,.12)+.52*Chime(t-.16,659,.12)+.60*Chime(t-.32,523,.20));
+        // Funny procedural cartoon vocal blips & slapstick whistles (zero external assets).
+        internal static readonly short[] VocalHelp=Clip(310,1103,(t,l,a,g)=>
+            .58*Math.Sin(Tau*t*(520+1150*t+240*Math.Sin(Tau*t*14)))*Decay(t,.12)+.34*Chime(t-.09,1240,.06));
+        internal static readonly short[] VocalBoss=Clip(360,1117,(t,l,a,g)=>
+            .64*Math.Sin(Tau*t*(420-260*t+110*Math.Sin(Tau*t*11)))*Decay(t,.16)+.38*Chime(t-.12,260,.08));
+        internal static readonly short[] VocalSlip=Clip(390,1129,(t,l,a,g)=>
+            .66*Math.Sin(Tau*t*(380+2600*t-3900*t*t))*Decay(t,.17)+.42*Chime(t-.22,510,.06));
+        internal static readonly short[] AbyssFall=Clip(560,1151,(t,l,a,g)=>
+            .68*Math.Sin(Tau*t*(1620-2350*t))*Decay(t,.24)+.52*l*Decay(t-.34,.08));
+        internal static readonly short[] VocalCelebrate=Clip(380,1163,(t,l,a,g)=>
+            .56*Math.Sin(Tau*t*(640+920*t))*Decay(t,.09)+.60*Chime(t-.10,1047,.07)+.68*Chime(t-.19,1319,.10));
     }
 }

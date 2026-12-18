@@ -37,6 +37,8 @@ namespace OffDuty.Desktop
             var settings=game.Settings;
             cast.CollectorLevel=game.Tower?StampBook.Level(game.AlbumMask):0;
             cast.GloveSkinIndex=game.Career!=null?game.Career.EquippedSkin:0;
+            cast.HeadgearIndex=game.Career!=null?game.Career.EquippedHeadgear:0;
+            scene.CartSkinIndex=game.Career!=null?game.Career.EquippedCart:0;
             var layout=new MenuLayout(game.Page,width,height,game.Room!=null && game.Room.IsHost,game.SettingsTab);
             if(game.Room!=null && game.Room.View!=null)
             {
@@ -99,9 +101,79 @@ namespace OffDuty.Desktop
         private void DrawWorld(int width,int height,Snapshot state,OfficeEffects fx,CartBody cart,
             PlayerBody[] people,PassengerBody[] riders,View view,int slot,bool reducedMotion)
         {
+            view=ApplyCameraJuice(state,fx,people,view,slot,reducedMotion);
             var pose=scene.Draw(width,height,state,fx,cart,view,slot,reducedMotion);
             cast.Draw(state,fx,cart,people,riders,pose,slot,reducedMotion);
             hud.Ride(people[slot],fx,reducedMotion);
+        }
+
+        private static View ApplyCameraJuice(Snapshot state,OfficeEffects fx,PlayerBody[] people,
+            View view,int slot,bool reducedMotion)
+        {
+            if(reducedMotion || fx==null || fx.Showdown==null || state.Tick<=0 ||
+                slot<0 || slot>=people.Length || slot>=fx.Showdown.Count) return view;
+            var me=people[slot];
+            if(me.RideTicks>0) return view;
+            var sd=fx.Showdown;
+            int tick=state.Tick;
+            var kit=sd.Kit(slot);
+            double roll=0, sx=0, sy=0, sz=0;
+            if(kit.Tumbling(tick))
+            {
+                roll+=Math.Sin(tick*.42)*.24;
+                sy+=Math.Abs(Math.Sin(tick*.35))*.14;
+            }
+            else if(kit.Slipping(tick))
+            {
+                roll+=Math.Sin(tick*.55)*.14;
+                sy-=0.07;
+            }
+            double shake=0;
+            for(int i=0;i<sd.PropCount;++i)
+            {
+                var pr=sd.Prop(i);
+                if(pr.Kind!=ChaosPropKind.BlastWave || pr.Floor!=me.Floor) continue;
+                int age=tick-pr.Born;
+                if(age<0 || age>=22) continue;
+                double d=me.Position.DistanceTo(pr.Position);
+                if(d>14) continue;
+                double amp=(1-age/22.0)*(1-d/15.0)*.14;
+                if(amp>shake) shake=amp;
+            }
+            if(me.Floor>=0 && me.Floor<sd.FloorCount)
+            {
+                var room=sd.Floor(me.Floor);
+                if(room.Boss.Impact>0 && tick-room.Boss.Impact>=0 && tick-room.Boss.Impact<16 &&
+                    room.Boss.Impact-room.Boss.WindUp==Manager.Duration(Strike.Seal))
+                {
+                    double d=me.Position.DistanceTo(room.Boss.Aim);
+                    if(d<12)
+                    {
+                        double mult=room.BossArchetype==BossKind.CeoMech?.16:.10;
+                        double amp=(1-(tick-room.Boss.Impact)/16.0)*(1-d/13.0)*mult;
+                        if(amp>shake) shake=amp;
+                    }
+                }
+            }
+            if(sd.DirectorFloor==me.Floor && sd.Director.Impact>0 && tick-sd.Director.Impact>=0 &&
+                tick-sd.Director.Impact<18 && sd.Director.Impact-sd.Director.WindUp==Manager.Duration(Strike.Audit))
+            {
+                double d=me.Position.DistanceTo(sd.Director.Aim);
+                if(d<14)
+                {
+                    double amp=(1-(tick-sd.Director.Impact)/18.0)*(1-d/15.0)*.13;
+                    if(amp>shake) shake=amp;
+                }
+            }
+            if(shake>.001)
+            {
+                sx+=Math.Sin(tick*1.9)*shake;
+                sy+=Math.Cos(tick*2.5)*shake*.75;
+                sz+=Math.Sin(tick*2.3+1.1)*shake;
+                roll+=Math.Sin(tick*1.7)*shake*.65;
+            }
+            if(roll==0 && sx==0 && sy==0 && sz==0) return view;
+            return new View(view.Eye+new V3(sx,sy,sz),view.Yaw,view.Pitch,view.Fov,view.Floor,view.RideTicks,roll);
         }
 
         public void Reset() {cast.Reset();}

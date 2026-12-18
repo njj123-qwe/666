@@ -124,7 +124,7 @@ namespace OffDuty.Desktop
             try
             {
                 contacts=0;
-                Figures(state,players,passengers,viewer,pose,reducedMotion);
+                Figures(state,players,passengers,viewer,pose,reducedMotion,effects.Showdown);
                 if(effects.Showdown!=null) ShowdownFigures(players,effects.Showdown,state.Tick,viewer,reducedMotion);
                 if (viewer>=0)
                     FirstPerson(pose,viewer,players[viewer],state.Tick,reducedMotion,effects.Showdown,

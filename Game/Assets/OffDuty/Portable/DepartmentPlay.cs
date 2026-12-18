@@ -183,6 +183,7 @@ namespace OffDuty.Play
                 if (!southOnly && d > radius) continue;
                 var dir = southOnly ? new PlanPoint(0, 1) : (d > .01 ? diff * (1 / d) : new PlanPoint(0, 1));
                 Pull(floor, j, dir * pushDist, pushDist);
+                TryAbyssKnockout(floor, j, 0, dir * pushDist, map);
                 a = rooms[floor].Actor(j);
                 if (stunTicks > 0 && !(j == 1 && a.Attack == Strike.Seal))
                 {
@@ -200,6 +201,7 @@ namespace OffDuty.Play
                     var dir = southOnly ? new PlanPoint(0, 1) : (d > .01 ? diff * (1 / d) : new PlanPoint(0, 1));
                     director.Position = GroundMotion.Slide(director.Position, GroundMotion.Limit(dir * pushDist, pushDist),
                         OfficeLayout.PassengerRadius, map);
+                    TryDirectorAbyssHit(floor, 0, dir * pushDist, map);
                     if (stunTicks > 0 && director.Attack != Strike.Audit)
                         Doze(ref director, Math.Max(director.Stunned, now + Math.Min(stunTicks, 45)));
                 }
@@ -234,7 +236,8 @@ namespace OffDuty.Play
                 if (!a.Alive || Signing(floor, j) || a.Position.DistanceTo(fork) > 1.75) continue;
                 var push = (fdir + new PlanPoint(0, a.Position.Y < fork.Y ? -0.6 : 0.6)) * 2.8;
                 Pull(floor, j, push, 2.8);
-                if (turbo)
+                bool abyss = TryAbyssKnockout(floor, j, 0, push, map);
+                if (turbo && !abyss)
                 {
                     HitActor(floor, j, 0, j == 1 ? 3 : 4, false, 1);
                     RecordHighlight(HighlightKind.ForkliftKo, 1);

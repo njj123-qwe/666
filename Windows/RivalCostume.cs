@@ -14,20 +14,23 @@ namespace OffDuty.Desktop
             UpperArm, Cuff, Hand, Tie, Clipboard, Pie, Phone, Stamp;
         private readonly bool chief, director;
         private readonly Role job;
+        private readonly BossKind archetype;
         private readonly int suit, trim, skin;
         private const int Ink=0x291e34, Gold=0xffbc40, Ivory=0xfff1d2;
         private static readonly Joint J=Joint.Identity;
         private static V3 P(double x,double y,double z) { return new V3(x,y,z); }
 
-        internal RivalCostume(Role part, bool far, Func<bool,Action<CharacterMesh>,Mesh> bake)
+        internal RivalCostume(Role part, bool far, Func<bool,Action<CharacterMesh>,Mesh> bake,
+            BossKind bossKind = BossKind.Classic)
         {
             job=part;
+            archetype=part==Role.Boss ? bossKind : BossKind.Classic;
             chief=job==Role.Boss;
             director=job==Role.Director;
             bool boss=chief || director;
-            suit=Suit[(int)job];
-            trim=Accent[(int)job];
-            skin=director?0xf6c39c:chief?0xffa263:job==Role.Overtime?0xcd7243:job==Role.Meeting?0xf08d59:0xffbd83;
+            suit=ArchetypeSuit(job,archetype);
+            trim=ArchetypeTrim(job,archetype);
+            skin=archetype==BossKind.CeoMech?0x242c3d:director?0xf6c39c:chief?0xffa263:job==Role.Overtime?0xcd7243:job==Role.Meeting?0xf08d59:0xffbd83;
             Jacket=bake(far,Tailor);
             Head=bake(far,Face);
             Frown=bake(far,m=>Mood(m,0));
@@ -68,8 +71,8 @@ namespace OffDuty.Desktop
             }
             else if (boss)
             {
-                Stamp=bake(far,StampShape);
-                Pie=bake(far,Pizza);
+                Stamp=bake(far,ArchetypeStamp);
+                Pie=bake(far,ArchetypePie);
             }
             else
             {
@@ -131,6 +134,7 @@ namespace OffDuty.Desktop
             m.SoftBox(badge.Move(0,0,.021),director?0x182b47:Ivory,.109,.066,.015,.005);
             m.SoftBox(badge.Move(0,0,.029),director?0xff2e76:Ink,.065,.013,.009,.003);
             if(!chief && !director) m.SoftBox(badge.Move(0,-.121,.023),0xef4e71,.083,.115,.031,.011);
+            if(chief && archetype!=BossKind.Classic) BossJacketExtras(m);
         }
 
         private void Face(CharacterMesh m)
@@ -173,15 +177,22 @@ namespace OffDuty.Desktop
             }
             else if (chief)
             {
-                for(int i=0;i<5;i++)
+                if(archetype!=BossKind.Classic)
                 {
-                    var q=J.Move(-.225+.111*i,.226+i*.012,.127).Lean(-.52).Nod(.36);
-                    m.Oval(q,i<2?0x3e2841:hair,.111,.152,.153,12);
-                    if(!m.Far) m.Oval(q.Move(-.022,.03,.135),0x634059,.018,.058,.013);
+                    BossHeadgear(m);
                 }
-                m.Oval(J.Move(-.21,.246,.13).Lean(-.6).Nod(.25),hair,.123,.193,.144,14);
-                for(int s=-1;s<=1;s+=2)
-                    m.Oval(J.Move(.066*s,-.115,.314).Lean(-.14*s),0x4b2831,.072,.024,.018,10);
+                else
+                {
+                    for(int i=0;i<5;i++)
+                    {
+                        var q=J.Move(-.225+.111*i,.226+i*.012,.127).Lean(-.52).Nod(.36);
+                        m.Oval(q,i<2?0x3e2841:hair,.111,.152,.153,12);
+                        if(!m.Far) m.Oval(q.Move(-.022,.03,.135),0x634059,.018,.058,.013);
+                    }
+                    m.Oval(J.Move(-.21,.246,.13).Lean(-.6).Nod(.25),hair,.123,.193,.144,14);
+                    for(int s=-1;s<=1;s+=2)
+                        m.Oval(J.Move(.066*s,-.115,.314).Lean(-.14*s),0x4b2831,.072,.024,.018,10);
+                }
             }
             else if(job!=Role.Snitch) Headgear(m);
             else

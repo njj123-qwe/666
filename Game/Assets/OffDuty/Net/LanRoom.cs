@@ -41,6 +41,16 @@ namespace OffDuty.Net
         }
         public bool Ready { get { return IsHost ? (ReadyMask & 1) != 0 : ready; } }
         public bool ReadyToOpen { get { return IsHost && host.ReadyToOpen; } }
+        public int CampaignStage
+        {
+            get { return IsHost ? host.CampaignStage : 0; }
+            set { if (IsHost) host.CampaignStage = Math.Max(0, Math.Min(5, value)); }
+        }
+        public bool ChaosFriendlyFire
+        {
+            get { return IsHost ? host.ChaosFriendlyFire : true; }
+            set { if (IsHost) host.ChaosFriendlyFire = value; }
+        }
         public bool CanCancel { get { return !IsHost && !Closed && Frame != null && Frame.State.VoteRemaining > 0; } }
         // The vote belongs to the room, not a particular menu. Keep this
         // edge through Esc, never through focus loss or another proposal.

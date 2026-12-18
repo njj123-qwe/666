@@ -10,7 +10,8 @@ namespace OffDuty.Desktop
     public sealed partial class OfficeCast
     {
         private Mesh computer;
-        private readonly Mesh[] badges=new Mesh[4],bands=new Mesh[4];
+        private readonly Mesh[] badges=new Mesh[4],bands=new Mesh[4],headgears=new Mesh[5];
+        internal int HeadgearIndex;
         private readonly Dictionary<string,CharacterModel[]> models=new Dictionary<string,CharacterModel[]>();
         private readonly Pose[] poses=new Pose[11];
 
@@ -26,8 +27,50 @@ namespace OffDuty.Desktop
             }
             computer=g.Compile(()=>g.KitParts("PR_Laptop"));
             resources.Add(computer);
+            BuildPlayerHeadgears();
             MakePhone();
             MakeSlideChair();
+        }
+
+        private void BuildPlayerHeadgears()
+        {
+            var J=Joint.Identity;
+            // 1: All-Nighter Anti-Blue-Light Shades
+            headgears[1]=Bake(false,m=>{
+                m.SoftBox(J.Move(0,.02,.28),0x0f172a,.12,.025,.025,.006);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    var gl=J.Move(.12*s,.015,.275).Turn(.20*s);
+                    m.SoftBox(gl,0x0f172a,.20,.115,.032,.010);
+                    m.SoftBox(gl.Move(0,0,.016),0x38bdf8,.165,.082,.012,.004);
+                    m.Rod(gl.Point(.09*s,.02,0),new V3(.28*s,.02,0),0x0f172a,.012);
+                }
+            });
+            // 2: 996 Turbo Red Headband with fluttering back tails
+            headgears[2]=Bake(false,m=>{
+                m.Rod(new V3(0,.10,0),new V3(0,.185,0),0xdc2626,.315,.94,.90,18);
+                m.SoftBox(J.Move(0,.145,.285),0xfef08a,.14,.055,.025,.008);
+                for(int s=-1;s<=1;s+=2)
+                    m.SoftBox(J.Move(.08*s,.11,-.38).Nod(.38).Turn(.26*s),0xdc2626,.065,.028,.34,.010);
+            });
+            // 3: Corporate Site Safety Hardhat with LED headlamp
+            headgears[3]=Bake(false,m=>{
+                m.Oval(J.Move(0,.22,0),0xfacc15,.34,.18,.34,16);
+                m.SoftBox(J.Move(0,.14,.20).Nod(.14),0xfacc15,.52,.04,.28,.014);
+                m.SoftBox(J.Move(0,.23,.32),0x1e293b,.12,.08,.06,.016);
+                m.Oval(J.Move(0,.23,.355),0x7df9ff,.042,.042,.02,10);
+            });
+            // 4: Chairman Gold Executive Crown
+            headgears[4]=Bake(false,m=>{
+                var c=J.Move(0,.24,0);
+                m.Rod(c.Point(0,0,0),c.Point(0,.09,0),0xf59e0b,.24,1,.92,16);
+                for(int i=0;i<6;++i)
+                {
+                    var p=c.Turn(i*Math.PI/3);
+                    m.SoftBox(p.Move(0,.12,.21).Lean(.78),0xffd24c,.12,.12,.04,.012);
+                    m.Oval(p.Move(0,.20,.215),0xff2438,.036,.036,.036,8);
+                }
+            });
         }
 
         private void Segment(Mesh mesh,V3 a,V3 b,V3 front,double wide)
@@ -43,6 +86,7 @@ namespace OffDuty.Desktop
             public double ScaleX, ScaleY, ScaleZ, Arm, Leg, Swing, Idle, Bob, Detail, Lap;
             public int Slot, Frame;
             public Trait Trait, Trick;
+            public bool RagdollTumble, RagdollSlip;
         }
 
         // Two crew members can occupy adjacent positions across the doorway.
@@ -63,17 +107,25 @@ namespace OffDuty.Desktop
         private static readonly double[] AtRest={2.25,2.18,-2.53,-2.51,2.02,2.04,-.83};
 
         private void Figures(Snapshot state,PlayerBody[] players,PassengerBody[] bodies,
-            int viewer,CartPose cart,bool reduced)
+            int viewer,CartPose cart,bool reduced,ShowdownFrame showdown=null)
         {
             Arrange(state,players,bodies,viewer);
             for (int i=0;i<11;i++) if (shown[i])
             {
                 var m=motion[i];
                 double airY=0;
+                bool tumble=false, slipRagdoll=false;
                 if(i<7 && bodies[i].TossTicks>0)
                 {
                     double t=1.0-Math.Min(1.0,bodies[i].TossTicks/(double)ShowdownTuning.AirTossTicks);
                     airY=4.0*t*(1.0-t)*1.48;
+                }
+                else if(i>=7 && showdown!=null && i-7<showdown.Count)
+                {
+                    var kit=showdown.Kit(i-7);
+                    tumble=kit.Tumbling(state.Tick);
+                    slipRagdoll=kit.Slipping(state.Tick);
+                    if(tumble && !reduced) airY=.32+.52*Math.Abs(Math.Sin(state.Tick*.28+(i-7)));
                 }
                 var leg=V3.At(marks[i],OfficeScene.FloorY(marks[i])+airY);
                 if (i<7 && m.Seat>=0 && m.Sit>.99)
@@ -87,7 +139,14 @@ namespace OffDuty.Desktop
                 bool visible=InView(leg,i>=7,out lod);
                 var model=models[i<7?bodies[i].Id:"Q"][lod];
                 double eye=i<7?0:players[i-7].Pitch;
-                poses[i]=Solve(model,Joint.At(leg,m.Yaw),state.Tick,i,m,cart,eye,reduced);
+                var rig=Joint.At(leg,m.Yaw);
+                if(tumble && !reduced)
+                    rig=rig.Move(0,.55,0).Nod(state.Tick*.36+(i-7)).Lean(state.Tick*.24).Move(0,-.55,0);
+                else if(slipRagdoll && !reduced)
+                    rig=rig.Move(0,.28,0).Nod(-.66).Lean(Math.Sin(state.Tick*.55)*.45).Move(0,-.28,0);
+                poses[i]=Solve(model,rig,state.Tick,i,m,cart,eye,reduced);
+                poses[i].RagdollTumble=tumble;
+                poses[i].RagdollSlip=slipRagdoll;
                 if(i<7)
                 {
                     poses[i].Trait=bodies[i].Trait;
@@ -226,8 +285,10 @@ namespace OffDuty.Desktop
             if (m.Crew)
             {
                 int t=a.Frame+43*a.Slot;
-                expression=t%149<5?m.Sleeping:t%214<65?m.Smile:m.Content;
+                expression=(a.RagdollTumble || a.RagdollSlip)?m.Alert:t%149<5?m.Sleeping:t%214<65?m.Smile:m.Content;
                 head.Place(matrix,bands[a.Slot]);
+                if (HeadgearIndex > 0 && HeadgearIndex < headgears.Length && headgears[HeadgearIndex] != null)
+                    head.Place(matrix,headgears[HeadgearIndex]);
                 a.Torso.Move(0,.274,-.135).Turn(Math.PI).Size(1.46,1.46,1).Place(matrix,m.Card);
                 a.Torso.Move(0,.194,-.155).Turn(Math.PI).Size(1.46,1.46,1).Place(matrix,badges[a.Slot]);
             }

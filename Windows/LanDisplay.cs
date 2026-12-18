@@ -116,38 +116,64 @@ namespace OffDuty.Desktop
         {
             var room = flow.Room;
             PaperSheet(280, 57, 720, 597, Ink);
-            Type(flow.Tower ? Loc.T("CO-OP LOBBY  /  4 FLOORS", "四层随机局  /  等候开门") : Loc.T("CO-OP LOBBY  /  16F", "十六楼  /  等候开门"),
-                326, 110, 25, White, 0, limit: 480);
+            string roomTitle = !flow.Tower ? Loc.T("CO-OP LOBBY  /  16F", "十六楼  /  等候开门") :
+                room.CampaignStage > 0
+                    ? Loc.T("CO-OP CAMPAIGN  /  STAGE " + room.CampaignStage, "联机战役  /  第 " + room.CampaignStage + " 关")
+                    : Loc.T("CO-OP LOBBY  /  4 FLOORS", "四层随机局  /  等候开门");
+            Type(roomTitle, 326, 110, 25, White, 0, limit: 510);
             Type(room.Count + " / 4", 949, 110, 23, Green, 1);
-            Type(Loc.T("Invite", "邀请码"), 337, 197, 17, 0x365856, 0);
-            Box(414, 175, 368, 44, Deep, 11);
-            Type(room.InviteString, 598, 197, 20, Gold, limit: 348);
+            Type(Loc.T("Invite", "邀请码"), 326, 197, 16, 0x365856, 0);
+            Box(394, 175, 280, 44, Deep, 11);
+            Type(room.InviteString, 534, 197, 18, Gold, limit: 264);
             var copyRect = MenuLayout.RoomCopyRect();
             Box(copyRect.X, copyRect.Y, copyRect.Width, copyRect.Height, 0x11786b, 11);
-            Type(Loc.T("Copy Invite", "复制邀请码"), copyRect.X + copyRect.Width * .5, copyRect.Y + 22, 16, White);
+            Type(Loc.T("Copy", "复制邀请"), copyRect.X + copyRect.Width * .5, copyRect.Y + 22, 15, White, limit: copyRect.Width - 10);
+            var inviteRect = MenuLayout.RoomSteamInviteRect();
+            bool steamLive = OffDuty.Net.SteamPlatform.IsActive;
+            Box(inviteRect.X, inviteRect.Y, inviteRect.Width, inviteRect.Height, steamLive ? 0x1d4ed8 : 0x264659, 11);
+            Type(Loc.T("[I] Steam Invite", "[I] Steam 邀请"), inviteRect.X + inviteRect.Width * .5, inviteRect.Y + 22, 14, steamLive ? Gold : White, limit: inviteRect.Width - 10);
             string scope = IPAddress.IsLoopback(room.Address) ? Loc.T("Localhost", "仅限本机") :
                 room.AllowPublic ? Loc.T("Cross-Net", "跨网直连") : Loc.T("LAN Only", "仅局域网");
             string lockTag = string.IsNullOrEmpty(room.Passcode) ? Loc.T("Open", "免口令") : "#" + room.Passcode;
             string hint = scope + "  ·  " + lockTag + "  ·  " +
                 (IPAddress.IsLoopback(room.Address) ? Loc.T("Local testing only", "其他电脑无法加入") :
-                 room.IsHost ? Loc.T("Friends paste the invite code to join", "朋友粘贴上方邀请码即可加入")
+                 room.IsHost ? Loc.T("Friends paste the invite code or join via Steam", "朋友粘贴邀请码或通过 Steam 邀请加入")
                  : Loc.T("Connected to host lobby", "已连接到房主房间"));
-            Type(hint, 640, 246, 15, 0x4c6763, bold: false, limit: 640);
+            Type(hint, 640, 236, 14, 0x4c6763, bold: false, limit: 640);
+            if (flow.Tower && room.IsHost)
+            {
+                var modeRect = MenuLayout.RoomModeRect();
+                bool camp = room.CampaignStage > 0;
+                Box(modeRect.X, modeRect.Y, modeRect.Width, modeRect.Height, camp ? 0x5c2414 : 0x17444b, 10);
+                string modeLabel = camp
+                    ? Loc.T("Mode: ", "模式：") + Loc.CampaignStageName(room.CampaignStage)
+                    : Loc.T("Mode: Random 4-Floor Shift  ▸", "模式：随机四层大厂班表  ▸");
+                Type(modeLabel, modeRect.X + 14, modeRect.Y + 17, 14, camp ? Gold : Green, 0, limit: modeRect.Width - 26);
+                var ffRect = MenuLayout.RoomFfRect();
+                bool ff = room.ChaosFriendlyFire;
+                Box(ffRect.X, ffRect.Y, ffRect.Width, ffRect.Height, ff ? 0x6b2218 : 0x243b47, 10);
+                Type(ff ? Loc.T("Friendly Fire: ON", "友伤整活：开") : Loc.T("Friendly Fire: OFF", "友伤整活：关"),
+                    ffRect.X + 12, ffRect.Y + 17, 14, ff ? 0xffb36b : 0xb8cbd4, 0, limit: ffRect.Width - 52);
+                Box(ffRect.Right - 42, ffRect.Y + 7, 34, 20, ff ? 0xd94826 : 0x556b73, 10);
+                Disk(ffRect.Right - 32 + (ff ? 14 : 0), ffRect.Y + 17, 7, White);
+            }
+            int cardTop = flow.Tower && room.IsHost ? 298 : 282;
+            int cardH = flow.Tower && room.IsHost ? 156 : 171;
             for (int i = 0; i < 4; ++i)
             {
                 bool joined = room.HasPlayer(i), me = i == room.Slot;
                 bool ready = i == room.Slot ? room.Ready : (room.ReadyMask & (1 << i)) != 0;
                 int x = 337 + i * 155;
-                Box(x, 282, 140, 171, me ? Ink : joined ? 0xd8e9d8 : 0xf3dbb4, 15);
-                Disk(x + 70, 329, 29, joined ? CrewColors[i] : 0xe7c99d);
-                Type((i + 1).ToString(), x + 70, 328, 28, joined ? Ink : 0x8e7358);
+                Box(x, cardTop, 140, cardH, me ? Ink : joined ? 0xd8e9d8 : 0xf3dbb4, 15);
+                Disk(x + 70, cardTop + 44, 28, joined ? CrewColors[i] : 0xe7c99d);
+                Type((i + 1).ToString(), x + 70, cardTop + 43, 27, joined ? Ink : 0x8e7358);
                 string who = i == 0 ? Loc.T("Host", "房主") : Loc.T("Crew", "队友");
                 Type(!joined ? Loc.T("Open", "空位") : who + (me ? Loc.T(" (You)", " · 我") : ""),
-                    x + 70, 385, 18, me ? White : Ink, limit: 126);
+                    x + 70, cardTop + 96, 17, me ? White : Ink, limit: 126);
                 if (joined)
                 {
-                    if (ready) Check(x + 30, 423, .78, me ? Green : 0x146055);
-                    Type(ready ? Loc.T("Ready", "已准备") : Loc.T("Waiting", "准备中"), x + (ready ? 78 : 70), 423, 15,
+                    if (ready) Check(x + 30, cardTop + 131, .76, me ? Green : 0x146055);
+                    Type(ready ? Loc.T("Ready", "已准备") : Loc.T("Waiting", "准备中"), x + (ready ? 78 : 70), cardTop + 131, 15,
                         me ? (ready ? Green : Gold) : (ready ? 0x146055 : 0x915027));
                 }
             }

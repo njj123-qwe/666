@@ -20,29 +20,30 @@ namespace OffDuty.Desktop
     {
         internal const double Near = .035, Far = 180;
         public readonly V3 Eye;
-        public readonly double Yaw, Pitch, Fov;
+        public readonly double Yaw, Pitch, Fov, Roll;
         public readonly int Floor, RideTicks;
 
         public View(PlayerBody player, double fov)
-            : this(V3.At(player.Position, 1.55), player.Yaw, player.Pitch, fov, player.Floor, player.RideTicks) { }
+            : this(V3.At(player.Position, 1.55), player.Yaw, player.Pitch, fov, player.Floor, player.RideTicks, 0) { }
 
         // Yaw clockwise from north and pitch up are radians. FOV is horizontal degrees.
         public View(V3 eye, double yaw, double pitch, double fov)
-            : this(eye,yaw,pitch,fov,0,0) { }
+            : this(eye,yaw,pitch,fov,0,0,0) { }
 
-        public View(V3 eye, double yaw, double pitch, double fov, int floor, int rideTicks = 0)
+        public View(V3 eye, double yaw, double pitch, double fov, int floor, int rideTicks = 0, double roll = 0)
         {
             Eye = eye;
             Yaw = yaw;
             Pitch = pitch;
             Fov = fov;
+            Roll = roll;
             Floor = floor;
             RideTicks = rideTicks;
         }
 
         internal View OnFloorOf(PlayerBody viewer)
         {
-            return new View(Eye,Yaw,Pitch,Fov,viewer.Floor,viewer.RideTicks);
+            return new View(Eye,Yaw,Pitch,Fov,viewer.Floor,viewer.RideTicks,Roll);
         }
 
         // Output is top-left pixels, also available for offscreen points in front of the eye.

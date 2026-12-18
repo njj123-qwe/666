@@ -171,6 +171,30 @@ namespace OffDuty.Play
                 for (int i = 0; i < kits.Length; ++i) kits[i].RailAt = 0;
         }
 
+        internal double CartStruggleWobble(Snapshot current, CartBody cart, int driver)
+        {
+            if (cart.Riding || cart.Position.Y <= 6.5 || cart.Floor < 0 || cart.Floor >= rooms.Length) return 0;
+            int floor = cart.Floor;
+            bool chaosFloor = campaignStage > 0 || rooms[floor].Number == 2 || rooms[floor].Number == 50 || isExplore;
+            if (!chaosFloor) return 0;
+            for (int i = 0; i < riders.Length; ++i)
+            {
+                var r = riders[i];
+                if (!r.Active || r.Floor != floor || r.Trait != Trait.Workaholic || !current.Seats.Contains(r.Id)) continue;
+                int cycle = (now + i * 73) % 225;
+                if (cycle < 34)
+                {
+                    if (cycle == 0)
+                    {
+                        riders[i].TraitAt = now;
+                        if (ValidPlayer(driver) && On(driver, floor)) Tell(driver, Bulletin.WorkaholicBolt);
+                    }
+                    return Math.Sin(now * 0.55 + i) * 0.028;
+                }
+            }
+            return 0;
+        }
+
         private void Divert(int i, Detour kind, PlanPoint goal, int ticks)
         {
             riders[i].Detour = kind;

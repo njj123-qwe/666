@@ -92,6 +92,45 @@ namespace OffDuty.Desktop
             Mixer.Select(true);
         }
 
+        internal void InviteSteamFriends()
+        {
+            if (Room == null) return;
+            if (SteamPlatform.IsActive)
+            {
+                SteamPlatform.OpenFriendInviteOverlay(0);
+                Notice = Loc.T("Opened Steam Friends Invite Overlay", "已呼出 Steam 好友邀请浮层");
+                Mixer.Select(true);
+            }
+            else
+            {
+                CopyInviteCode();
+                Notice = Loc.T("Steam offline — invite copied: " + Room.InviteString, "Steam 未启动 — 已复制邀请码：" + Room.InviteString);
+            }
+        }
+
+        internal void CycleRoomMode()
+        {
+            if (Room == null || !Room.IsHost || !Tower) return;
+            Room.CampaignStage = (Room.CampaignStage + 1) % 6;
+            Notice = Room.CampaignStage == 0
+                ? Loc.T("Room set to Random 4-Floor Shift", "房间已切回：随机四层大厂班表")
+                : Loc.T("Room set to " + Loc.CampaignStageName(Room.CampaignStage), "房间已切换：" + Loc.CampaignStageName(Room.CampaignStage));
+            Mixer.Select(true);
+        }
+
+        internal void ToggleRoomFriendlyFire()
+        {
+            if (Room == null || !Room.IsHost) return;
+            Room.ChaosFriendlyFire = !Room.ChaosFriendlyFire;
+            Client.ChaosFriendlyFire = Room.ChaosFriendlyFire;
+            clientDirty = true;
+            Save();
+            Notice = Room.ChaosFriendlyFire
+                ? Loc.T("Friendly Fire ON — blasts & coffee launch teammates!", "友伤整活已开 — 爆炸与咖啡渍可坑飞队友！")
+                : Loc.T("Friendly Fire OFF — safe co-op mode", "友伤整活已关 — 纯合作无误伤模式");
+            Mixer.Select(true);
+        }
+
         private bool Connect(IPAddress ip, int port, bool hosting, string passcode, bool allowPublic)
         {
             if (Room != null || Session.Stage != SessionStage.Door || Exiting) return false;
@@ -101,6 +140,7 @@ namespace OffDuty.Desktop
                 var content = Tower ? OffDuty.Net.Session.ForTower(csv) : new Session(csv, OfficeAssets.Revision);
                 Room = hosting ? LanRoom.Host(content, Session, ip, port, cleanCode, allowPublic)
                     : LanRoom.Join(content, ip, port, cleanCode, allowPublic);
+                if (hosting) Room.ChaosFriendlyFire = Client.ChaosFriendlyFire;
                 hostPasscodeFocused = false;
                 Switch(hosting ? GamePage.Room : GamePage.Connecting);
                 return true;

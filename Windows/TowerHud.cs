@@ -145,7 +145,7 @@ namespace OffDuty.Desktop
 
         private void TeamFloors()
         {
-            double x=Right-178,y=H-Top-126;
+            double x=Right-178,y=H-Top-136;
             int n=0;
             int count=state.Connected.Count;
             if(count<=2) y+=30;

@@ -174,6 +174,7 @@ namespace OffDuty.Desktop
             RingAt(p,1.55,.102,.087,0xb02b2d,.98*fade);
             RingAt(p,1.34,.04,.088,0xca3036,.97*fade);
             if(!reduced && age<14) RingAt(p,1.46+age*.068,.10,.079,0xffd074,1-age/14.0,40,5);
+            if(age<26) PaperStorm(p,age,26,14,reduced);
             g.Push();
             g.Move(V3.At(p,.097));
             g.RotateY(.19);
@@ -267,6 +268,7 @@ namespace OffDuty.Desktop
                 double f=(tick-foe.Impact)/28.0;
                 RingAt(foe.Aim,.6+f*4.2,.18*(1-f*.5),.09,0xff2e86,1-f,40);
                 RingAt(foe.Aim,.4+f*3.6,.09,.095,0xffdf6a,(1-f)*.9,36,4);
+                PaperStorm(foe.Aim,tick-foe.Impact,28,16,reduced);
             }
             if(!foe.Alive) return;
             var p=foe.Position;
@@ -443,6 +445,48 @@ namespace OffDuty.Desktop
 
         private void DrawChaosProps(ShowdownFrame scene,int floor,int tick,bool reduced)
         {
+            if(floor>=0 && floor<scene.FloorCount)
+            {
+                var room=scene.Floor(floor);
+                if(room.BossArchetype==BossKind.CeoMech && room.Boss.Alive)
+                {
+                    var bp=room.Boss.Position;
+                    int phase=room.Boss.Health*3<=room.Boss.Maximum?3:room.Boss.Health*3<=room.Boss.Maximum*2?2:1;
+                    int auraCol=phase==3?0xff1e38:phase==2?0xf59e0b:0xd97706;
+                    double spin=reduced?0:tick*(phase==3?.08:.04);
+                    RingAt(bp,1.38,.12,.048,auraCol,.92,36,4,spin);
+                    RingAt(bp,1.72,.065,.045,0xffdf6a,.78,36,6,-spin*1.3);
+                    if(!reduced)
+                    {
+                        for(int k=0;k<6;++k)
+                        {
+                            double a=spin*1.6+k*1.047;
+                            var sp=bp+PlanPoint.Forward(a)*(1.18+.22*Math.Sin(tick*.18+k));
+                            double sh=.45+((tick*2+k*19)%70)*.032;
+                            g.Shadow(sp.X,sh,sp.Y,.10,.10,k%2==0?0xff4d2e:0xffe468,.80);
+                        }
+                    }
+                    if(Range(bp)<22)
+                        WorldTag(bp,phase==3?Loc.T("CEO MECH · OVERDRIVE!","董事长机甲 · 暴走！"):
+                            Loc.T("CHAIRMAN MECH (996)","终极加班董事长机甲"),3.55,auraCol,2.25,.40);
+                }
+                else if(room.BossArchetype==BossKind.CeoMech && !room.Boss.Alive && room.Boss.Maximum>0)
+                {
+                    // Stage 5 Finale: Chairman Mech defeated -> Emerald Evac Chopper Sky Beacon!
+                    var evac=new PlanPoint(12,2.2);
+                    double spin=reduced?0:tick*.06;
+                    RingAt(evac,2.15,.16,.055,0x34d399,.95,36,4,spin);
+                    RingAt(evac,1.52,.10,.060,0xffd84a,.90,32,4,-spin*1.4);
+                    for(int i=0;i<8;++i)
+                    {
+                        var v=evac+PlanPoint.Forward(i*Math.PI/4+spin*.3)*1.65;
+                        var q=evac+PlanPoint.Forward((i+1)*Math.PI/4+spin*.3)*1.65;
+                        g.Triangle(V3.At(evac,6.8),V3.At(v,.08),V3.At(q,.08),0x34d399,.14);
+                    }
+                    if(Range(evac)<28)
+                        WorldTag(evac,Loc.T("EVAC CHOPPER READY!","撤离直升机就位 · 全员登机！"),2.45,0x34d399,2.55,.42);
+                }
+            }
             for(int i=0;i<scene.PropCount;++i)
             {
                 var pr=scene.Prop(i);
@@ -505,6 +549,7 @@ namespace OffDuty.Desktop
                             g.Shadow(q.X,h,q.Y,.16*(1-f*.5),.16*(1-f*.5),k%2==0?0xff8c2e:0xfff08a,1-f);
                         }
                     }
+                    PaperStorm(p,age,Math.Max(1,pr.FuseUntil-pr.Born),26,reduced);
                 }
                 else if(pr.Kind==ChaosPropKind.CoffeeSpill)
                 {
@@ -566,6 +611,42 @@ namespace OffDuty.Desktop
                         RingAt(to,.52,.10,y,0xffe466,.95*fade,20);
                     }
                 }
+            }
+        }
+
+        private void PaperStorm(PlanPoint p,int age,int duration,int count,bool reduced)
+        {
+            if(reduced || age<0 || age>=duration) return;
+            double f=age/(double)Math.Max(1,duration);
+            double alpha=Math.Min(1.0,(1.0-f)*1.35);
+            for(int k=0;k<count;++k)
+            {
+                double a=k*(6.283185/count)+((k%5)-2)*.14+f*.55;
+                double reach=.45+(1.85+(k%4)*.95)*Math.Pow(f,.68);
+                var q=p+PlanPoint.Forward(a)*reach;
+                double peak=1.55+(k%5)*.46;
+                double h=Math.Max(.06,.22+Math.Sin(f*Math.PI)*peak+Math.Sin(f*7.2+k)*.14*(1-f));
+                int tint=k%6==0?0xfecaca:k%6==1?0xfef08a:k%6==2?0xe0f2fe:0xf8fafc;
+                g.Push();
+                g.Move(V3.At(q,h));
+                g.RotateY(a+f*(4.8+(k%3)*2.2));
+                g.RotateX(f*(6.4+(k%4)*1.9)+k);
+                g.RotateZ(f*(3.7+k*.4));
+                if(k%9==0)
+                {
+                    // Tumbling spilled corporate coffee mug
+                    g.Quad(new V3(-.06,.08,.06),new V3(.06,.08,.06),new V3(.06,-.08,.06),new V3(-.06,-.08,.06),0xffffff,alpha);
+                    g.Quad(new V3(-.06,.08,-.06),new V3(.06,.08,-.06),new V3(.06,-.08,-.06),new V3(-.06,-.08,-.06),0xdc2626,alpha);
+                }
+                else
+                {
+                    // Tumbling A4 office sheet with KPI red header stripe
+                    double pw=.13, ph=.17;
+                    g.Quad(new V3(-pw,-ph,0),new V3(pw,-ph,0),new V3(pw,ph,0),new V3(-pw,ph,0),tint,alpha);
+                    g.Quad(new V3(-pw*.75,ph*.55,.004),new V3(pw*.75,ph*.55,.004),
+                        new V3(pw*.75,ph*.76,.004),new V3(-pw*.75,ph*.76,.004),k%3==0?0xdc2626:0x334155,alpha);
+                }
+                g.Pop();
             }
         }
 

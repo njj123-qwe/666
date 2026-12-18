@@ -81,7 +81,11 @@ namespace OffDuty.Desktop
         internal static Rectangle HostClearRect() { return new Rectangle(838,282,102,46); }
         internal static Rectangle HostPublicRect() { return new Rectangle(340,340,600,46); }
         internal static Rectangle JoinPublicRect() { return new Rectangle(340,384,600,48); }
-        internal static Rectangle RoomCopyRect() { return new Rectangle(792,175,152,44); }
+        internal static Rectangle RoomCopyRect() { return new Rectangle(682,175,118,44); }
+        internal static Rectangle RoomSteamInviteRect() { return new Rectangle(808,175,146,44); }
+        internal static Rectangle RoomModeRect() { return new Rectangle(337,254,386,34); }
+        internal static Rectangle RoomFfRect() { return new Rectangle(735,254,219,34); }
+        internal static Rectangle SettingsFfRect() { return new Rectangle(320,474,640,50); }
 
         internal int LanExtraAt(int x,int y)
         {
@@ -100,6 +104,13 @@ namespace OffDuty.Desktop
             else if(Page==GamePage.Room)
             {
                 if(RoomCopyRect().Contains(localX,localY)) return 15;
+                if(RoomSteamInviteRect().Contains(localX,localY)) return 18;
+                if(host && RoomModeRect().Contains(localX,localY)) return 16;
+                if(host && RoomFfRect().Contains(localX,localY)) return 17;
+            }
+            else if(Page==GamePage.Settings && settingsTab==1)
+            {
+                if(SettingsFfRect().Contains(localX,localY)) return 19;
             }
             return -1;
         }

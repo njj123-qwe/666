@@ -35,6 +35,8 @@ namespace OffDuty.Desktop
         private readonly int[] side = new int[960];
         private readonly OfficeFoley foley = new OfficeFoley();
         private readonly TowerAudio tower = new TowerAudio();
+        private readonly OfficeMusic music = new OfficeMusic();
+        public bool MusicEnabled { get; set; }
         private bool inTower, listening;
         private int floor,ride,earliest;
 
@@ -119,6 +121,7 @@ namespace OffDuty.Desktop
             foreach(var v in bank) v.At=v.Wave.Length;
             foley.Clear();
             tower.Clear();
+            music.Clear();
             FlushQueue();
         }
 
@@ -157,6 +160,7 @@ namespace OffDuty.Desktop
                 if(i!=(int)Sound.Stamp) Cut((Sound)i);
             foley.Clear();
             tower.Clear();
+            music.Clear();
             FlushQueue();
         }
 
@@ -224,6 +228,11 @@ namespace OffDuty.Desktop
                         doors && moved && viewer.RideTicks<=LiftRide.Opening);
                     if(doors && local && fx.Showdown!=null)
                         tower.Showdown(state,fx,slot,riders,Math.Max(earliest,Math.Max(lastTick+1,state.Tick-10)));
+                    bool panic=state.Remaining<=30*Round.TicksPerSecond ||
+                        (fx.Showdown!=null && viewer.Floor>=0 && viewer.Floor<fx.Showdown.FloorCount &&
+                        fx.Showdown.Floor(viewer.Floor).BossArchetype==BossKind.CeoMech &&
+                        fx.Showdown.Floor(viewer.Floor).Boss.Alive);
+                    music.Observe(MusicEnabled && local && volume>0 && !state.Finished && fx.Showdown!=null,panic);
                     if(runner.Floor!=viewer.Floor) runner=default(PassengerBody);
                     if(cart.Floor!=viewer.Floor || cart.Riding) cart=default(CartBody);
                 }
@@ -291,7 +300,11 @@ namespace OffDuty.Desktop
                 for(int i=0;i<count;++i) bus[i]+=(int)(v.Wave[v.At++]*(i<duck?gain*.60:gain));
             }
             foley.Add(bus,n,volume,foreground);
-            if(inTower) tower.Add(bus,side,n,volume,priority,foreground);
+            if(inTower)
+            {
+                tower.Add(bus,side,n,volume,priority,foreground);
+                if(MusicEnabled) music.Add(bus,side,n,volume,priority,foreground);
+            }
             for(int i=0;i<n;++i)
             {
                 if(stereo)

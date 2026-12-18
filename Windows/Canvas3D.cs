@@ -47,6 +47,7 @@ namespace OffDuty.Desktop
             GL.glViewport(0, 0, width, height);
             GL.glClearColor((sky >> 16 & 255) / 255f, (sky >> 8 & 255) / 255f, (sky & 255) / 255f, 1);
             Perspective(camera.Fov, GL.ColorBuffer | GL.DepthBuffer);
+            if (camera.Roll != 0) RotateZ(camera.Roll);
             RotateX(-camera.Pitch);
             RotateY(camera.Yaw);
             Move(-camera.Eye.X, -camera.Eye.Y, -camera.Eye.Z);

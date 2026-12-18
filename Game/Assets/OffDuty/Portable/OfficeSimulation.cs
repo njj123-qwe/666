@@ -32,6 +32,7 @@ namespace OffDuty.Play
         public PlayerBody Player(int slot) { return people[slot]; }
         public PassengerBody Passenger(int index) { return riders[index]; }
         public void SetChaosFriendlyFire(bool enabled) { if (showdown != null) showdown.ChaosFriendlyFire = enabled; }
+        internal void GiveSupply(int slot, Supply item) { if (showdown != null) showdown.GiveSupply(slot, item); }
         internal bool TapMode(int slot) { return commands[slot].TapMode; }
 
         // A newly attached input bridge needs both the last consumed sequence
@@ -204,6 +205,16 @@ namespace OffDuty.Play
                 motor.Move(cart, Current, driver, people, driver < 0 ? default(PlayerIntent) : commands[driver],
                     iceFloor || WaxLane.Affects(Current.Incident, cart.Position, cart.Floor, Effects.IncidentFloor),
                     cartMap, Effects.IncidentFloor, jetBoost);
+            if (!recovered && !Cart.Riding && !jetBoost && showdown != null)
+            {
+                double struggle = showdown.CartStruggleWobble(Current, Cart, driver);
+                if (struggle != 0 && Cart.Speed > 0.4)
+                {
+                    var wobbleCart = Cart;
+                    wobbleCart.Yaw = GroundMotion.Wrap(wobbleCart.Yaw + struggle);
+                    Cart = wobbleCart;
+                }
+            }
             frame.CartSpeed = Cart.RuleSpeed;
             frame.YawRadians = Cart.YawRate;
             if (recovered && driver >= 0)

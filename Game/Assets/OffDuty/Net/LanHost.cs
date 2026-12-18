@@ -22,6 +22,8 @@ namespace OffDuty.Net
         public readonly string Passcode;
         public bool AllowPublic { get { return allowPublic; } }
         private bool hostReady = true;
+        internal int CampaignStage;
+        internal bool ChaosFriendlyFire = true;
         private long lastRound;
         private bool roomChanged, closed;
         public int Port { get; private set; }
@@ -273,7 +275,10 @@ namespace OffDuty.Net
         internal bool Open()
         {
             Pump();
-            if (localGame == null || !ReadyToOpen || lobby.Open(localGame) == null) return false;
+            if (localGame == null || !ReadyToOpen) return false;
+            var sim = lobby.Open(localGame, CampaignStage);
+            if (sim == null) return false;
+            sim.SetChaosFriendlyFire(ChaosFriendlyFire);
             lastRound = localGame.Simulation.Current.RoundId;
             BeginStreams();
             Bridge = new HostBridge(localGame);

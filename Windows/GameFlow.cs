@@ -33,7 +33,7 @@ namespace OffDuty.Desktop
         public bool RetryGrip {get;private set;}
         public bool MapOpen {get;private set;}
         public bool EmoteWheelOpen {get;private set;}
-        public bool Rehearsal {get{return Tower && Session.Shift!=null && Session.Shift.Practice && !Session.Shift.Explore;}}
+        public bool Rehearsal {get{return Tower && Session.Shift!=null && Session.Shift.Practice && !Session.Shift.Explore && !Session.Shift.IsCampaign;}}
         public bool FreeExplore {get{return Tower && Session.Shift!=null && Session.Shift.Explore;}}
         public CareerBook Career {get{return profile.Career;}}
         public int EarnedCoins {get;private set;}
@@ -302,6 +302,19 @@ namespace OffDuty.Desktop
                 Best=null;
                 return;
             }
+            if(shift.IsCampaign)
+            {
+                Best=null;
+                profile.Career.RecordRun(EarnedCoins,state.Delivered.Count,
+                    CountBits(runApprovalsMask),runDirectorsDown,runVisitedMask,runModsMask);
+                if(state.Passed || RoundHighlight==HighlightKind.CeoDefeated)
+                    profile.Career.RecordCampaignClear(shift.CampaignStage);
+                OffDuty.Net.SteamPlatform.SyncFromProgress(AlbumMask,profile.Career.CampaignClearedMask,
+                    RoundHighlight,FinalAward.StyleGrade);
+                OffDuty.Net.SteamPlatform.CloudWriteText("career-summary.txt",
+                    "coins="+profile.Career.LifetimeCoins+";campaign="+profile.Career.CampaignClearedMask+";stamps="+AlbumMask);
+                return;
+            }
             var history=profile.History;
             if(shift.Tower==null)
             {
@@ -546,13 +559,21 @@ namespace OffDuty.Desktop
             if(AlbumOpen)
             {
                 if(key==Keys.Escape) AlbumOpen=false;
-                else if(key==Keys.D1 || key==Keys.Left) { AlbumPage=0; WardrobeNotice=""; Mixer.Select(false); }
-                else if(key==Keys.D2 || key==Keys.Right) { AlbumPage=1; WardrobeNotice=""; Mixer.Select(false); }
+                else if(key==Keys.D1) { AlbumPage=0; WardrobeNotice=""; Mixer.Select(false); }
+                else if(key==Keys.D2) { AlbumPage=1; WardrobeNotice=""; Mixer.Select(false); }
+                else if(key==Keys.D3) { AlbumPage=2; WardrobeNotice=""; Mixer.Select(false); }
+                else if(key==Keys.Left) { AlbumPage=(AlbumPage+2)%3; WardrobeNotice=""; Mixer.Select(false); }
+                else if(key==Keys.Right) { AlbumPage=(AlbumPage+1)%3; WardrobeNotice=""; Mixer.Select(false); }
                 else if(Client.ToggleOverlays && key==Keys.Tab && Playing && !riding)
                 {
                     AlbumOpen=false;
                     MapOpen=true;
                 }
+                return;
+            }
+            if(key==Keys.I && Page==GamePage.Room && Room!=null)
+            {
+                InviteSteamFriends();
                 return;
             }
             if(key==Keys.L && (Page==GamePage.Door || Page==GamePage.Settings))
@@ -836,6 +857,10 @@ namespace OffDuty.Desktop
                 else if(lanExtra==13) ToggleAllowPublicHost();
                 else if(lanExtra==14) ToggleAllowPublicJoin();
                 else if(lanExtra==15) CopyInviteCode();
+                else if(lanExtra==16) CycleRoomMode();
+                else if(lanExtra==17) ToggleRoomFriendlyFire();
+                else if(lanExtra==18) InviteSteamFriends();
+                else if(lanExtra==19) ToggleChaosFriendlyFire();
                 return;
             }
             if(next!=from || next<0) return;
@@ -882,6 +907,34 @@ namespace OffDuty.Desktop
                 {
                     WardrobeNotice=Loc.T("Need "+CareerBook.Titles[index].Cost+" coins for "+Loc.TitleName(index),
                         "摸鱼币不足，解锁“"+Loc.TitleName(index)+"”需要 "+CareerBook.Titles[index].Cost+" 币");
+                    Mixer.Select(false);
+                }
+            }
+            else if(kind==4)
+            {
+                if(profile.Career.BuyOrEquipHeadgear(index))
+                {
+                    WardrobeNotice=Loc.T("Equipped 3D headgear · "+Loc.HeadgearName(index),"已佩戴 3D 头饰 · "+Loc.HeadgearName(index));
+                    Mixer.Select(true);
+                }
+                else
+                {
+                    WardrobeNotice=Loc.T("Need "+CareerBook.Headgears[index].Cost+" coins for "+Loc.HeadgearName(index),
+                        "摸鱼币不足，解锁“"+Loc.HeadgearName(index)+"”需要 "+CareerBook.Headgears[index].Cost+" 币");
+                    Mixer.Select(false);
+                }
+            }
+            else if(kind==5)
+            {
+                if(profile.Career.BuyOrEquipCartSkin(index))
+                {
+                    WardrobeNotice=Loc.T("Equipped 3D cart skin · "+Loc.CartSkinName(index),"已换装 3D 推车涂装 · "+Loc.CartSkinName(index));
+                    Mixer.Select(true);
+                }
+                else
+                {
+                    WardrobeNotice=Loc.T("Need "+CareerBook.CartSkins[index].Cost+" coins for "+Loc.CartSkinName(index),
+                        "摸鱼币不足，解锁“"+Loc.CartSkinName(index)+"”需要 "+CareerBook.CartSkins[index].Cost+" 币");
                     Mixer.Select(false);
                 }
             }

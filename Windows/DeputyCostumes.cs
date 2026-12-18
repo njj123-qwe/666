@@ -170,5 +170,249 @@ namespace OffDuty.Desktop
                 m.Oval(J.Move(.067,-.104,.053),0xef392c,.054,.051,.011);
             }
         }
+
+        private static int ArchetypeSuit(Role job, BossKind kind)
+        {
+            if (job != Role.Boss || kind == BossKind.Classic) return Suit[(int)job];
+            switch (kind)
+            {
+                case BossKind.SecurityChief: return 0x1a3154;
+                case BossKind.HeadChef: return 0xf1f5f9;
+                case BossKind.StreamProducer: return 0x2b1b47;
+                case BossKind.KpiAuditor: return 0x1e2c42;
+                case BossKind.CeoMech: return 0x141b29;
+                default: return Suit[(int)job];
+            }
+        }
+
+        private static int ArchetypeTrim(Role job, BossKind kind)
+        {
+            if (job != Role.Boss || kind == BossKind.Classic) return Accent[(int)job];
+            switch (kind)
+            {
+                case BossKind.SecurityChief: return 0xfacc15;
+                case BossKind.HeadChef: return 0xdc2626;
+                case BossKind.StreamProducer: return 0xf43f5e;
+                case BossKind.KpiAuditor: return 0x22d3ee;
+                case BossKind.CeoMech: return 0xf59e0b;
+                default: return Accent[(int)job];
+            }
+        }
+
+        private void BossJacketExtras(CharacterMesh m)
+        {
+            switch (archetype)
+            {
+                case BossKind.SecurityChief:
+                    // Hi-vis patrol sash + twin red/blue flashing shoulder beacons
+                    m.Rod(P(-.30,.56,.20),P(.28,.05,.24),0xfacc15,.042);
+                    m.SoftBox(J.Move(-.34,.60,.02),0xef4444,.14,.11,.14,.028);
+                    m.SoftBox(J.Move(.34,.60,.02),0x3b82f6,.14,.11,.14,.028);
+                    break;
+                case BossKind.HeadChef:
+                    // Crimson neckerchief + double-breasted chef coat buttons
+                    m.SoftBox(J.Move(0,.56,.19),0xdc2626,.24,.09,.12,.024);
+                    m.SoftBox(J.Move(0,.44,.25),0xef4444,.11,.14,.05,.014);
+                    for (int s = -1; s <= 1; s += 2)
+                        for (int i = 0; i < 3; ++i)
+                            m.Oval(J.Move(.10 * s, .42 - i * .12, .265), Ink, .022, .022, .012, 8);
+                    break;
+                case BossKind.StreamProducer:
+                    // Towering glowing LED Ring-Light rig behind shoulders + ON-AIR chest badge
+                    var ring = J.Move(0, .96, -.26);
+                    for (int i = 0; i < 12; ++i)
+                    {
+                        double a = i * Math.PI * 2 / 12;
+                        double b = (i + 1) * Math.PI * 2 / 12;
+                        m.Rod(ring.Point(Math.Cos(a) * .46, Math.Sin(a) * .46, 0),
+                            ring.Point(Math.Cos(b) * .46, Math.Sin(b) * .46, 0),
+                            i % 2 == 0 ? 0xffffff : 0x7df9ff, .036);
+                    }
+                    m.Rod(P(0, .52, -.22), P(0, .54, -.26), Ink, .035);
+                    m.SoftBox(J.Move(0, .42, .27), 0xf43f5e, .26, .09, .03, .009);
+                    break;
+                case BossKind.KpiAuditor:
+                    // Cold cyber-slate shoulder holo-fins & chest KPI scanner bar
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        m.SoftBox(J.Move(.40 * s, .55, -.02).Lean(-.22 * s), 0x0f172a, .16, .08, .28, .02);
+                        m.SoftBox(J.Move(.42 * s, .59, .02).Lean(-.22 * s), 0x22d3ee, .11, .025, .24, .008);
+                    }
+                    m.SoftBox(J.Move(0, .38, .27), 0xff1f5a, .24, .055, .025, .008);
+                    break;
+                case BossKind.CeoMech:
+                    // MASSIVE Exo-Armored Chairman Mech Pauldrons + Twin Back Rocket Turbines + 996 Core!
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        // Heavy beveled obsidian & gold armored shoulder pauldrons
+                        var pld = J.Move(.50 * s, .57, 0).Lean(-.18 * s);
+                        m.SoftBox(pld, 0x1c2538, .36, .28, .44, .055);
+                        m.SoftBox(pld.Move(.05 * s, .12, 0), Gold, .30, .06, .40, .018);
+                        m.SoftBox(pld.Move(.15 * s, -.02, .16), 0xff2438, .08, .12, .08, .016);
+                        // Twin back rocket exhaust thrusters
+                        m.Rod(P(.22 * s, .58, -.26), P(.26 * s, .20, -.36), 0x2b364d, .115, 1, .82, 12);
+                        m.Rod(P(.26 * s, .20, -.36), P(.27 * s, .13, -.38), Gold, .105, 1, 1.15, 12);
+                        m.Oval(J.Move(.27 * s, .11, -.39), 0xff6b2c, .085, .065, .085, 10);
+                    }
+                    // Heavy armored chest plate + blazing 996 Crimson Arc Reactor Core
+                    m.SoftBox(J.Move(0, .34, .21), 0x1e293b, .54, .40, .18, .04);
+                    m.Rod(P(0, .38, .27), P(0, .38, .31), Gold, .145, 1, 1, 16);
+                    m.Oval(J.Move(0, .38, .32), 0xff2438, .115, .115, .045, 14);
+                    m.Oval(J.Move(0, .38, .345), 0xfff08a, .058, .058, .025, 10);
+                    // High armored executive collar behind neck
+                    m.SoftBox(J.Move(0, .66, -.16), Gold, .46, .16, .10, .025);
+                    break;
+            }
+        }
+
+        private void BossHeadgear(CharacterMesh m)
+        {
+            var hat = J.Move(0, .23, 0);
+            switch (archetype)
+            {
+                case BossKind.SecurityChief:
+                    // Peaked police/security cap with gold badge + dark aviator shades
+                    m.Loft(hat, 0x162b4a, 16, .95, .75, new Ring(-.04, .34, .31), new Ring(.08, .36, .34),
+                        new Ring(.16, .39, .36), new Ring(.21, .28, .26));
+                    m.SoftBox(hat.Move(0, -.03, .26).Nod(.22), 0x0d1522, .46, .04, .28, .015);
+                    m.SoftBox(hat.Move(0, .07, .35), Gold, .13, .13, .04, .012);
+                    for (int s = -1; s <= 1; s += 2)
+                        m.SoftBox(J.Move(.13 * s, .01, .30).Turn(.20 * s), 0x0f172a, .20, .11, .035, .012);
+                    break;
+                case BossKind.HeadChef:
+                    // Tall pleated white Chef Toque hat + fiery bushy mustache!
+                    m.Rod(hat.Point(0, -.04, 0), hat.Point(0, .24, 0), 0xf8fafc, .32, 1, 1.05, 18);
+                    m.Oval(hat.Move(0, .34, 0), 0xffffff, .38, .22, .36, 16);
+                    for (int i = 0; i < 6; ++i)
+                    {
+                        double a = i * Math.PI / 3;
+                        m.Oval(hat.Move(Math.Cos(a) * .20, .30, Math.Sin(a) * .18), 0xf1f5f9, .20, .18, .20, 12);
+                    }
+                    for (int s = -1; s <= 1; s += 2)
+                        m.Oval(J.Move(.09 * s, -.11, .32).Lean(-.22 * s), 0x3b2318, .12, .042, .035, 10);
+                    break;
+                case BossKind.StreamProducer:
+                    // Flashy spiky producer hair + oversized glowing pink studio headphones & mic
+                    for (int i = -2; i <= 2; ++i)
+                        m.Oval(hat.Move(i * .09, .05, .08).Nod(-.28), 0xf43f5e, .09, .14, .18, 10);
+                    m.Rod(P(-.34, .06, 0), P(-.26, .31, 0), 0x1e1b2e, .045);
+                    m.Rod(P(.34, .06, 0), P(.26, .31, 0), 0x1e1b2e, .045);
+                    m.Rod(P(-.26, .31, 0), P(.26, .31, 0), 0xf43f5e, .042);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        m.Oval(J.Move(.35 * s, .01, .02), 0x1e1b2e, .085, .14, .14, 12);
+                        m.Oval(J.Move(.40 * s, .01, .02), 0x38bdf8, .045, .09, .09, 10);
+                    }
+                    m.Rod(P(.35, -.02, .06), P(.14, -.16, .34), Ink, .018);
+                    m.Oval(J.Move(.12, -.16, .35), 0xf43f5e, .05, .038, .038, 10);
+                    break;
+                case BossKind.KpiAuditor:
+                    // Glowing crimson cyber-AR visor + slicked silver-blue hair + dual data antennas
+                    m.SoftBox(J.Move(0, .02, .27), 0x0f172a, .62, .16, .16, .032);
+                    m.SoftBox(J.Move(0, .02, .345), 0xff1f5a, .52, .085, .035, .012);
+                    m.SoftBox(J.Move(0, .02, .362), 0xffd1e0, .38, .028, .016, .005);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        m.Rod(P(.32 * s, .08, -.02), P(.36 * s, .46, -.08), 0x334155, .022);
+                        m.Oval(J.Move(.36 * s, .47, -.08), 0x22d3ee, .045, .045, .045, 10);
+                    }
+                    break;
+                case BossKind.CeoMech:
+                    // Armored Chairman Exo-Mech Helmet + Blazing Crimson Cyclops Visor + Golden Horns & Crown!
+                    m.SoftBox(J.Move(0, .06, -.02), 0x141b29, .72, .62, .68, .10);
+                    m.SoftBox(J.Move(0, .03, .31), 0x090d16, .64, .18, .10, .025);
+                    m.SoftBox(J.Move(0, .03, .355), 0xff1e38, .54, .10, .04, .014);
+                    m.SoftBox(J.Move(0, .03, .375), 0xfff3a1, .28, .038, .02, .006);
+                    // Golden Chairman Crown Crest + Twin Swept Antenna Horns
+                    m.SoftBox(J.Move(0, .39, .14), Gold, .44, .14, .14, .025);
+                    m.SoftBox(J.Move(0, .48, .18), 0xff2438, .12, .12, .08, .018);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        m.Rod(P(.32 * s, .24, .04), P(.50 * s, .56, -.10), Gold, .055, 1, .45, 10);
+                        m.SoftBox(J.Move(.36 * s, -.02, .04), Gold, .09, .24, .24, .02);
+                    }
+                    break;
+            }
+        }
+
+        private void ArchetypeStamp(CharacterMesh m)
+        {
+            switch (archetype)
+            {
+                case BossKind.SecurityChief:
+                    // Heavy Security Riot Stun-Baton
+                    m.Rod(P(0, -.12, 0), P(0, .58, 0), 0x162032, .048, 1, 1, 12);
+                    m.Rod(P(0, .04, 0), P(0, .14, 0), 0xfacc15, .054, 1, 1, 12);
+                    m.Rod(P(0, .54, 0), P(0, .68, 0), 0x38bdf8, .056, 1, 1.1, 12);
+                    m.Oval(J.Move(0, .70, 0), 0xe0f7ff, .062, .062, .062, 10);
+                    break;
+                case BossKind.HeadChef:
+                    // Giant Stainless Steel Cafeteria Soup Ladle
+                    m.Rod(P(0, -.10, 0), P(0, .62, 0), 0xcbd5e1, .034, 1, 1, 10);
+                    m.Oval(J.Move(0, .68, .10), 0x94a3b8, .18, .12, .18, 14);
+                    m.Oval(J.Move(0, .73, .10), 0xff5a1f, .14, .05, .14, 12);
+                    break;
+                case BossKind.StreamProducer:
+                    // Giant Studio Broadcast Megaphone / Spotlight
+                    var horn = J.Move(0, .12, .10).Nod(Math.PI * .5);
+                    m.Loft(horn, 0xf43f5e, 14, 1, .65, new Ring(-.18, .08, .08), new Ring(-.06, .12, .12),
+                        new Ring(.20, .24, .24), new Ring(.25, .26, .26));
+                    m.Rod(horn.Point(0, .22, 0), horn.Point(0, .26, 0), 0xffffff, .26, 1, 1, 16);
+                    break;
+                case BossKind.KpiAuditor:
+                    LaserPointerShape(m);
+                    break;
+                case BossKind.CeoMech:
+                    // Colossal Gilded Hydraulic OVERTIME Stamp Hammer!
+                    m.SoftBox(J.Move(0, -.20, 0), 0x7f1d1d, .64, .11, .52, .035);
+                    m.SoftBox(J.Move(0, -.10, 0), 0xff2438, .60, .11, .48, .035);
+                    m.SoftBox(J.Move(0, -.03, 0), Gold, .54, .04, .44, .014);
+                    m.Rod(P(0, 0, 0), P(0, .42, 0), 0x1e293b, .095, 1, .85, 14);
+                    m.Rod(P(0, .16, 0), P(0, .24, 0), Gold, .115, 1, 1, 14);
+                    m.Oval(J.Move(0, .44, 0), Gold, .14, .12, .14, 12);
+                    break;
+                default:
+                    StampShape(m);
+                    break;
+            }
+        }
+
+        private void ArchetypePie(CharacterMesh m)
+        {
+            switch (archetype)
+            {
+                case BossKind.SecurityChief:
+                    // Heavy Security Riot Shield
+                    m.SoftBox(J, 0x162b4a, .48, .62, .06, .025);
+                    m.SoftBox(J.Move(0, .14, .035), 0x38bdf8, .34, .12, .02, .008);
+                    m.SoftBox(J.Move(0, -.08, .035), 0xfacc15, .36, .07, .02, .008);
+                    break;
+                case BossKind.HeadChef:
+                    // Fiery Sizzling Wok
+                    Skillet(m, J);
+                    m.Oval(J.Move(0, .15, 0), 0xff451a, .22, .06, .22, 12);
+                    break;
+                case BossKind.StreamProducer:
+                    // Cinema Clapperboard
+                    m.SoftBox(J, 0x0f172a, .44, .36, .045, .016);
+                    m.SoftBox(J.Move(0, .17, .005).Lean(.16), 0xffffff, .44, .08, .048, .012);
+                    for (int i = -1; i <= 1; ++i)
+                        m.SoftBox(J.Move(i * .13, .17, .02).Lean(.42), 0x0f172a, .055, .082, .026, .006);
+                    m.SoftBox(J.Move(0, -.04, .026), 0xf43f5e, .32, .04, .012, .004);
+                    break;
+                case BossKind.KpiAuditor:
+                    KpiTabletShape(m);
+                    break;
+                case BossKind.CeoMech:
+                    // Blazing Golden 996 Reactor Core Orb
+                    m.Oval(J.Move(0, .06, 0), 0xff2438, .24, .24, .24, 14);
+                    m.Oval(J.Move(0, .06, 0), 0xffd24c, .29, .06, .29, 16);
+                    m.Oval(J.Move(0, .06, 0).Lean(Math.PI * .5), Gold, .29, .06, .29, 16);
+                    break;
+                default:
+                    Pizza(m);
+                    break;
+            }
+        }
     }
 }

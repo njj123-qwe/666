@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Windows.Forms;
 using OffDuty.Net;
 using OffDuty.Play;
@@ -27,6 +28,7 @@ namespace OffDuty.Desktop.Tests
             {
                 VerifyCampaignDoorWarehouseAndEmoteWheel(assets, Path.Combine(root, "campaign"));
                 VerifyChaosPropsDisastersAndBosses(assets, Path.Combine(root, "chaos"));
+                VerifyPhases1To4SpectacleCoopMusicAndGear(assets, Path.Combine(root, "p1to4"));
                 FrameCapture.CheckReleased();
             }
             finally
@@ -142,6 +144,141 @@ namespace OffDuty.Desktop.Tests
                     "Expected urgent CEO 30s Overtime Lockdown WorkChat ping");
                 Check.That(window.Render(), "Failed to render 17:59 Overtime Lockdown panic frame");
                 using (FrameCapture.Read(window, "REL10-overtime-panic.png")) { }
+                FrameCapture.CheckGl();
+            }
+        }
+
+        private static void VerifyPhases1To4SpectacleCoopMusicAndGear(OfficeAssets assets, string profileDir)
+        {
+            using (var window = new OfficeWindow { ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.None, ClientSize = new Size(W, H) })
+            {
+                window.Attach(assets, new PlayerProfile(profileDir));
+                var game = window.Game;
+                // 1. Verify [3] 3D Headgear & Cart Paint Skins Shop + Save persistence
+                game.Career.RecordRun(1500, 12, 3, 2, 0, 0);
+                Check.That(game.Career.BuyOrEquipHeadgear(4), "Failed to buy Chairman Gold Crown headgear");
+                Check.That(game.Career.BuyOrEquipCartSkin(1), "Failed to buy 996 Crimson Turbo cart skin");
+                Check.That(game.Career.EquippedHeadgear == 4 && game.Career.EquippedCart == 1, "Equipped 3D cosmetics mismatch");
+                SendKey(window, Keys.B, true);
+                TapKey(window, Keys.D3);
+                Check.That(game.AlbumOpen && game.AlbumPage == 2, "D3 should switch Collection to 3D Gear & Cart tab");
+                Check.That(window.Render(), "Failed to render [3] 3D Gear & Cart tab EN");
+                using (FrameCapture.Read(window, "REL10-gear-shop-en.png")) { }
+                game.Client.Language = UiLang.Zh;
+                Loc.Sync(game.Client);
+                Check.That(window.Render(), "Failed to render [3] 3D Gear & Cart tab ZH");
+                using (FrameCapture.Read(window, "REL10-gear-shop-zh.png")) { }
+                game.Client.Language = UiLang.En;
+                Loc.Sync(game.Client);
+                SendKey(window, Keys.B, false);
+
+                // Reload profile to verify career3 format round-trip
+                var reloaded = new PlayerProfile(profileDir);
+                Check.That(reloaded.Career.EquippedHeadgear == 4 && reloaded.Career.EquippedCart == 1,
+                    "Career3 3D Headgear/CartSkin failed to persist");
+
+                // 2. Verify Settings Tab 1 Chaos Friendly Fire toggle
+                game.Click(true, 230, 595, W, H);
+                game.Click(false, 230, 595, W, H);
+                Check.That(game.Page == GamePage.Settings, "Expected Settings page");
+                var tab1 = MenuLayout.SettingsTabRect(1);
+                game.Click(true, tab1.X + 40, tab1.Y + 18, W, H);
+                game.Click(false, tab1.X + 40, tab1.Y + 18, W, H);
+                Check.That(game.SettingsTab == 1, "Expected Settings Tab 1");
+                Check.That(window.Render(), "Failed to render Settings Tab 1 with Chaos FF toggle");
+                using (FrameCapture.Read(window, "REL10-settings-ff.png")) { }
+                bool ffBefore = game.Client.ChaosFriendlyFire;
+                var ffRect = MenuLayout.SettingsFfRect();
+                game.Click(true, ffRect.X + 120, ffRect.Y + 20, W, H);
+                game.Click(false, ffRect.X + 120, ffRect.Y + 20, W, H);
+                Check.That(game.Client.ChaosFriendlyFire != ffBefore, "Settings FF toggle did not flip");
+                // Re-enable FF for chaos play
+                if (!game.Client.ChaosFriendlyFire) game.ToggleChaosFriendlyFire();
+                TapKey(window, Keys.Escape);
+
+                // 3. Verify Co-op Room Campaign Selector, FF Toggle & Steam Invite UI
+                Check.That(game.Host(IPAddress.Loopback, 0), "Failed to host loopback room");
+                Check.That(game.Page == GamePage.Room && game.Room != null && game.Room.IsHost, "Expected Host Room");
+                for (int c = 0; c < 5; ++c) game.CycleRoomMode();
+                Check.That(game.Room.CampaignStage == 5, "Expected Co-op Room cycled to Stage 5 CEO Mech");
+                TapKey(window, Keys.I);
+                Check.That(game.Notice.Length > 0, "Expected Steam Invite toast notice");
+                Check.That(window.Render(), "Failed to render Co-op Room Campaign UI EN");
+                using (FrameCapture.Read(window, "REL10-coop-room-en.png")) { }
+                game.Client.Language = UiLang.Zh;
+                Loc.Sync(game.Client);
+                Check.That(window.Render(), "Failed to render Co-op Room Campaign UI ZH");
+                using (FrameCapture.Read(window, "REL10-coop-room-zh.png")) { }
+                game.Client.Language = UiLang.En;
+                Loc.Sync(game.Client);
+
+                // 4. Open Co-op Stage 5 Campaign -> verify 50F towering CEO Mech + 3D Cart Skin + Microwave Paper-Storm + Dynamic BGM!
+                Check.That(game.Room.Open(), "Failed to open Co-op Stage 5 Campaign");
+                var sim = game.Session.Simulation;
+                Check.That(sim != null && sim.Effects.Tower.Number(0) == 50, "Co-op Stage 5 must open on 50F");
+                Check.That(sim.Effects.Showdown.Floor(0).BossArchetype == BossKind.CeoMech, "Co-op Stage 5 Boss must be CeoMech");
+                game.Advance(TimeSpan.FromMilliseconds(20));
+
+                // Step via Room.Step so Room.View stays live & walk toward the towering 50F CeoMech!
+                for (int t = 0; t < 55; ++t)
+                {
+                    var me = sim.Player(0);
+                    var ceo = sim.Effects.Showdown.Floor(0).Boss;
+                    var delta = ceo.Position - me.Position;
+                    double yawToBoss = Math.Atan2(delta.X, -delta.Y);
+                    double turn = GroundMotion.Wrap(yawToBoss - me.Yaw);
+                    var look = new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1)
+                    {
+                        YawDelta = Math.Max(-0.30, Math.Min(0.30, turn)),
+                        PitchDelta = Math.Max(-0.08, Math.Min(0.08, 0.08 - me.Pitch)),
+                        Forward = delta.Length > 4.6 ? 1 : 0
+                    };
+                    game.Room.Step(look);
+                }
+                // Give Microwave & throw it so Microwave + towering CeoMech + Stage 5 Finale Quest Banner render together!
+                sim.GiveSupply(0, Supply.Microwave);
+                game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1) { Kit = KitKeys.Tool });
+                Check.That(window.Render(), "Failed to render 50F CeoMech closeup");
+                using (FrameCapture.Read(window, "REL10-ceo-mech-closeup.png")) { }
+
+                // Advance until Microwave detonates -> capture Paper-Storm explosion + Camera Shake!
+                for (int t = 0; t < ShowdownTuning.MicrowaveFuseTicks + 5; ++t)
+                    game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1));
+                Check.That(window.Render(), "Failed to render Paper-Storm Explosion");
+                using (FrameCapture.Read(window, "REL10-paper-storm.png")) { }
+
+                // Also turn toward the 3D Cart to inspect the equipped 996 Crimson Turbo 3D Cart Paint Skin!
+                for (int t = 0; t < 25; ++t)
+                {
+                    var me = sim.Player(0);
+                    var delta = sim.Cart.Position - me.Position;
+                    double yawToCart = Math.Atan2(delta.X, -delta.Y);
+                    double turn = GroundMotion.Wrap(yawToCart - me.Yaw);
+                    game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1)
+                    {
+                        YawDelta = Math.Max(-0.32, Math.Min(0.32, turn)),
+                        PitchDelta = Math.Max(-0.08, Math.Min(0.08, -0.18 - me.Pitch)),
+                        Forward = delta.Length > 3.2 ? 1 : 0
+                    });
+                }
+                Check.That(window.Render(), "Failed to render 3D Cart Paint Skin");
+                using (FrameCapture.Read(window, "REL10-cart-skin-3d.png")) { }
+
+                // 5. Verify Dynamic Procedural BGM + Cartoon Vocal Blips
+                Check.That(game.Mixer.MusicEnabled, "Desktop window must enable procedural Tower BGM");
+                var bgmPcm = new short[1920 * 10];
+                game.Mixer.Listen(sim.Current, sim.Effects, 0, false, true, sim.Player(0), sim.Cart, default(PassengerBody));
+                game.Mixer.MixStereo(bgmPcm);
+                int bgmPeak = W4bPcm.Peak(bgmPcm);
+                Check.That(bgmPeak > 200 && bgmPeak < 32000, "Procedural BGM peak out of expected range: " + bgmPeak);
+                game.Mixer.Stop();
+                var silentPcm = new short[1920];
+                game.Mixer.MixStereo(silentPcm);
+                Check.That(silentPcm.All(v => v == 0), "Procedural BGM did not silence on Stop()");
+                Check.That(W4bPcm.Peak(TowerSounds.VocalHelp) > 500 && W4bPcm.Peak(TowerSounds.VocalSlip) > 500 &&
+                    W4bPcm.Peak(TowerSounds.AbyssFall) > 500 && W4bPcm.Peak(TowerSounds.VocalCelebrate) > 500,
+                    "Procedural cartoon vocal SFX clips must be non-silent");
+                Console.WriteLine("OK Phases 1-4 verified: CeoMech 3D, PaperStorm, Co-op Stage 5, FF toggle, 3D Gear/Cart, BGM peak=" + bgmPeak);
                 FrameCapture.CheckGl();
             }
         }
