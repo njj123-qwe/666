@@ -35,6 +35,11 @@ namespace OffDuty.Play
             var actor = pawn.Body;
             pawn.Body.Walking = false;
             if (!actor.Active(now) || actor.Stunned > now) return;
+            if (FireDrillActive(now))
+            {
+                pawn.Until = 0;
+                if (ScatterDuringDrill(f, ref pawn.Body, false)) return;
+            }
             var pos = actor.Position;
             var role = pawn.Role;
             if (pawn.Working(now))

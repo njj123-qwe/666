@@ -11,6 +11,25 @@ namespace OffDuty.Play.Tests
     internal static class RelayCase
     {
         private static readonly Roster Shifts = Roster.Parse(File.ReadAllText("../../Rules/Content/shifts.csv"));
+        private static int SeedFor(Func<Shift, bool> match)
+        {
+            for (int seed = 0; seed < 2000; ++seed)
+                if (match(Deck.ForTower(Shifts, seed).Draw(1))) return seed;
+            throw new InvalidOperationException("No matching tower seed");
+        }
+        private static readonly int SeedBeltSofa = SeedFor(s =>
+            s.Tower.Floors[0].Number == 3 && s.Tower.Floors[0].MainKind == ToyKind.Belt &&
+            s.Tower.Floors[0].SecondKind == ToyKind.Sofa && s.Hazard != "M");
+        private static readonly int SeedFan = SeedFor(s =>
+            s.Tower.Floors[0].SecondKind == ToyKind.Fan && s.Tower.Floors[0].MainKind == ToyKind.Sofa &&
+            s.Hazard != "M");
+        private static readonly int SeedSofaBelt = SeedFor(s =>
+            s.Tower.Floors[0].MainKind == ToyKind.Sofa && s.Tower.Floors[0].SecondKind == ToyKind.Belt &&
+            s.Hazard != "M");
+        private static readonly int SeedFanMain = SeedFor(s =>
+            s.Tower.Floors[0].MainKind == ToyKind.Fan && s.Hazard != "M");
+        private static readonly int SeedRecallFan = SeedFor(s =>
+            s.Tower.Floors[0].SecondKind == ToyKind.Sofa && s.Hazard == "M");
 
         public static void Run()
         {
@@ -65,7 +84,7 @@ namespace OffDuty.Play.Tests
 
         private static void OneThrowCanChangeDirectionInTheHall()
         {
-            var session = LineUp(14, true);
+            var session = LineUp(SeedBeltSofa, true);
             Throw(session, 125);
             var r = new Route(session);
             var launch = r.Sim.Effects;
@@ -133,7 +152,7 @@ namespace OffDuty.Play.Tests
 
         private static void NorthboundThrowCanReachGreen()
         {
-            foreach (int seed in new[] { 14, 17 })
+            foreach (int seed in new[] { SeedBeltSofa, SeedFan })
             {
                 var session = LineUp(seed, false);
                 Throw(session, 125);
@@ -149,7 +168,7 @@ namespace OffDuty.Play.Tests
                     ++stamps;
                     Check.Eq(50, r.State.Tick - first + 1);
                     var e = r.Sim.Effects.Tower.Feedback.Single(f => f.Tick == r.State.Tick);
-                    Check.Eq(seed == 14 ? ToyCue.BounceStamp : ToyCue.WindStamp, e.Kind);
+                    Check.Eq(seed == SeedBeltSofa ? ToyCue.BounceStamp : ToyCue.WindStamp, e.Kind);
                     Check.Eq(launch, e.SlideTick);
                     Check.Eq(rider.Id, e.Id);
                     Check.Eq(1, e.Pad);
@@ -159,7 +178,7 @@ namespace OffDuty.Play.Tests
                 Console.WriteLine("seed={0} north stop={1} points={2}", seed, r.Sim.Passenger(0).Position, r.State.Points);
                 Check.Eq(1, stamps);
                 Check.Eq(100, r.State.Points, "the pad must bridge the gap to green");
-                string earned = seed == 14 ? "沙发" : "顺风";
+                string earned = seed == SeedBeltSofa ? "沙发" : "顺风";
                 Check.Eq(true, r.State.Highlights.Any(h => h.Contains(earned)), "show an assisted stamp");
             }
         }
@@ -180,7 +199,7 @@ namespace OffDuty.Play.Tests
 
         private static void FacingAwayCanBankOffTheSofa()
         {
-            var session = LineUp(14, false);
+            var session = LineUp(SeedBeltSofa, false);
             var r = new Route(session);
             r.Face(Math.PI);
             r.Walk(12, 16.3);
@@ -199,7 +218,7 @@ namespace OffDuty.Play.Tests
         private static void AllNinetySixLayoutsSupportAContinuousRelay()
         {
             int count = 0;
-            foreach (int number in new[] { 3, 8, 12, 16, 23, 38 })
+            foreach (int number in TowerFloor.Numbers)
             for (int layout = 0; layout <= 1; ++layout)
             for (int primary = 0; primary <= 1; ++primary)
             for (int variant = 0; variant <= 1; ++variant)
@@ -238,15 +257,18 @@ namespace OffDuty.Play.Tests
                 ++count;
             }
             Console.WriteLine("live relays through both pads, swept paths={0}", count);
-            Check.Eq(96, count);
+            Check.Eq(144, count);
         }
 
         private static void MissedTimingAndBadAnglesAreRealMisses()
         {
-            foreach (int seed in new[] { 0, 11, 14 })
+            foreach (int seed in new[] { SeedSofaBelt, SeedFanMain, SeedBeltSofa })
             {
                 var session = LineUp(seed, true);
-                Throw(session, 125, seed == 14 ? -32 : 32);
+                var map = session.Simulation.Layout.For(0);
+                double dir = map.Toys[0].Direction.X;
+                double turn = map.Toys[1].Center.Y >= map.Toys[0].Center.Y ? -32 : 32;
+                Throw(session, 125, dir > 0 ? turn : -turn);
                 var r = new Route(session);
                 r.Step(190);
                 Check.Eq(false, r.Sim.Passenger(0).Rolling);
@@ -255,7 +277,7 @@ namespace OffDuty.Play.Tests
             }
             foreach (int phase in new[] { 20, 125 })
             {
-                var session = LineUp(17, false);
+                var session = LineUp(SeedFan, false);
                 Throw(session, phase, phase == 20 ? 0 : 23);
                 var r = new Route(session);
                 r.Step(200);
@@ -263,7 +285,7 @@ namespace OffDuty.Play.Tests
                 var rider = r.Sim.Passenger(0);
                 Check.Eq(false, rider.Rolling);
                 Check.Eq(false, r.State.Highlights.Any(h => h.Contains("顺风")));
-                Console.WriteLine("16F phase={0} yaw={1} stop={2}", phase, phase == 20 ? 0 : 23, rider.Position);
+                Console.WriteLine("Fan phase={0} yaw={1} stop={2}", phase, phase == 20 ? 0 : 23, rider.Position);
                 if (phase == 20) Route.Near(8.1, rider.Position.Y);
                 else Check.Eq(true, rider.Position.X > 14.5);
             }
@@ -271,7 +293,7 @@ namespace OffDuty.Play.Tests
 
         private static void BufferedInputsAndFreshTicksAgree()
         {
-            foreach (int seed in new[] { 0, 14, 17 })
+            foreach (int seed in new[] { SeedSofaBelt, SeedBeltSofa, SeedFan })
             {
                 var session = LineUp(seed, true);
                 var copy = LineUp(seed, true);
@@ -344,7 +366,7 @@ namespace OffDuty.Play.Tests
         {
             foreach (bool recalled in new[] { false, true })
             {
-                var session = LineUp(recalled ? 12 : 17, false);
+                var session = LineUp(recalled ? SeedRecallFan : SeedFan, false);
                 var r = new Route(session);
                 if (recalled) r.Step(r.State.Incident.WarningRemaining - 10);
                 Throw(session, recalled ? r.State.Tick % 180 : 125);
@@ -370,7 +392,7 @@ namespace OffDuty.Play.Tests
 
         private static void SummaryKeepsAnEarnedStoryAndRematchClearsIt()
         {
-            var session = LineUp(17, false);
+            var session = LineUp(SeedFan, false);
             Throw(session, 125);
             while (session.Stage == SessionStage.Playing) session.Tick(null);
             Check.Eq(true, session.Summary.Story.Contains("顺风"));
@@ -384,7 +406,7 @@ namespace OffDuty.Play.Tests
 
         private static void ClosingTheRoomDiscardsUnplayedCues()
         {
-            var session = LineUp(14, true);
+            var session = LineUp(SeedBeltSofa, true);
             Throw(session, 125);
             new Route(session).Step(3);
             var old = session.Simulation.Effects;

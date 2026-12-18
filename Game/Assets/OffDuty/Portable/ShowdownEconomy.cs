@@ -1,0 +1,348 @@
+using System;
+using OffDuty.Rules;
+
+namespace OffDuty.Play
+{
+    // 0.7 In-round economy, per-floor Vending Machine, auto-discovered combos,
+    // highlight ranking, Rocket Chair tracking, and Jet Cart extinguisher boost.
+    internal sealed partial class ShowdownPlay
+    {
+        private readonly int[] jetCooldown;
+        private readonly int[] shopBuys;
+        private readonly int[] rocketSlideTick;
+        private readonly int[] rocketBashMask;
+        private readonly int[] lastSlideTick;
+        private readonly int[] lastSlideSlot;
+        private readonly int[] tapeImmuneUntil;
+        private readonly int[] tapeBossTier;
+        private readonly int[] foamImmuneUntil;
+        private int directorTapeImmuneUntil, directorTapeTier, directorFoamImmuneUntil;
+        private int crossfireCount, rocketBashCount, ricochetCount;
+
+        internal bool HasMod(int slot, ComboMod mod)
+        {
+            return ValidPlayer(slot) && kits[slot].HasMod(mod);
+        }
+
+        internal bool JetBoosting(int driver, int tick)
+        {
+            return ValidPlayer(driver) && kits[driver].JetUntil > tick;
+        }
+
+        internal void MarkRocketChair(int riderIndex, int slideTick)
+        {
+            if (riderIndex < 0 || riderIndex >= rocketSlideTick.Length) return;
+            rocketSlideTick[riderIndex] = slideTick;
+            rocketBashMask[riderIndex] = 0;
+        }
+
+        internal bool IsRocketChair(int riderIndex, int slideTick)
+        {
+            return riderIndex >= 0 && riderIndex < rocketSlideTick.Length &&
+                slideTick > 0 && rocketSlideTick[riderIndex] == slideTick;
+        }
+
+        internal void AwardCoins(int slot, int coins, int style)
+        {
+            if (!ValidPlayer(slot)) return;
+            if (coins > 0 && TeamBuildingActive(now))
+                coins = (coins * 3) / 2;
+            if (coins > 0)
+                kits[slot].Coins = Math.Min(9999, kits[slot].Coins + coins);
+            if (style > 0)
+                kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + style);
+        }
+
+        private void AwardFloorCoins(int floor, int preferredSlot, int coins, int style)
+        {
+            bool credited = false;
+            for (int i = 0; i < kits.Length; ++i)
+            {
+                if (!On(i, floor)) continue;
+                AwardCoins(i, coins, style);
+                credited = true;
+            }
+            if (!credited && ValidPlayer(preferredSlot))
+                AwardCoins(preferredSlot, coins, style);
+        }
+
+        private static int HighlightRank(HighlightKind kind)
+        {
+            switch (kind)
+            {
+                case HighlightKind.DirectorDown: return 10;
+                case HighlightKind.ApprovedRail: return 9;
+                case HighlightKind.RicochetChain: return 8;
+                case HighlightKind.RocketStrike: return 7;
+                case HighlightKind.StunBoss: return 6;
+                case HighlightKind.JetDrift: return 5;
+                case HighlightKind.ChuteDrop: return 4;
+                case HighlightKind.RelayHero: return 3;
+                case HighlightKind.Crossfire: return 2;
+                case HighlightKind.Shopaholic: return 1;
+                default: return 0;
+            }
+        }
+
+        private void RecordHighlight(HighlightKind kind, int value)
+        {
+            int nextRank = HighlightRank(kind);
+            int curRank = HighlightRank(highlight);
+            if (nextRank > curRank)
+            {
+                highlight = kind;
+                highlightCount = Math.Max(1, value);
+            }
+            else if (kind == highlight && kind != HighlightKind.None)
+            {
+                highlightCount = Math.Max(highlightCount, Math.Max(1, value));
+            }
+        }
+
+        private void CheckAutoCombos(int slot)
+        {
+            if (!ValidPlayer(slot)) return;
+            var kit = kits[slot];
+            bool hasStapler = kit.Weapon == Weapon.Stapler || kit.Has(StampBook.Gun(Weapon.Stapler));
+            if (hasStapler && kit.Item == Supply.Tape && !kit.HasMod(ComboMod.StunStapler))
+            {
+                kits[slot].Mods |= ComboMod.StunStapler;
+                kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + 30);
+                Tell(slot, Bulletin.ComboStun);
+            }
+            bool hasPan = kit.Weapon == Weapon.Pan || kit.Has(StampBook.Boss);
+            if (hasPan && kit.Item == Supply.Bubble && !kit.HasMod(ComboMod.RicochetPan))
+            {
+                kits[slot].Mods |= ComboMod.RicochetPan;
+                kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + 30);
+                Tell(slot, Bulletin.ComboPan);
+            }
+        }
+
+        private bool HandleJetInput(int slot, int floor, KitKeys keys, CartBody cart)
+        {
+            string held;
+            if (!state.Holders.TryGetValue(slot, out held) || held != Reach.Handle) return false;
+            if (cart.Floor != floor || cart.Riding) return false;
+            if (!kits[slot].HasMod(ComboMod.JetCart)) return false;
+            bool shiftKey = (keys & KitKeys.Shop3) != 0;
+            bool toolKey = (keys & KitKeys.Tool) != 0;
+            if (!shiftKey && !toolKey) return false;
+            if (kits[slot].JetUntil <= now && jetCooldown[slot] <= now)
+            {
+                kits[slot].JetUntil = now + ShowdownTuning.JetCartDurationTicks;
+                jetCooldown[slot] = now + ShowdownTuning.JetCartCooldownTicks;
+                Tell(slot, Bulletin.JetBoost);
+                return true;
+            }
+            // Shift while driving is reserved for JetCart so it never misfires Vending.
+            return shiftKey;
+        }
+
+        private void StepJetFoam(int floor, ref DepartmentState room, CartBody cart)
+        {
+            if (cart.Floor != floor || cart.Riding) return;
+            int driver = Reach.Owner(state, Reach.Handle, active);
+            if (!ValidPlayer(driver) || !On(driver, floor) || kits[driver].JetUntil <= now) return;
+            var map = layout.For(floor);
+            var behind = cart.Position - PlanPoint.Forward(cart.Yaw) * 1.4;
+            bool tripped = false;
+            for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
+            {
+                var actor = room.Actor(j);
+                if (!actor.Alive || actor.Stunned > now || Signing(floor, j)) continue;
+                int key = floor * ShowdownTuning.ActorsPerFloor + j;
+                if (foamImmuneUntil[key] > now) continue;
+                if (j == 1 && actor.Attack == Strike.Seal) continue;
+                double d = Math.Min(actor.Position.DistanceTo(behind), actor.Position.DistanceTo(cart.Position));
+                if (d > 2.8 || !map.Visible(cart.Position, actor.Position)) continue;
+                int stun = j == 1 ? 55 : 85;
+                CancelSpecial(floor, j);
+                Doze(ref actor, Math.Max(actor.Stunned, now + stun));
+                SetActor(floor, j, actor);
+                foamImmuneUntil[key] = now + stun + 90;
+                Gag(floor, -1, j, Mishap.Foam, actor.Position);
+                tripped = true;
+            }
+            if (directorFloor == floor && director.Alive && director.Stunned <= now &&
+                directorFoamImmuneUntil <= now && director.Attack != Strike.Audit)
+            {
+                double d = Math.Min(director.Position.DistanceTo(behind), director.Position.DistanceTo(cart.Position));
+                if (d <= 2.8 && map.Visible(cart.Position, director.Position))
+                {
+                    Doze(ref director, Math.Max(director.Stunned, now + 50));
+                    directorFoamImmuneUntil = now + 150;
+                    Gag(floor, -1, -1, Mishap.Foam, director.Position);
+                    rooms[floor].Victim = Role.Director;
+                    tripped = true;
+                }
+            }
+            if (tripped) RecordHighlight(HighlightKind.JetDrift, 1);
+        }
+
+        private void HandleVending(int slot, int floor, KitKeys keys)
+        {
+            var map = layout.For(floor);
+            var pos = people[slot].Position;
+            if (pos.DistanceTo(map.Annex.Vending) > AnnexPlan.VendingRadius ||
+                !map.Visible(pos, map.Annex.Vending)) return;
+
+            if ((keys & KitKeys.Shop1) != 0)
+            {
+                if (kits[slot].Coins < ShowdownTuning.CostWeaponMod) { Tell(slot, Bulletin.NoCoins); return; }
+                kits[slot].Coins -= ShowdownTuning.CostWeaponMod;
+                bool ownsPan = kits[slot].Weapon == Weapon.Pan || kits[slot].Has(StampBook.Boss);
+                if (ownsPan && !kits[slot].HasMod(ComboMod.RicochetPan))
+                {
+                    kits[slot].Mods |= ComboMod.RicochetPan;
+                    kits[slot].Weapon = Weapon.Pan;
+                    burst[slot] = 0;
+                }
+                else if (!kits[slot].HasMod(ComboMod.StunStapler))
+                {
+                    Gain(slot, StampBook.Gun(Weapon.Stapler));
+                    kits[slot].Weapon = Weapon.Stapler;
+                    burst[slot] = 0;
+                    kits[slot].Mods |= ComboMod.StunStapler;
+                }
+                else if (!kits[slot].HasMod(ComboMod.RicochetPan))
+                {
+                    kits[slot].Mods |= ComboMod.RicochetPan;
+                    if (ownsPan)
+                    {
+                        kits[slot].Weapon = Weapon.Pan;
+                        burst[slot] = 0;
+                    }
+                    else
+                    {
+                        kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + 35);
+                        kits[slot].ReadyAt = now;
+                    }
+                }
+                else
+                {
+                    kits[slot].StylePoints = Math.Min(9999, kits[slot].StylePoints + 35);
+                    kits[slot].ReadyAt = now;
+                }
+                Tell(slot, Bulletin.BuyMod);
+                RecordShopPurchase(slot);
+                return;
+            }
+
+            if ((keys & KitKeys.Shop2) != 0)
+            {
+                if (kits[slot].Coins < ShowdownTuning.CostMobilityMod) { Tell(slot, Bulletin.NoCoins); return; }
+                kits[slot].Coins -= ShowdownTuning.CostMobilityMod;
+                if (!kits[slot].HasMod(ComboMod.RocketChair))
+                    kits[slot].Mods |= ComboMod.RocketChair;
+                else if (!kits[slot].HasMod(ComboMod.JetCart))
+                    kits[slot].Mods |= ComboMod.JetCart;
+                else
+                {
+                    kits[slot].RushUntil = Math.Max(kits[slot].RushUntil, now + 400);
+                    kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 400);
+                }
+                Tell(slot, Bulletin.BuyMobility);
+                RecordShopPurchase(slot);
+                return;
+            }
+
+            if ((keys & KitKeys.Shop3) != 0)
+            {
+                if (kits[slot].Coins < ShowdownTuning.CostEmergencySupply) { Tell(slot, Bulletin.NoCoins); return; }
+                kits[slot].Coins -= ShowdownTuning.CostEmergencySupply;
+                Supply[] pool = { Supply.Bubble, Supply.Coffee, Supply.Remote };
+                Supply pick = pool[(now + slot + shopBuys[slot]) % pool.Length];
+                kits[slot].Item = pick;
+                Gain(slot, 6 + (int)pick);
+                ClearSlow(slot, -1);
+                kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 200);
+                Tell(slot, Bulletin.BuySupply);
+                CheckAutoCombos(slot);
+                RecordShopPurchase(slot);
+            }
+        }
+
+        private void RecordShopPurchase(int slot)
+        {
+            ++shopBuys[slot];
+            if (shopBuys[slot] >= 3) RecordHighlight(HighlightKind.Shopaholic, shopBuys[slot]);
+        }
+
+        private void ApplyStunStapler(int floor, int actorIndex, int ownerSlot)
+        {
+            if (actorIndex == 4)
+            {
+                if (!director.Alive || director.Attack == Strike.Audit || directorTapeImmuneUntil > now) return;
+                int dur = directorTapeTier == 0 ? ShowdownTuning.StunStaplerBossTicks :
+                    directorTapeTier == 1 ? 40 : 25;
+                Doze(ref director, Math.Max(director.Stunned, now + dur));
+                directorTapeImmuneUntil = now + dur + 160;
+                directorTapeTier = Math.Min(2, directorTapeTier + 1);
+                Gag(floor, -1, -1, Mishap.Taped, director.Position);
+                rooms[floor].Victim = Role.Director;
+                if (ValidPlayer(ownerSlot)) Tell(ownerSlot, Bulletin.Taped);
+                RecordHighlight(HighlightKind.StunBoss, 1);
+                return;
+            }
+
+            var foe = rooms[floor].Actor(actorIndex);
+            if (!foe.Alive) return;
+            if (actorIndex == 1)
+            {
+                // Never cancel a locked Boss Seal or leave-form signing, and enforce boss DR/immunity.
+                if (foe.Attack == Strike.Seal || Signing(floor, 1) || tapeImmuneUntil[floor] > now) return;
+                int tier = tapeBossTier[floor];
+                int dur = tier == 0 ? ShowdownTuning.StunStaplerBossTicks : tier == 1 ? 40 : 25;
+                Doze(ref foe, Math.Max(foe.Stunned, now + dur));
+                SetActor(floor, 1, foe);
+                tapeImmuneUntil[floor] = now + dur + 160;
+                tapeBossTier[floor] = Math.Min(2, tier + 1);
+                Gag(floor, -1, 1, Mishap.Taped, foe.Position);
+                if (ValidPlayer(ownerSlot)) Tell(ownerSlot, Bulletin.Taped);
+                RecordHighlight(HighlightKind.StunBoss, 1);
+                return;
+            }
+
+            CancelSpecial(floor, actorIndex);
+            Doze(ref foe, Math.Max(foe.Stunned, now + ShowdownTuning.StunStaplerTicks));
+            SetActor(floor, actorIndex, foe);
+            Gag(floor, -1, actorIndex, Mishap.Taped, foe.Position);
+            if (ValidPlayer(ownerSlot)) Tell(ownerSlot, Bulletin.Taped);
+        }
+
+        private void RewardDeliveries(Snapshot next, System.Collections.Generic.List<ChairAction> chairs)
+        {
+            if (next.Stamped != null && next.Stamped.Count > 0)
+            {
+                for (int s = 0; s < next.Stamped.Count; ++s)
+                {
+                    string id = next.Stamped[s];
+                    int rIdx = -1;
+                    for (int i = 0; i < riders.Length; ++i)
+                        if (riders[i].Id == id) { rIdx = i; break; }
+                    if (rIdx < 0) continue;
+                    int floor = riders[rIdx].Floor;
+                    bool fromSlide = lastSlideTick[rIdx] > 0 && next.Tick - lastSlideTick[rIdx] <= 350;
+                    int slideOwner = lastSlideSlot[rIdx];
+                    AwardFloorCoins(floor, slideOwner, ShowdownTuning.CoinDelivery, 50);
+                    if (fromSlide && ValidPlayer(slideOwner))
+                        AwardCoins(slideOwner, ShowdownTuning.CoinSlideBonus, 30);
+                    lastSlideTick[rIdx] = 0;
+                    lastSlideSlot[rIdx] = -1;
+                }
+            }
+            if (chairs != null)
+            {
+                for (int i = 0; i < chairs.Count; ++i)
+                {
+                    var pass = chairs[i];
+                    if (pass.Catcher < 0 || pass.Catcher == pass.Sender) continue;
+                    AwardCoins(pass.Catcher, ShowdownTuning.CoinRelayBonus, 40);
+                    AwardCoins(pass.Sender, ShowdownTuning.CoinRelayBonus, 40);
+                    RecordHighlight(HighlightKind.RelayHero, 1);
+                }
+            }
+        }
+    }
+}

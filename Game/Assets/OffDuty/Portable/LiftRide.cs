@@ -7,7 +7,7 @@ namespace OffDuty.Play
     // The destination is disclosed only as its doors start opening.
     public sealed class LiftRide
     {
-        public const int Duration = 35, Opening = 10;
+        public const int Duration = 35, FastDuration = 18, Opening = 10;
         internal const int NoticeDuration = Round.TicksPerSecond;
         private int noticeUntil;
         private bool lastPress, waitUse, waitRecover;
@@ -108,7 +108,7 @@ namespace OffDuty.Play
         }
 
         internal bool Advance(int slot, TowerLayout layout, Snapshot state, PlayerBody[] people,
-            ref PlayerIntent input, ref CartBody cart, out bool release)
+            ref PlayerIntent input, ref CartBody cart, out bool release, bool fastLift = false)
         {
             release = false;
             var p = people[slot];
@@ -126,7 +126,7 @@ namespace OffDuty.Play
                 noticeUntil = state.Tick + NoticeDuration;
                 if (p.LiftReason.Length == 0)
                 {
-                    p.RideTicks = Duration;
+                    p.RideTicks = fastLift ? FastDuration : Duration;
                     if (held == Reach.Handle)
                     {
                         cart.Riding = true;

@@ -56,6 +56,11 @@ namespace OffDuty.Play
             Doze(ref a, Math.Max(a.Stunned, now + duration));
             SetActor(f, target, a);
             Gag(f, by, target, how, a.Position);
+            if (by >= 0 && target >= 0)
+            {
+                ++crossfireCount;
+                RecordHighlight(HighlightKind.Crossfire, crossfireCount);
+            }
         }
 
         private void FriendlyFire(int f, Strike attack, PlanPoint start, PlanPoint aim, PlanPoint axis)
@@ -126,6 +131,7 @@ namespace OffDuty.Play
                 actor.Attack = Strike.Waiting;
                 actor.Walking = false;
                 actor.OutAt = now;
+                AwardFloorCoins(floor, slot, ShowdownTuning.CoinRivalDown, 25);
                 if (ValidPlayer(slot)) Tell(slot, Bulletin.RivalDown);
             }
             else if (paper && rooms[floor].Job(who) == Role.Credit)

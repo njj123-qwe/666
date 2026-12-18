@@ -89,7 +89,7 @@ namespace OffDuty.Play
                 return true;
             }
             var old = rider.Position;
-            var next = way[8 + i].Move(map, old, goal, by < 0 ? 3.65 : 5.1, now);
+            var next = way[rooms.Length * 2 + i].Move(map, old, goal, by < 0 ? 3.65 : 5.1, now);
             rider.Position = next;
             rider.Velocity = (next - old) * Round.TicksPerSecond;
             if (rider.Velocity.Length > 0) rider.Yaw = Math.Atan2(next.X - old.X, old.Y - next.Y);
@@ -153,6 +153,59 @@ namespace OffDuty.Play
             return origin;
         }
 
+        private PlanPoint PlayerOutlet(FloorMap map, int floor, int playerSlot, CartBody cart)
+        {
+            var origin = new PlanPoint(12, 6.5);
+            double playerGap = 2 * OfficeLayout.PlayerRadius + .06;
+            double cartGap = OfficeLayout.PlayerRadius + OfficeLayout.CartRadius + .06;
+            for (int n = 0; n < OutletOffsets.Length; ++n)
+            {
+                var spot = origin + OutletOffsets[n];
+                if (!map.CanStand(spot, OfficeLayout.PlayerRadius)) continue;
+                bool occupied = cart.Floor == floor && !cart.Riding &&
+                    cart.Position.DistanceTo(spot) < cartGap;
+                for (int k = 0; !occupied && k < people.Length; ++k)
+                    occupied = k != playerSlot && On(k, floor) && people[k].Position.DistanceTo(spot) < playerGap;
+                if (!occupied) return spot;
+            }
+            return map.CanStand(origin, OfficeLayout.PlayerRadius) ? origin : map.BlueArrival;
+        }
+
+        private void KnockbackRivals(int floor, PlanPoint center, double radius, double pushDist, int stunTicks, bool southOnly)
+        {
+            var map = layout.For(floor);
+            for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
+            {
+                var a = rooms[floor].Actor(j);
+                if (!a.Alive || Signing(floor, j)) continue;
+                var diff = a.Position - center;
+                double d = diff.Length;
+                if (!southOnly && d > radius) continue;
+                var dir = southOnly ? new PlanPoint(0, 1) : (d > .01 ? diff * (1 / d) : new PlanPoint(0, 1));
+                Pull(floor, j, dir * pushDist, pushDist);
+                a = rooms[floor].Actor(j);
+                if (stunTicks > 0 && !(j == 1 && a.Attack == Strike.Seal))
+                {
+                    CancelSpecial(floor, j);
+                    Doze(ref a, Math.Max(a.Stunned, now + stunTicks));
+                    SetActor(floor, j, a);
+                }
+            }
+            if (directorFloor == floor && director.Alive)
+            {
+                var diff = director.Position - center;
+                double d = diff.Length;
+                if (southOnly || d <= radius)
+                {
+                    var dir = southOnly ? new PlanPoint(0, 1) : (d > .01 ? diff * (1 / d) : new PlanPoint(0, 1));
+                    director.Position = GroundMotion.Slide(director.Position, GroundMotion.Limit(dir * pushDist, pushDist),
+                        OfficeLayout.PassengerRadius, map);
+                    if (stunTicks > 0 && director.Attack != Strike.Audit)
+                        Doze(ref director, Math.Max(director.Stunned, now + Math.Min(stunTicks, 45)));
+                }
+            }
+        }
+
         private void Department(int floor, ref DepartmentState room, CartBody cart)
         {
             var map = layout.For(floor);
@@ -166,32 +219,94 @@ namespace OffDuty.Play
                         podiumTicks[i] = 0;
                     else ++podiumTicks[i];
                 }
+            if (kind == 28)
+                for (int i = 0; i < kits.Length; ++i)
+                {
+                    if (!On(i, floor) || state.Holders.ContainsKey(i) ||
+                        people[i].Position.DistanceTo(map.Annex.Chute) > 1.45 ||
+                        !map.Visible(people[i].Position, map.Annex.Chute) ||
+                        people[i].Velocity.Length > .35)
+                        chuteTicks[i] = 0;
+                    else ++chuteTicks[i];
+                }
             if (room.Ready(now))
             {
-                for (int i = 0; i < people.Length; ++i)
+                if (kind == 1)
                 {
-                    if (!On(i, floor) || people[i].Position.DistanceTo(point) > 1.22 ||
-                        !map.Visible(people[i].Position, point)) continue;
-                    if (kind == 3)
+                    int triggerSlot = -1;
+                    int driver = Reach.Owner(state, Reach.Handle, active);
+                    if (cart.Floor == floor && !cart.Riding && ValidPlayer(driver) && On(driver, floor) &&
+                        cart.Position.DistanceTo(point) <= 1.65 && map.Visible(cart.Position, point))
+                        triggerSlot = driver;
+                    for (int i = 0; triggerSlot < 0 && i < people.Length; ++i)
+                        if (On(i, floor) && people[i].Position.DistanceTo(point) <= 1.45 &&
+                            map.Visible(people[i].Position, point))
+                            triggerSlot = i;
+                    if (triggerSlot >= 0)
                     {
-                        for (int j = 0; j < people.Length; ++j)
-                            if (On(j, floor) && people[i].Position.DistanceTo(people[j].Position) < 5)
-                                kits[j].RushUntil = Math.Max(kits[j].RushUntil, now + 260);
-                        Feature(floor, i, ref room, Bulletin.Banquet);
+                        kits[triggerSlot].RushUntil = Math.Max(kits[triggerSlot].RushUntil, now + 260);
+                        kits[triggerSlot].BoostUntil = Math.Max(kits[triggerSlot].BoostUntil, now + 260);
+                        kits[triggerSlot].Mods |= ComboMod.JetCart;
+                        kits[triggerSlot].JetUntil = Math.Max(kits[triggerSlot].JetUntil, now + ShowdownTuning.JetCartDurationTicks);
+                        AwardCoins(triggerSlot, 25, 25);
+                        KnockbackRivals(floor, point, 3.2, 2.2, 55, false);
+                        Feature(floor, triggerSlot, ref room, Bulletin.DriftPad);
                     }
-                    else if (kind == 12)
-                    {
-                        Doze(ref room.Boss, now + 310);
-                        Doze(ref room.Snitch, now + 310);
-                        Doze(ref room.Left.Body, now + 310);
-                        Doze(ref room.Right.Body, now + 310);
-                        Feature(floor, i, ref room, Bulletin.Nap);
-                    }
-                    else if (kind == 16 && podiumTicks[i] >= 15 && Call(floor, i, true))
-                        Feature(floor, i, ref room, Bulletin.Dismiss);
-                    else if (kind == 38) Feature(floor, i, ref room, Bulletin.Gust);
-                    if (!room.Ready(now)) break;
                 }
+                else
+                {
+                    for (int i = 0; i < people.Length; ++i)
+                    {
+                        if (!On(i, floor) || people[i].Position.DistanceTo(point) > 1.22 ||
+                            !map.Visible(people[i].Position, point)) continue;
+                        if (kind == 3)
+                        {
+                            for (int j = 0; j < people.Length; ++j)
+                                if (On(j, floor) && people[i].Position.DistanceTo(people[j].Position) < 5)
+                                    kits[j].RushUntil = Math.Max(kits[j].RushUntil, now + 260);
+                            Feature(floor, i, ref room, Bulletin.Banquet);
+                        }
+                        else if (kind == 12)
+                        {
+                            Doze(ref room.Boss, now + 310);
+                            Doze(ref room.Snitch, now + 310);
+                            Doze(ref room.Left.Body, now + 310);
+                            Doze(ref room.Right.Body, now + 310);
+                            if (directorFloor == floor && director.Alive) Doze(ref director, now + 310);
+                            Feature(floor, i, ref room, Bulletin.Nap);
+                        }
+                        else if (kind == 16 && podiumTicks[i] >= 15 && Call(floor, i, true))
+                            Feature(floor, i, ref room, Bulletin.Dismiss);
+                        else if (kind == 38) Feature(floor, i, ref room, Bulletin.Gust);
+                        else if (kind == 50)
+                        {
+                            Feature(floor, i, ref room, Bulletin.RotorWind);
+                            KnockbackRivals(floor, point, 30.0, 3.2, 65, true);
+                        }
+                        if (!room.Ready(now)) break;
+                    }
+                }
+            }
+
+            if (kind == 50 && room.Wind(now))
+            {
+                for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
+                {
+                    var a = room.Actor(j);
+                    if (!a.Alive || Signing(floor, j)) continue;
+                    if (Math.Abs(a.Position.X - 12) < 2.8 && a.Position.Y > 5 && a.Position.Y < 25)
+                    {
+                        a.Position = GroundMotion.Slide(a.Position, new PlanPoint(0, .06), OfficeLayout.PassengerRadius, map);
+                        if (j == 0) room.Snitch = a;
+                        else if (j == 1) room.Boss = a;
+                        else if (j == 2) room.Left.Body = a;
+                        else room.Right.Body = a;
+                    }
+                }
+                if (directorFloor == floor && director.Alive &&
+                    Math.Abs(director.Position.X - 12) < 2.8 && director.Position.Y > 5 && director.Position.Y < 25)
+                    director.Position = GroundMotion.Slide(director.Position, new PlanPoint(0, .06),
+                        OfficeLayout.PassengerRadius, map);
             }
 
             for (int i = 0; i < riders.Length; ++i)
@@ -217,6 +332,26 @@ namespace OffDuty.Play
                     continue;
                 }
                 if (!r.OnChair || r.RailAt > 0) continue;
+                if (kind == 28 && room.Ready(now) && r.Rolling &&
+                    r.Position.DistanceTo(map.Annex.Chute) <= 1.9 && map.Visible(r.Position, map.Annex.Chute))
+                {
+                    int nextFloor = (floor + 1) % layout.FloorCount;
+                    if (rooms[nextFloor].Number == 0) Open(nextFloor);
+                    extraVisitedMask |= 1 << nextFloor;
+                    var nextMap = layout.For(nextFloor);
+                    riders[i].Floor = nextFloor;
+                    riders[i].Position = CourierOutlet(nextMap, nextFloor, i, cart);
+                    riders[i].Yaw = 0;
+                    riders[i].Velocity = new PlanPoint(0, -6.55);
+                    lastBash[i] = lastMat[i] = lastGust[i] = wingCalls[i] = 0;
+                    chuteMovedRiders.Add(i);
+                    room.ChuteAt = now;
+                    Feature(floor, r.SlideSlot, ref room, Bulletin.ChuteSend);
+                    Gag(floor, -1, -1, Mishap.Chute, map.Annex.Chute);
+                    AwardFloorCoins(floor, r.SlideSlot, ShowdownTuning.CoinChuteDrop, 45);
+                    RecordHighlight(HighlightKind.ChuteDrop, 1);
+                    continue;
+                }
                 if (kind == 8 && room.Ready(now) && r.Rolling && r.Position.DistanceTo(point) < 1.38)
                 {
                     // A marked inlet and a marked outlet, both on this floor.
@@ -227,11 +362,18 @@ namespace OffDuty.Play
                     riders[i].Velocity = new PlanPoint(0, -6.55);
                     continue;
                 }
-                if (room.Wind(now) && Math.Abs(r.Position.X - 12) < 1.36 &&
-                    r.Position.Y > 5 && r.Position.Y < 19.8 && lastGust[i] != r.SlideTick)
+                if (room.Wind(now) && lastGust[i] != r.SlideTick)
                 {
-                    riders[i].Velocity = new PlanPoint(0, -11.9);
-                    lastGust[i] = r.SlideTick;
+                    if (kind == 50 && Math.Abs(r.Position.X - 12) < 2.6 && r.Position.Y > 4.5 && r.Position.Y < 26.5)
+                    {
+                        riders[i].Velocity = new PlanPoint(r.Velocity.X * .35, -12.6);
+                        lastGust[i] = r.SlideTick;
+                    }
+                    else if (kind == 38 && Math.Abs(r.Position.X - 12) < 1.36 && r.Position.Y > 5 && r.Position.Y < 19.8)
+                    {
+                        riders[i].Velocity = new PlanPoint(0, -11.9);
+                        lastGust[i] = r.SlideTick;
+                    }
                 }
                 if (lastMat[i] == r.SlideTick) continue;
                 for (int j = 0; j < strips.Length; ++j)
@@ -240,6 +382,33 @@ namespace OffDuty.Play
                     if (mat.Until <= now || mat.Floor != floor || !mat.Contains(r.Position)) continue;
                     riders[i].Velocity = PlanPoint.Forward(mat.Yaw) * 11.6;
                     lastMat[i] = r.SlideTick;
+                    break;
+                }
+            }
+
+            if (kind == 28 && room.Ready(now))
+            {
+                for (int i = 0; i < people.Length; ++i)
+                {
+                    if (!On(i, floor) || state.Holders.ContainsKey(i)) continue;
+                    if (people[i].Position.DistanceTo(map.Annex.Chute) > 1.45 ||
+                        !map.Visible(people[i].Position, map.Annex.Chute)) continue;
+                    if (!((useEdge[i] && people[i].Focus.UseTarget == null) || chuteTicks[i] >= 20)) continue;
+                    int nextFloor = (floor + 1) % layout.FloorCount;
+                    if (rooms[nextFloor].Number == 0) Open(nextFloor);
+                    extraVisitedMask |= 1 << nextFloor;
+                    var nextMap = layout.For(nextFloor);
+                    var p = people[i];
+                    p.Floor = nextFloor;
+                    p.Position = PlayerOutlet(nextMap, nextFloor, i, cart);
+                    p.Velocity = new PlanPoint();
+                    p.Yaw = 0;
+                    people[i] = p;
+                    kits[i].BoostUntil = Math.Max(kits[i].BoostUntil, now + ShowdownTuning.CrossFloorHelpTicks);
+                    room.ChuteAt = now;
+                    room.FeatureAt = now;
+                    Tell(i, Bulletin.ChuteDrop);
+                    chuteTicks[i] = 0;
                     break;
                 }
             }

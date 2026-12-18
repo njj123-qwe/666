@@ -20,7 +20,7 @@ namespace OffDuty.Play
 
         private int RecordVolleyHit(int burstId, int actorIndex)
         {
-            if (burstId <= 0 || actorIndex < 0 || actorIndex >= ShowdownTuning.ActorsPerFloor) return 1;
+            if (burstId <= 0 || actorIndex < 0 || actorIndex > ShowdownTuning.ActorsPerFloor) return 1;
             int slot = burstId & (VolleySlots - 1);
             if (volleyBurst[slot] != burstId) return 1;
             int shift = actorIndex * 4;
@@ -29,22 +29,24 @@ namespace OffDuty.Play
             return hits;
         }
 
-        private void AddShot(int floor, int owner, Weapon weapon, PlanPoint from, double yaw, bool pie, int burstId = 0)
+        private void AddShot(int floor, int owner, Weapon weapon, PlanPoint from, double yaw, bool pie,
+            int burstId = 0, bool stun = false, bool ricochet = false, bool laser = false)
         {
-            if (!pie)
+            bool enemy = pie || laser;
+            if (!enemy)
             {
                 int playerShots = 0;
                 for (int i = 0; i < count; ++i)
-                    if (!shots[i].Pie) ++playerShots;
+                    if (!shots[i].Pie && !shots[i].Laser) ++playerShots;
                 if (playerShots >= ShowdownTuning.MaxPlayerShots || count >= shots.Length) return;
             }
             else if (count >= shots.Length)
             {
-                // Evict the oldest non-pan player shot so boss pies are never silently dropped.
+                // Evict the oldest non-pan player shot so boss pies and director lasers are never dropped.
                 int evict = -1;
                 for (int i = 0; i < count; ++i)
                 {
-                    if (shots[i].Pie || shots[i].Weapon == Weapon.Pan) continue;
+                    if (shots[i].Pie || shots[i].Laser || shots[i].Weapon == Weapon.Pan) continue;
                     if (evict < 0 || shots[i].Born < shots[evict].Born) evict = i;
                 }
                 if (evict < 0) return;
@@ -52,17 +54,18 @@ namespace OffDuty.Play
                 --count;
             }
             shots[count++] = new PaperShot { Floor = floor, Owner = owner, Weapon = weapon,
-                Position = from, Yaw = GroundMotion.Wrap(yaw), Born = now, Pie = pie, BurstId = burstId };
+                Position = from, Yaw = GroundMotion.Wrap(yaw), Born = now, Pie = pie,
+                Stun = stun, Ricochet = ricochet, Laser = laser, BurstId = burstId };
         }
 
         // Height is cosmetic in this planar simulation. The same line test
         // controls the small yaw assist, the shot, and cover from a report.
-        internal static double Assist(FloorMap map, DepartmentState room, PlayerBody player)
+        internal static double Assist(FloorMap map, DepartmentState room, PlayerBody player, Manager extra = default(Manager))
         {
             double best = player.Yaw, closest = double.MaxValue;
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < 5; ++i)
             {
-                var foe = room.Actor(i);
+                var foe = i < 4 ? room.Actor(i) : extra;
                 if (!foe.Alive) continue;
                 var d = foe.Position - player.Position;
                 var yaw = Math.Atan2(d.X, -d.Y);
@@ -94,7 +97,8 @@ namespace OffDuty.Play
                     ShowdownTuning.ShredderCooldownTicks;
                 if (kits[slot].Wear == Workwear.Gloves) cooldown = (cooldown * 7) / 10;
                 kits[slot].ReadyAt = now + cooldown;
-                burstYaw[slot] = Assist(layout.For(floor), rooms[floor], player);
+                burstYaw[slot] = Assist(layout.For(floor), rooms[floor], player,
+                    directorFloor == floor ? director : default(Manager));
                 burst[slot] = gun == Weapon.Stapler ? 3 : 1;
                 repeat[slot] = now;
             }
@@ -105,8 +109,10 @@ namespace OffDuty.Play
             Gain(slot, StampBook.Gun(gun));
             int spread = gun == Weapon.Shredder ? 2 : 0;
             int burstId = gun == Weapon.Shredder ? StartVolley() : 0;
+            bool stun = gun == Weapon.Stapler && kits[slot].HasMod(ComboMod.StunStapler);
+            bool ricochet = gun == Weapon.Pan && kits[slot].HasMod(ComboMod.RicochetPan);
             for (int n = -spread; n <= spread; ++n)
-                AddShot(floor, slot, gun, player.Position, burstYaw[slot] + n * .152, false, burstId);
+                AddShot(floor, slot, gun, player.Position, burstYaw[slot] + n * .152, false, burstId, stun, ricochet, false);
         }
 
         private static bool Cross(PlanPoint from, PlanPoint to, PlanPoint p, double radius)
@@ -114,17 +120,51 @@ namespace OffDuty.Play
             return HitShapes.SegmentHitsCircle(from, to, p, radius);
         }
 
+        private bool TryRicochetPan(ref PaperShot p, int floor, int hitActor, PlanPoint fromPos)
+        {
+            if (!p.Ricochet || p.Bounces >= ShowdownTuning.RicochetMaxBounces) return false;
+            var map = layout.For(floor);
+            int bestTarget = -1;
+            double bestDist = 16.0;
+            PlanPoint bestPos = default(PlanPoint);
+            for (int k = 0; k < 5; ++k)
+            {
+                if (k == hitActor) continue;
+                var cand = k < 4 ? rooms[floor].Actor(k) : (directorFloor == floor ? director : default(Manager));
+                if (!cand.Alive) continue;
+                double d = fromPos.DistanceTo(cand.Position);
+                if (d >= bestDist || !map.Visible(fromPos, cand.Position)) continue;
+                bestDist = d;
+                bestTarget = k;
+                bestPos = cand.Position;
+            }
+            if (bestTarget < 0) return false;
+            ++p.Bounces;
+            var delta = bestPos - fromPos;
+            if (delta.Length > .001) p.Yaw = Math.Atan2(delta.X, -delta.Y);
+            p.Struck = 1 << hitActor;
+            p.Returning = false;
+            if (hitActor < 4) Gag(floor, -1, hitActor, Mishap.Ricochet, fromPos);
+            else { Gag(floor, -1, -1, Mishap.Ricochet, fromPos); rooms[floor].Victim = Role.Director; }
+            ++ricochetCount;
+            RecordHighlight(HighlightKind.RicochetChain, p.Bounces + 1);
+            return true;
+        }
+
         private bool Connect(ref PaperShot p, PlanPoint to)
         {
             int floor = p.Floor;
             var map = layout.For(floor);
+            bool enemyShot = p.Pie || p.Laser;
             for (int i = 0; i < people.Length; ++i)
             {
                 if (!On(i, floor)) continue;
-                if (p.Pie ? Sheltered(i) : i == p.Owner || kits[i].SlowUntil <= now) continue;
+                if (enemyShot ? Sheltered(i) : i == p.Owner || kits[i].SlowUntil <= now) continue;
                 var at = people[i].Position;
-                if (!Cross(p.Position, to, at, p.Pie ? .82 : .64) || !map.Visible(p.Position, at)) continue;
+                double r = p.Pie ? .82 : p.Laser ? .72 : .64;
+                if (!Cross(p.Position, to, at, r) || !map.Visible(p.Position, at)) continue;
                 if (p.Pie) Hurt(floor, i, Strike.Pie);
+                else if (p.Laser) HurtByDirector(floor, i, Strike.Laser);
                 else if (ValidOwner(p))
                 {
                     ClearSlow(i, p.Owner);
@@ -136,10 +176,10 @@ namespace OffDuty.Play
             }
             if (Intercept(ref p, to)) return true;
             if (!ValidOwner(p)) return false;
-            for (int j = 0; j < 4; ++j)
+            for (int j = 0; j < 5; ++j)
             {
-                var foe = rooms[floor].Actor(j);
-                double radius = (j == 1 ? .8 : .55) + (p.Weapon == Weapon.Cannon ? .28 : 0);
+                var foe = j < 4 ? rooms[floor].Actor(j) : (directorFloor == floor ? director : default(Manager));
+                double radius = (j == 1 || j == 4 ? .8 : .55) + (p.Weapon == Weapon.Cannon ? .28 : 0);
                 if ((p.Struck & (1 << j)) != 0 || !foe.Alive || !Cross(p.Position, to, foe.Position, radius) ||
                     !map.Visible(p.Position, foe.Position)) continue;
                 if (p.Weapon == Weapon.Shredder && RecordVolleyHit(p.BurstId, j) > ShowdownTuning.ShredderMaxHitsPerTarget)
@@ -147,20 +187,26 @@ namespace OffDuty.Play
                 int damage = p.Weapon == Weapon.Cannon ? ShowdownTuning.CannonDirectDamage :
                     p.Weapon == Weapon.Pan ? ShowdownTuning.PanDamage : 1;
                 int interruptStep = p.Weapon == Weapon.Shredder ? ShowdownTuning.ShredderBossInterruptStep : 2;
-                HitActor(floor, j, p.Owner, damage, p.Weapon == Weapon.Paper, interruptStep);
+                var hitPos = foe.Position;
+                if (j < 4) HitActor(floor, j, p.Owner, damage, p.Weapon == Weapon.Paper, interruptStep);
+                else HitDirector(p.Owner, damage, interruptStep);
+                if (p.Stun) ApplyStunStapler(floor, j, p.Owner);
                 if (p.Weapon == Weapon.Pan)
                 {
+                    if (TryRicochetPan(ref p, floor, j, hitPos)) return false;
                     p.Struck |= 1 << j;
                     continue;
                 }
                 if (p.Weapon == Weapon.Cannon)
                 {
-                    for (int a = 0; a < 4; ++a)
+                    for (int a = 0; a < 5; ++a)
                     {
-                        var other = rooms[floor].Actor(a);
-                        if (j != a && other.Alive && other.Position.DistanceTo(foe.Position) < 3.25 &&
-                            map.Visible(foe.Position, other.Position))
-                            HitActor(floor, a, p.Owner, ShowdownTuning.CannonSplashDamage, false);
+                        if (j == a) continue;
+                        var other = a < 4 ? rooms[floor].Actor(a) : (directorFloor == floor ? director : default(Manager));
+                        if (!other.Alive || other.Position.DistanceTo(hitPos) >= 3.25 ||
+                            !map.Visible(hitPos, other.Position)) continue;
+                        if (a < 4) HitActor(floor, a, p.Owner, ShowdownTuning.CannonSplashDamage, false);
+                        else HitDirector(p.Owner, ShowdownTuning.CannonSplashDamage);
                     }
                 }
                 return true;
@@ -177,12 +223,39 @@ namespace OffDuty.Play
                 var map = layout.For(shot.Floor);
                 double step = shot.Speed * GroundMotion.Step;
                 var next = shot.Position + PlanPoint.Forward(shot.Yaw) * step;
-                bool pan = !shot.Pie && shot.Weapon == Weapon.Pan;
+                bool enemy = shot.Pie || shot.Laser;
+                bool pan = !enemy && shot.Weapon == Weapon.Pan;
                 if (pan)
                 {
                     // The spinning lid may hit each rival once in each
-                    // direction. A wall turns it back, never through cover.
-                    if (!shot.Returning && (now - shot.Born >= 24 || !map.CanPass(shot.Position, next, .17)))
+                    // direction. Ricochet Pan bounces off walls up to RicochetMaxBounces
+                    // before returning to its owner.
+                    bool hitWall = !map.CanPass(shot.Position, next, .17);
+                    if (!shot.Returning && hitWall && shot.Ricochet && shot.Bounces < ShowdownTuning.RicochetMaxBounces)
+                    {
+                        var fwd = PlanPoint.Forward(shot.Yaw);
+                        var flipX = shot.Position + new PlanPoint(-fwd.X, fwd.Y) * step;
+                        var flipY = shot.Position + new PlanPoint(fwd.X, -fwd.Y) * step;
+                        if (map.CanPass(shot.Position, flipX, .17))
+                        {
+                            shot.Yaw = Math.Atan2(-fwd.X, -fwd.Y);
+                            next = flipX;
+                            hitWall = false;
+                        }
+                        else if (map.CanPass(shot.Position, flipY, .17))
+                        {
+                            shot.Yaw = Math.Atan2(fwd.X, fwd.Y);
+                            next = flipY;
+                            hitWall = false;
+                        }
+                        if (!hitWall)
+                        {
+                            ++shot.Bounces;
+                            shot.Struck = 0;
+                        }
+                    }
+                    int turnBackTicks = shot.Ricochet ? 48 : 24;
+                    if (!shot.Returning && (now - shot.Born >= turnBackTicks || hitWall))
                     {
                         shot.Returning = true;
                         shot.Struck = 0;
@@ -196,7 +269,7 @@ namespace OffDuty.Play
                         next = shot.Position + home * (step / home.Length);
                     }
                 }
-                bool wall = !map.CanPass(shot.Position, next, shot.Pie ? .21 : pan ? .17 : .038);
+                bool wall = !map.CanPass(shot.Position, next, shot.Pie ? .21 : shot.Laser ? .12 : pan ? .17 : .038);
                 // Contacts along the final unobstructed segment still count.
                 if (wall) next = shot.Position;
                 bool hit = Connect(ref shot, next) && !pan;
@@ -206,7 +279,7 @@ namespace OffDuty.Play
                     shots[save++] = shot;
                     continue;
                 }
-                if (shot.Pie) { rooms[shot.Floor].ImpactAt = now; rooms[shot.Floor].Impact = next; }
+                if (enemy) { rooms[shot.Floor].ImpactAt = now; rooms[shot.Floor].Impact = next; }
                 else { rooms[shot.Floor].EffectAt = now; rooms[shot.Floor].Effect = next; }
             }
             count = save;

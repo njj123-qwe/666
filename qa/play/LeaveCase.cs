@@ -44,7 +44,7 @@ namespace OffDuty.Play.Tests
         private static Trip Regular(int number,int layout,int n=1)
         {
             var floors=new[] {number==8?3:8,number}.Concat(TowerFloor.Numbers.Where(k=>k!=number && k!=8 && k!=3))
-                .Take(4).Select(k=>new TowerFloor(k,layout,0,k==3 || k==8?ToyKind.Fan:ToyKind.Belt,1)).ToArray();
+                .Take(4).Select(k=>new TowerFloor(k,layout,0,TowerFloor.MainFor(k)==ToyKind.Belt?ToyKind.Fan:ToyKind.Belt,1)).ToArray();
             var places=new[]{new TowerPlace(0,0),new TowerPlace(1,6),new TowerPlace(2,2),new TowerPlace(3,4),
                 new TowerPlace(1,1),new TowerPlace(0,2),new TowerPlace(2,3)};
             var shift=TowerTicket.Create(Roster.TowerRevision,n,"K","W","ABCD",
@@ -70,7 +70,7 @@ namespace OffDuty.Play.Tests
             foreach(int number in TowerFloor.Numbers)
             foreach(int plan in new[] {0,1})
             {
-                var spec=new TowerFloor(number,plan,0,number==8 || number==3 ? ToyKind.Fan : ToyKind.Belt,0);
+                var spec=new TowerFloor(number,plan,0,TowerFloor.MainFor(number)==ToyKind.Belt ? ToyKind.Fan : ToyKind.Belt,0);
                 var closed=DepartmentLayout.Build(spec);
                 var map=DepartmentLayout.Build(spec,true);
                 var door=map.Annex.SideDoor;

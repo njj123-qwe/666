@@ -39,7 +39,7 @@ namespace OffDuty.Play.Tests
             var deck = Deck.ForTower(Roster.Parse(File.ReadAllText("../../Rules/Content/shifts.csv")), 12304);
             var seen = new HashSet<string>();
             double min = double.MaxValue;
-            for (int draw = 0; draw < 4096 && seen.Count < 96; ++draw)
+            for (int draw = 0; draw < 8192 && seen.Count < 144; ++draw)
             {
                 var shift = deck.Draw(4);
                 var f = shift.Tower.Floors[0];
@@ -68,7 +68,7 @@ namespace OffDuty.Play.Tests
                     }
                 }
             }
-            Check.Eq(96, seen.Count);
+            Check.Eq(144, seen.Count);
             Console.WriteLine("4-player openings={0}, minimum actual cart clearance={1:F4}m", seen.Count, min);
         }
 

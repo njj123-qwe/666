@@ -49,6 +49,14 @@ namespace OffDuty.Rules
             if (events.Highlights != Current.Highlights) Current = Publish();
         }
 
+        // Authoritative cross-floor transfer (e.g. 28F Atrium chute).
+        // Unsolicited out-of-floor PassengerSamples remain rejected by ExitMeter.
+        internal void RelocatePassenger(string id, int floor, double x, double y)
+        {
+            if (shift.Tower == null || Current.Finished || Current.Delivered.Contains(id)) return;
+            exit.Relocate(id, floor, x, y);
+        }
+
         public Round(Shift shift, long roundId) : this(shift, roundId, null) { }
 
         public Round(Shift shift, long roundId, SpawnPoint[] origins)
@@ -60,7 +68,7 @@ namespace OffDuty.Rules
             risk = new CartRisk(shift.Gear);
             ids = shift.Ids;
             events = new RoundEvents(shift, ids);
-            exit = new ExitMeter(ids, origins);
+            exit = new ExitMeter(ids, origins, shift.Tower != null ? shift.Tower.FloorCount : 4);
             if (origins != null && shift.Tower != null)
                 for (int i = 0; i < ids.Length; ++i)
                     if (exit.FloorOf(ids[i]) != shift.Tower.Places[i].Floor)

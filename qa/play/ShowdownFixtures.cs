@@ -63,7 +63,7 @@ namespace OffDuty.Play.Tests
 
         private static void RunKit()
         {
-            var s=new Scene(d=>true,4);
+            var s=new Scene(d=>StampBook.Department(d.Number)>=0,4);
             var a=s.Map.Annex;
             Check.Eq(48.0,s.Map.Width);
             Check.Eq(36.0,s.Map.Depth);
@@ -141,24 +141,31 @@ namespace OffDuty.Play.Tests
 
         private static void RunRooms()
         {
-            foreach(int n in new[]{3,8,12,16,23,38})
+            foreach(int n in new[]{1,3,8,12,16,23,28,38,50})
             {
                 var s=new Scene(d=>d.Number==n);
                 var a=s.Map.Annex;
                 var p=a.Feature(1);
                 int i=s.First;
-                if(n==8 || n==23)
+                if(n==8 || n==23 || n==28)
                 {
                     s.Crowd[i].Position=p;
                     ChairSlide.Launch(ref s.Crowd[i],1,0,Math.PI);
                 }
                 else s.Team[0].Position=p;
-                if(n==38)
+                if(n==38 || n==50)
                 {
                     s.Crowd[i].Position=new PlanPoint(12,14);
                     ChairSlide.Launch(ref s.Crowd[i],1,0,Math.PI);
                 }
                 s.Next();
+                if(n==1)
+                {
+                    Check.Eq(true,s.Engine.Scale(0,s.Tick)>1.5);
+                    Check.Eq(true,s.Me.HasMod(ComboMod.JetCart));
+                    Check.Eq(Bulletin.DriftPad,s.Me.Story);
+                    Check.Eq(true,s.Me.Coins>=25);
+                }
                 if(n==16)
                 {
                     Check.Eq(0,s.Room.FeatureAt);
@@ -178,13 +185,26 @@ namespace OffDuty.Play.Tests
                 }
                 if(n==12) Check.Eq(s.Tick+310,s.Room.Snitch.Stunned);
                 if(n==23) Check.Eq(s.Tick+285,s.Me.GuardUntil);
+                if(n==28)
+                {
+                    Check.Eq(1,s.Crowd[i].Floor,"28F chute teleports coworker to next floor");
+                    Check.Eq(Bulletin.ChuteSend,s.Me.Story);
+                    Check.Eq(Mishap.Chute,s.Room.Clash);
+                    Check.Eq(true,s.Me.Coins>=ShowdownTuning.CoinChuteDrop);
+                }
                 if(n==38) Check.Eq(-11.9,s.Crowd[i].Velocity.Y);
+                if(n==50)
+                {
+                    Check.Eq(true,s.Crowd[i].Velocity.Y<=-12.5,"50F rotor pushes chairs north");
+                    Check.Eq(Bulletin.RotorWind,s.Me.Story);
+                }
                 Check.Eq(s.Tick,s.Room.FeatureAt,"department "+n);
                 Check.Eq(false,s.Room.Ready(s.Tick+1));
                 Check.Eq(true,s.Room.Ready(s.Tick+601));
-                Check.Eq(true,s.Me.Has(11+StampBook.Department(n)));
+                int deptIdx=StampBook.Department(n);
+                if(deptIdx>=0) Check.Eq(true,s.Me.Has(11+deptIdx));
             }
-            Console.WriteLine("OK all six department actions");
+            Console.WriteLine("OK all nine department actions");
         }
     }
 }

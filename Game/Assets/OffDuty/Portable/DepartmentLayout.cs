@@ -20,15 +20,15 @@ namespace OffDuty.Play
             bool a = floor.Layout == 0;
             switch (floor.Number)
             {
-                case 1: room.Parcel(a); break;
+                case 1: room.Parking(a); break;
                 case 3: room.Canteen(a); break;
                 case 8: room.Parcel(a); break;
                 case 12: room.Nap(a); break;
                 case 16: room.Conference(a); break;
                 case 23: room.Studio(a); break;
-                case 28: room.Conference(a); break;
+                case 28: room.Atrium(a); break;
                 case 38: room.Garden(a); break;
-                case 50: room.Garden(a); break;
+                case 50: room.Helipad(a); break;
                 default: throw new ArgumentOutOfRangeException("floor");
             }
 
@@ -234,6 +234,60 @@ namespace OffDuty.Play
             double y = a ? 15.4 : 6.5;
             Add(BlockKind.Partition, 23.5, y, 25.6, y + 9.4, 1.85);
             Desk(-3, 8); Desk(-3, 15); Desk(28, 13.5); Desk(28, 21.5); Desk(7, 25.5); Desk(17, 25.5);
+        }
+
+        // B1 Underground Parking: wide outer drift lanes, symmetrical columns,
+        // a parked office buggy landmark, and an open central drift straightaway.
+        private void Parking(bool a)
+        {
+            Add(BlockKind.Landmark, 4.6, 9.5, 8.2, 12.2, 2.35);
+            Add(BlockKind.Counter, 16.0, 9.5, 19.4, 12.2, 1.45);
+            Add(BlockKind.Rack, 4.2, 3.9, 6.8, 6.1, 1.95);
+            Add(BlockKind.Counter, -6.8, 4.2, -4.6, 6.5, 2.1);
+            Add(BlockKind.Counter, -6.8, 19.6, -4.6, 22.0, 2.1);
+            Add(BlockKind.Counter, 28.6, 4.2, 30.8, 6.5, 2.1);
+            Add(BlockKind.Counter, 28.6, 19.6, 30.8, 22.0, 2.1);
+            Add(BlockKind.Rack, 2.6, 20.6, 7.6, 23.2, 1.45);
+            Add(BlockKind.Rack, 16.4, 20.6, 21.4, 23.2, 1.45);
+            double x = a ? 23.2 : -1.0;
+            Add(BlockKind.Partition, x, 4.2, x + 1.8, 15.4, 1.55);
+            Desk(-5.0, 13.0); Desk(29.0, 13.0); Desk(-5.5, 24.5); Desk(29.5, 24.5); Desk(0.5, 2.0); Desk(12.0, 25.5);
+        }
+
+        // 28F Company Atrium: wide sunlit plaza with glass-balcony side counters,
+        // a central sculptural landmark, a shifting bridge, and a clear lane to the chute.
+        private void Atrium(bool a)
+        {
+            Add(BlockKind.Landmark, 4.4, 9.45, 8.1, 12.1, 2.9);
+            Add(BlockKind.Counter, 15.9, 9.45, 19.6, 12.1, 1.35);
+            Add(BlockKind.Bench, 3.4, 3.9, 7.0, 5.9, .95);
+            Add(BlockKind.Bench, 23.0, 3.9, 26.6, 5.9, .95);
+            Add(BlockKind.Counter, -5.2, 4.0, -3.2, 8.8, 1.15);
+            Add(BlockKind.Counter, -5.2, 13.0, -3.2, 18.8, 1.15);
+            Add(BlockKind.Counter, 27.2, 4.0, 29.2, 8.8, 1.15);
+            Add(BlockKind.Counter, 27.2, 13.0, 29.2, 18.8, 1.15);
+            Add(BlockKind.Bench, 4.4, 20.6, 8.8, 22.8, .95);
+            Add(BlockKind.Bench, 15.2, 20.6, 19.6, 22.8, .95);
+            double x = a ? 19.6 : -3.2;
+            Add(BlockKind.Partition, x, 20.6, x + 7.6, 22.8, 1.45);
+            Desk(-7.5, 11.0); Desk(31.5, 11.0); Desk(0.8, 25.5); Desk(23.2, 25.5); Desk(1.2, 2.0); Desk(22.0, 2.0);
+        }
+
+        // 50F Rooftop Helipad: open wind-swept deck with rotor beacon landmark,
+        // perimeter windbreak crates, a shifting cargo barrier, and a central wind corridor.
+        private void Helipad(bool a)
+        {
+            Add(BlockKind.Landmark, 4.5, 9.45, 8.15, 11.9, 2.95);
+            Add(BlockKind.Crate, 16.0, 9.5, 19.6, 11.9, 1.55);
+            Add(BlockKind.Rack, 3.6, 3.9, 6.8, 6.2, 1.55);
+            Add(BlockKind.Rack, 23.0, 3.9, 26.6, 6.2, 1.55);
+            Add(BlockKind.Crate, 24.4, 11.2, 27.0, 14.8, 1.55);
+            Add(BlockKind.Crate, 24.4, 19.4, 27.0, 23.2, 1.45);
+            Add(BlockKind.Crate, 3.4, 20.6, 7.8, 23.2, 1.35);
+            Add(BlockKind.Crate, 16.2, 20.6, 20.6, 23.2, 1.35);
+            double y = a ? 15.6 : 6.4;
+            Add(BlockKind.Partition, -1.6, y, 0.4, y + 9.2, 1.75);
+            Desk(-4.5, 13.5); Desk(-4.5, 21.5); Desk(30.5, 12.5); Desk(30.5, 22.0); Desk(12.0, 25.5); Desk(18.0, 25.5);
         }
     }
 }

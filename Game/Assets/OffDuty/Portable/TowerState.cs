@@ -73,6 +73,8 @@ namespace OffDuty.Play
             bool changed = false;
             for (int i = 0; i < known.Length; ++i)
                 if (Visited(i) && layout.For(i) != known[i]) changed = true;
+            for (int i = 0; !changed && i < riders.Length; ++i)
+                if (riders[i].Id != null && FloorOf(riders[i].Id) != riders[i].Floor) changed = true;
             if (!changed && mask == VisitedMask && (feedback ?? NoFeedback) == Feedback && state.Stamped.Count == 0 &&
                 (IncidentFloor >= 0 || state.Incident.Target == null)) return this;
             return new TowerState(layout, mask, riders, state.Incident.Target, feedback);

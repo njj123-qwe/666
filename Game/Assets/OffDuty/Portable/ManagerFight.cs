@@ -47,25 +47,49 @@ namespace OffDuty.Play
 
         private void Encounter(int floor, ref DepartmentState room)
         {
+            var map = layout.For(floor);
             for (int i = 0; i < riders.Length; ++i)
             {
                 var r = riders[i];
-                if (!r.Active || r.Floor != floor || !r.Rolling || r.Velocity.Length < 2.3 ||
-                    lastBash[i] == r.SlideTick || !Free(i, floor)) continue;
-                int hit = -1;
-                for (int j = 0; j < 4; ++j)
+                if (!r.Active || r.Floor != floor || !r.Rolling || !Free(i, floor)) continue;
+                double speed = r.Velocity.Length;
+                if (speed < 2.3) continue;
+                bool rocket = IsRocketChair(i, r.SlideTick);
+                bool multiBash = rocket && speed > 5.0;
+                if (!multiBash && lastBash[i] == r.SlideTick) continue;
+                int hitMask = rocket ? rocketBashMask[i] : 0;
+                for (int j = 0; j < 5; ++j)
                 {
                     int rival = j < 2 ? 1 - j : j;
-                    var foe = room.Actor(rival);
-                    if (foe.Alive && r.Position.DistanceTo(foe.Position) < (rival == 1 ? 1.03 : .90) &&
-                        layout.For(floor).Visible(r.Position, foe.Position)) { hit = rival; break; }
+                    if (multiBash && (hitMask & (1 << rival)) != 0) continue;
+                    var foe = rival < 4 ? room.Actor(rival) : (directorFloor == floor ? director : default(Manager));
+                    double hitDist = rival == 1 || rival == 4 ? 1.03 : .90;
+                    if (!foe.Alive || r.Position.DistanceTo(foe.Position) >= hitDist ||
+                        !map.Visible(r.Position, foe.Position)) continue;
+                    if (rocket)
+                    {
+                        rocketBashMask[i] |= 1 << rival;
+                        hitMask = rocketBashMask[i];
+                    }
+                    lastBash[i] = r.SlideTick;
+                    if (ValidPlayer(r.SlideSlot))
+                    {
+                        Gain(r.SlideSlot, StampBook.Chair);
+                        Tell(r.SlideSlot, Bulletin.ChairHit);
+                    }
+                    int dmg = rocket ? 5 : 4;
+                    if (rival < 4) HitActor(floor, rival, r.SlideSlot, dmg, false);
+                    else HitDirector(r.SlideSlot, dmg);
+                    if (rocket)
+                    {
+                        if (rival < 4) Gag(floor, -1, rival, Mishap.Rocket, foe.Position);
+                        else { Gag(floor, -1, -1, Mishap.Rocket, foe.Position); room.Victim = Role.Director; }
+                        ++rocketBashCount;
+                        RecordHighlight(HighlightKind.RocketStrike, rocketBashCount);
+                    }
+                    // Normal chairs bash one rival per launch; high-speed Rocket Chairs keep plowing through.
+                    if (!multiBash) break;
                 }
-                if (hit < 0) continue;
-                lastBash[i] = r.SlideTick;
-                Gain(r.SlideSlot, StampBook.Chair);
-                Tell(r.SlideSlot, Bulletin.ChairHit);
-                HitActor(floor, hit, r.SlideSlot, 4, false);
-                // Hitting a manager never steals the momentum needed for a bank shot.
             }
             Hunt(floor, false, ref room.Snitch);
             Hunt(floor, true, ref room.Boss);
@@ -75,6 +99,7 @@ namespace OffDuty.Play
         {
             foe.Walking = false;
             if (!foe.Active(now) || foe.Stunned > now) return;
+            if (ScatterDuringDrill(floor, ref foe, chief)) return;
             var map = layout.For(floor);
             int signer = chief ? Applicant(floor) : -1;
             int target = signer >= 0 ? signer : Target(floor, foe.Position, chief);
@@ -203,6 +228,7 @@ namespace OffDuty.Play
                     if (!chief) Gain(i, StampBook.Snitch);
                     ClearSlow(i, slot);
                     if (chief) kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 340);
+                    AwardCoins(i, chief ? ShowdownTuning.CoinBossDown : ShowdownTuning.CoinRivalDown, chief ? 80 : 25);
                     Tell(i, chief ? Bulletin.ChiefDown : Bulletin.SnitchDown);
                 }
             }

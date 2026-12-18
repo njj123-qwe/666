@@ -39,7 +39,7 @@ namespace OffDuty.Play
         {
             switch (Number)
             {
-                case 1: return new PlanPoint(12, 13.8);
+                case 1: return new PlanPoint(12, 22.0);
                 case 3: return new PlanPoint(12 + 6.75 * Math.Cos(tick * .024), 15.6 + .9 * Math.Sin(tick * .024));
                 case 8: return new PlanPoint(12, 19.05);
                 case 23: return new PlanPoint(12 + 7.3 * Math.Sin(tick * .020), 8.05);
