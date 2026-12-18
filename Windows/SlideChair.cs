@@ -103,7 +103,7 @@ namespace OffDuty.Desktop
 
     public sealed partial class OfficeCast
     {
-        private Mesh slideBase,piston,slideSeat,slideBack,slideFork,slideWheel,amberKnot,blueKnot;
+        private Mesh slideBase,piston,slideSeat,slideBack,slideFork,slideWheel,amberKnot,blueKnot,rocketNozzle;
         private Canvas3D.Texture opacity;
         private const int Upholstery=0x11858b, Seam=0x56e1d0, Frame=0x283040;
 
@@ -176,6 +176,14 @@ namespace OffDuty.Desktop
             });
             amberKnot=Bake(false,m=>m.SoftBox(j,0xff8824,.067,.061,.038,.017));
             blueKnot=Bake(false,m=>m.SoftBox(j,0x378df8,.067,.061,.038,.017));
+            rocketNozzle=Bake(false,m=>{
+                for(int s=-1;s<=1;s+=2)
+                {
+                    m.Rod(new V3(s*.135,.01,.05),new V3(s*.135,.01,-.16),0xd93a2b,.052,1,1,12);
+                    m.Rod(new V3(s*.135,.01,-.03),new V3(s*.135,.01,-.08),0xffcf48,.055,1,1,12);
+                    m.Rod(new V3(s*.135,.01,-.16),new V3(s*.135,.01,-.23),0x4f5f73,.062,1,1,12);
+                }
+            });
         }
 
         private void Streamer(Pose a,Joint root)
@@ -231,6 +239,37 @@ namespace OffDuty.Desktop
             seat.Place(matrix,slideSeat);
             seat.Move(0,.018,a.Model.Broad?-.234:-.195)
                 .Nod(-.107-.211*chair.Speed+.091*chair.Brake).Place(matrix,slideBack);
+            if(hasRocketChair) seat.Move(0,-.045,-.23).Place(matrix,rocketNozzle);
+        }
+
+        private void DrawRocketExhaust(int tick,bool reduced)
+        {
+            for(int i=0;i<7;++i)
+            {
+                if(!shown[i] || !poses[i].Move.Chair.Present) continue;
+                var chair=poses[i].Move.Chair;
+                if(chair.Speed<.25) continue;
+                var rig=poses[i].Rig;
+                double boost=Math.Min(1.2,chair.Speed);
+                double pulse=reduced?1:.84+.24*Math.Sin(tick*.65+i*2.1);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    var tip=rig.Point(s*.135,.43,-.46);
+                    var mid=rig.Point(s*.135,.42,-.46-.46*boost*pulse);
+                    var tail=rig.Point(s*.135,.41,-.46-.88*boost*pulse);
+                    g.Rod(tip,mid,.068,0xfff3a0,.94);
+                    g.Rod(tip,tail,.095,0xff741c,.66);
+                }
+                for(int p=0;p<4;++p)
+                {
+                    double phase=reduced?p*.26:((tick*.09+p*.25+i*.19)%1.0);
+                    double dist=.58+phase*1.45*boost;
+                    double sway=Math.Sin(p*2.4+phase*6)*.14;
+                    var puff=rig.Point(sway,.44+phase*.28,-dist);
+                    double rad=.09+phase*.17;
+                    g.Oval(puff.X,puff.Y,puff.Z,rad,rad*.82,rad,p%2==0?0xffe4b8:0xe8eff4,true,(1-phase)*.52);
+                }
+            }
         }
 
         [DllImport("opengl32")] private static extern void glColorMask(byte r,byte g,byte b,byte a);

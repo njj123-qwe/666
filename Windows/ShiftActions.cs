@@ -162,13 +162,26 @@ namespace OffDuty.Desktop
             Type("转向",Right-131,y+20,17,Paper);
             Key("空格",Right-77,y+20,48,26,brake?Green:Gold);
             Type("刹车",Right-28,y+20,17,brake?Green:White);
-            if(!Warning && hints.StampTicks==0 && !state.Passed && !brake)
+            bool showSub=!Warning && hints.StampTicks==0 && !state.Passed && !brake;
+            if(showSub)
             {
                 Plate(Right-209,y+47,209,36,Deep,10,.86);
                 string text=player.Position.DistanceTo(OfficeSimulation.Panel)<3.9?"进绿区停稳 · 不用卸人":
                     (options.TapMode?"再点放开":"松手驻车")+
                     (cart.RecoveryCooldown>0?"  ·  扶正等待中":"  ·  长按 R 扶正");
                 Type(text,Right-104,y+65,16,Paper,limit:192);
+            }
+            if(fx.Showdown!=null && fx.Showdown.Kit(slot).HasMod(ComboMod.JetCart))
+            {
+                double jetY=y+(showSub?89:47);
+                bool active=fx.Showdown.Kit(slot).JetUntil>state.Tick;
+                Plate(Right-209,jetY,209,36,active?0x0d5d63:0x13384a,10,.94);
+                if(active) Type("灭火器喷射加速中！",Right-104,jetY+18,16,0x7dffff,limit:194);
+                else
+                {
+                    Key("Shift / G",Right-164,jetY+18,74,23,0x63f5ff,Ink);
+                    Type("灭火器喷射",Right-66,jetY+18,16,0x8affff,limit:116);
+                }
             }
         }
 

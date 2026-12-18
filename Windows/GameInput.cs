@@ -14,7 +14,7 @@ namespace OffDuty.Desktop
         private IntentBuffer pending=new IntentBuffer();
         private IntentBuffer grip=new IntentBuffer();
         private double pendingYaw, pendingPitch;
-        private bool w,a,s,d;
+        private bool w,a,s,d,d5Held,shiftBoost;
         private bool release;
         public bool MouseHeld {get;private set;}
         internal double PendingYaw {get{return pendingYaw;}}
@@ -30,7 +30,7 @@ namespace OffDuty.Desktop
         {
             pending=new IntentBuffer();
             pendingYaw=pendingPitch=0;
-            w=a=s=d=false;
+            w=a=s=d=d5Held=shiftBoost=false;
         }
 
         // A passenger starts fresh on arrival. The driver may still be holding
@@ -56,6 +56,9 @@ namespace OffDuty.Desktop
                 case Keys.G:pending.SetTool(down); break;
                 case Keys.D1:pending.SetWeapon(down); break;
                 case Keys.D2:pending.SetWear(down); break;
+                case Keys.D3:pending.SetShop1(down); break;
+                case Keys.D4:pending.SetShop2(down); break;
+                case Keys.D5:d5Held=down; pending.SetShop3(d5Held || shiftBoost); break;
                 case Keys.F:pending.SetLift(down); break;
                 case Keys.E:pending.SetUse(down); break;
                 case Keys.R:pending.SetRecover(down); break;
@@ -64,6 +67,13 @@ namespace OffDuty.Desktop
             }
             pending.Forward=(w?1:0)-(s?1:0);
             pending.Strafe=(d?1:0)-(a?1:0);
+        }
+
+        internal void SetBoost(bool held)
+        {
+            if(shiftBoost==held) return;
+            shiftBoost=held;
+            pending.SetShop3(d5Held || shiftBoost);
         }
 
         private void AccumulateLook(double yawDelta,double pitchDelta)

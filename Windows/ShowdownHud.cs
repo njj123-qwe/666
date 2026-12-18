@@ -78,6 +78,28 @@ namespace OffDuty.Desktop
                 case Bulletin.NoTool:return "去绿梯前或暗室捡道具";
                 case Bulletin.Miss:return "前面有遮挡";
                 case Bulletin.Rebound:return "原路奉还！反弹成功";
+                case Bulletin.BuyMod:return "售货机改装入手！武器火力升级";
+                case Bulletin.BuyMobility:return "售货机机动改装！滑椅推车起飞";
+                case Bulletin.BuySupply:return "应急大补给到手！装备状态已就位";
+                case Bulletin.NoCoins:return "摸鱼币不足 · 送人、打反派或开暗室赚币";
+                case Bulletin.ComboStun:return "组合解锁 · 定身枪！命中原地定身";
+                case Bulletin.ComboPan:return "组合解锁 · 连续反弹神锅！弹射追击";
+                case Bulletin.ComboChair:return "组合解锁 · 火箭座椅！高速喷射撞飞";
+                case Bulletin.ComboCart:return "组合解锁 · 喷射推车！Shift/G 灭火漂移";
+                case Bulletin.JetBoost:return "灭火器喷射加速！后方泡沫让追兵打滑";
+                case Bulletin.DriftPad:return "漂移充电桩充能！移速与推车瞬间加速";
+                case Bulletin.ChuteSend:return "中庭跨层滑道启动！同事直降下一层";
+                case Bulletin.ChuteDrop:return "跨层空降！楼上滑来的同事抵达绿梯前";
+                case Bulletin.RotorWind:return "停机坪螺旋桨强风！顺风滑送直奔绿梯";
+                case Bulletin.CrossHelp:return "跨层支援成功！摸鱼币奖励到账";
+                case Bulletin.EventParty:return "突发事件 · 全员紧急团建！赚币 ×1.5";
+                case Bulletin.EventDrill:return "突发事件 · 全楼消防演习！蓝梯极速换层";
+                case Bulletin.EventAudit:return "突发事件 · 年终突击检查！KPI 总监空降";
+                case Bulletin.DirectorIn:return "KPI 总监空降本层！躲避三联激光与红圈";
+                case Bulletin.DirectorDown:return "击退 KPI 总监！爆出 200 摸鱼币与改装大奖";
+                case Bulletin.AuditLaser:return "被 KPI 激光扫中！注意躲开红紫光束";
+                case Bulletin.AuditWave:return "KPI 审计冲击波！快撤出紫金警示圈";
+                case Bulletin.Taped:return "胶带定身命中！反派已被五花大绑";
             }
             return "";
         }
@@ -113,6 +135,7 @@ namespace OffDuty.Desktop
             var room=fx.Showdown.Floor(player.Floor);
             bool playingOnline=local!=null && local.Room!=null;
             bool busy=state.VoteRemaining>0 || state.HoldTicks>0 || player.RecoveryTicks>0 || voteNotice.Length>0;
+            CoinsAndMods(k);
             if(!busy)
             {
                 bool fightShown=FightBanner(centerFeedback?48:0);
@@ -132,6 +155,58 @@ namespace OffDuty.Desktop
                     Back();
                 }
             if(!busy) Advice(k,room);
+            if(!busy && !Driving && player.Position.DistanceTo(fx.Tower.Map(player.Floor).Annex.Vending)<=AnnexPlan.VendingRadius)
+                VendingBar(k);
+        }
+
+        private void CoinsAndMods(StaffKit k)
+        {
+            double x=Left+199, y=Top+4;
+            bool beside=Mid-215>=x+100;
+            if(!beside) { x=Left; y=Top+68; }
+            string coins=k.Coins+" 币";
+            double cw=Math.Max(92,Width(coins,18)+38);
+            Plate(x,y,cw,32,Deep,11,.92);
+            Disk(x+17,y+16,9,Gold);
+            Disk(x+17,y+16,5,0xc97614);
+            Type(coins,x+31,y+16,18,Gold,0,limit:cw-36);
+            if(k.Mods==ComboMod.None) return;
+            double mx=x, my=y+36;
+            ComboMod[] all={ComboMod.StunStapler,ComboMod.RicochetPan,ComboMod.RocketChair,ComboMod.JetCart};
+            string[] names={"定身","弹锅","火箭","喷车"};
+            int[] hues={0x63f5ff,Gold,0xff8e42,0x59ffd1};
+            for(int i=0;i<all.Length;++i)
+            {
+                if(!k.HasMod(all[i])) continue;
+                Plate(mx,my,42,22,0x143849,7,.94);
+                Box(mx+2,my+2,38,2,hues[i],1);
+                Type(names[i],mx+21,my+12,13,hues[i]);
+                mx+=46;
+            }
+        }
+
+        private void VendingBar(StaffKit k)
+        {
+            double baseY=H-Top-(bottomPrimaryDrawn || bottomToastDrawn?158:106);
+            double slotW=176, gap=10, totalW=slotW*3+gap*2;
+            double x0=Mid-totalW*.5;
+            Plate(x0,baseY-34,totalW,28,0x0d3847,10,.94);
+            Type("自动售货机  ·  当前 "+k.Coins+" 摸鱼币",Mid,baseY-20,16,Gold,limit:totalW-24);
+            string[] keys={"3","4","5"};
+            string[] titles={"武器改装","滑椅·推车改装","应急大补给"};
+            int[] prices={80,70,50};
+            int[] accents={0x63f5ff,0xffa042,Green};
+            for(int i=0;i<3;++i)
+            {
+                double sx=x0+i*(slotW+gap);
+                bool afford=k.Coins>=prices[i];
+                double alpha=afford?.95:.56;
+                Plate(sx,baseY,slotW,46,afford?0x113647:Deep,11,alpha);
+                if(afford) Box(sx+6,baseY+3,slotW-12,3,accents[i],1.5);
+                Key(keys[i],sx+22,baseY+24,25,21,afford?accents[i]:0x637a80,afford?Ink:Paper);
+                Type(titles[i],sx+40,baseY+17,15,afford?White:0x8fa4aa,0,limit:slotW-46);
+                Type(prices[i]+" 币"+(afford?" · 按 "+keys[i]:" · 币不足"),sx+40,baseY+35,13,afford?Gold:0x7d9298,0,limit:slotW-46);
+            }
         }
 
         private void ToolCard(StaffKit k,double x,double y)

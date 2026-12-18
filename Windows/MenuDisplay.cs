@@ -104,7 +104,13 @@ namespace OffDuty.Desktop
                 Type("下班收藏册",-10,-2,20,White);
                 Type(StampBook.Size(flow.AlbumMask)+" / 30",94,-2,19,Gold);
                 int grade=StampBook.Level(flow.AlbumMask);
-                if(grade>0)
+                string equippedTitle=flow.Career!=null?flow.Career.ActiveTitleOrNull():null;
+                if(!string.IsNullOrEmpty(equippedTitle))
+                {
+                    Box(-94,25,188,30,Ink,10);
+                    Type("★ "+equippedTitle,0,40,17,Gold,limit:174);
+                }
+                else if(grade>0)
                 {
                     Box(-79,25,158,30,Ink,10);
                     Type(StampBook.Grade(grade),0,40,17,OfficeCast.Enamels[grade]);
@@ -120,6 +126,15 @@ namespace OffDuty.Desktop
                 Key("V",-119,-3,42,38,Ink,Paper);
                 Type("骗老板批假",24,-11,25,Ink);
                 Type("直播间练习  ·  不计纪录",24,16,16,0x68401f);
+                Back();
+
+                At(836,574,-.048);
+                Box(-159,-34,324,80,Deep,13,.44);
+                Box(-162,-39,324,78,Ink,12);
+                Box(-157,-34,314,68,flow.OnExploreCard?0xa8f9e4:0x4ce3be,9);
+                Key("X",-119,-2,42,36,Ink,Paper);
+                Type("自由探索",24,-10,24,Ink);
+                Type("九层全开  ·  无限时漫游",24,15,16,0x114942);
                 Back();
             }
             Button(0,flow.PracticeOnly?"单人练习":"一人下班","play",true);
@@ -203,7 +218,7 @@ namespace OffDuty.Desktop
                 string hold=flow.Client.ToggleOverlays?"按 ":"按住 ";
                 Type(hold+"Tab 看图和性格   ·   蓝梯按 F 换楼",640,217,19,0x175b86);
                 Type("站请假单，红圈一锁就跑   ·   直播间按 E 搭滑轨",640,552,18,0x9b4332);
-                Type("1 换武器   ·   2 换装备   ·   G 用道具   ·   "+hold+"B 收藏册",640,595,18,Ink);
+                Type("1/2 换装 · G 道具 · 3/4/5 售货机 · Shift 喷射 · "+hold+"B 收藏册",640,595,17,Ink,limit:470);
                 Type("空格刹车   ·   长按 R 扶正   ·   绿梯停稳 1 秒送达",640,625,18,Ink);
                 Type(online?"达标后房主在绿梯长按 E 收工，队友按 Q 取消":
                     "达标后在绿梯面板长按 E 收工，也能继续接人",640,659,18,0x087162);
@@ -300,16 +315,26 @@ namespace OffDuty.Desktop
             var best=flow.Best;
             int color=r.Passed?0x087162:0x803c37;
             PaperSheet(280,44,720,603,color);
-            Type(flow.Tower?"四层随机局    /    下班打卡单":"十六楼    /    下班打卡单",326,103,26,White,0);
+            Type(flow.FreeExplore?"九层自由探索    /    漫游手记":
+                flow.Tower?"四层随机局    /    下班打卡单":"十六楼    /    下班打卡单",326,103,26,White,0);
+            string activeTitle=flow.Career!=null?flow.Career.ActiveTitleOrNull():null;
+            if(flow.Tower && !string.IsNullOrEmpty(activeTitle))
+                Type("★ "+activeTitle,326,68,16,Gold,0,limit:260);
             if(flow.Tower)
             {
                 Key("B",694,103,34,27,Gold);
                 string delta=flow.AlbumUnsaved?"仅本次运行":flow.NewStamps!=0?"本局 +"+StampBook.Size(flow.NewStamps):"";
                 Type("收藏册  "+StampBook.Size(flow.AlbumMask)+" / 30    "+delta,728,103,18,Paper,0,limit:223);
             }
-            Type(r.Passed?r.Delivered==r.Total?"全员下班！":"准点收工！":"时间到了",326,197,40,color,0);
+            Type(flow.FreeExplore?"探索收工！":r.Passed?r.Delivered==r.Total?"全员下班！":"准点收工！":"时间到了",326,197,40,color,0);
             string left=r.Passed?"送达 "+r.Delivered+" 人    ·    目标 "+r.Need+" 人":"送达 "+r.Delivered+" 人，还差 "+(r.Need-r.Delivered)+" 人";
             Type(left,329,248,23,Ink,0);
+            if(flow.Tower && !flow.Rehearsal && !flow.FreeExplore && flow.EarnedCoins>0)
+            {
+                Box(612,230,156,34,Ink,11);
+                Box(614,232,152,30,0xffe48c,9);
+                Type("本局 +"+flow.EarnedCoins+" 币",690,247,17,Ink,limit:142);
+            }
             double appear=Math.Max(0,1-flow.Seconds/.27);
             double scale=flow.Settings.ReducedMotion?1:1+.12*appear*appear;
             At(868,206,-.172,scale);
@@ -333,9 +358,19 @@ namespace OffDuty.Desktop
                 Type(value[i],at[i],363,27,Ink);
                 if(i<3) Box(i==0?465:i==1?668:811,318,2,54,0xd5b98f);
             }
-            bool neutral=r.Story=="本班 "+r.Total+" 人";
-            Type(neutral?"本班人数":"本班趣事",332,437,19,0x376f66,0);
-            Type(neutral?r.Total+" 人出勤":r.Story,457,437,23,Ink,0,limit:490);
+            if(flow.Tower && flow.RoundHighlight!=HighlightKind.None)
+            {
+                Box(323,406,633,54,Ink,13);
+                Box(326,409,627,48,0xffdf7a,11);
+                Type(OfficeComedy.HighlightText(flow.RoundHighlight,flow.RoundHighlightCount),
+                    640,433,19,Ink,limit:600);
+            }
+            else
+            {
+                bool neutral=r.Story=="本班 "+r.Total+" 人";
+                Type(neutral?"本班人数":"本班趣事",332,437,19,0x376f66,0);
+                Type(neutral?r.Total+" 人出勤":r.Story,457,437,23,Ink,0,limit:490);
+            }
             for(int i=0;i<40;i++) Box(327+i*15.65,469,9,2,0xc7ab83);
             bool closed=flow.Room!=null && flow.Room.Closed;
             string line=r.ExtraTicks>0?r.BonusNotice:
@@ -356,6 +391,11 @@ namespace OffDuty.Desktop
                 {
                     record="直播间练习  ·  不计成绩和收藏";
                     note="再来一局会进入随机四层，回主菜单按 V 可重练";
+                }
+                else if(flow.FreeExplore)
+                {
+                    record="九层自由探索  ·  已打卡 "+flow.Career.VisitedFloorCount()+" / "+TowerFloor.Numbers.Count+" 层";
+                    note="探索进度已记入工牌衣橱，不计正式排名";
                 }
                 else if(!string.IsNullOrEmpty(flow.StorageNotice)) note=flow.StorageNotice;
                 else if(flow.SaveFailed) note="设置未保存，请检查存储空间和写入权限";

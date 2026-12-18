@@ -6,7 +6,7 @@ namespace OffDuty.Desktop
 {
     public sealed partial class OfficeScene
     {
-        private Canvas3D.DrawList chassis, wheel, upperBar, supports, pad, brake, matTag, brakeTag;
+        private Canvas3D.DrawList chassis, wheel, upperBar, supports, pad, brake, matTag, brakeTag, extinguisher;
         private long wheelRound;
         private int wheelTick = -1, wheelFloor;
         private PlanPoint wheelStart;
@@ -69,6 +69,30 @@ namespace OffDuty.Desktop
             }));
             matTag = Bake(t=>GearTag(t,false));
             brakeTag = Bake(t=>GearTag(t,true));
+            extinguisher = Bake(t=>
+            {
+                t.Rod(new V3(.24,.36,-.57),new V3(.24,.78,-.57),.078,0xd92e28,12);
+                t.Rod(new V3(.24,.64,-.57),new V3(.24,.71,-.57),.082,0xffcb48,12);
+                t.Rod(new V3(.24,.78,-.57),new V3(.24,.86,-.57),.032,0xe8b243,10);
+                t.Box(.24,.85,-.63,.04,.04,.13,0x273545);
+                t.Rod(new V3(.24,.74,-.61),new V3(.24,.54,-.75),.024,0x1e2c3a,8);
+                t.Rod(new V3(.24,.54,-.75),new V3(.24,.50,-.84),.044,0x5ef3ff,10,.056);
+            });
+        }
+
+        private static bool HasJetCart(ShowdownFrame s)
+        {
+            if(s==null) return false;
+            for(int i=0;i<s.Count;++i) if(s.Kit(i).HasMod(ComboMod.JetCart)) return true;
+            return false;
+        }
+
+        private static bool JetCartActive(OfficeEffects fx)
+        {
+            var s=fx.Showdown;
+            if(s==null) return false;
+            for(int i=0;i<s.Count;++i) if(s.Kit(i).JetUntil>fx.Tick) return true;
+            return false;
         }
 
         private static void GearTag(OfficeMesh t, bool foot)
@@ -145,6 +169,26 @@ namespace OffDuty.Desktop
                     g.RotateY(.52*fx.SlipSide);
                     g.Box(0,0,0,.05,.024,.059,0xff512d);
                     g.Pop();
+                }
+            }
+            if (HasJetCart(fx.Showdown))
+            {
+                extinguisher.Draw();
+                if (JetCartActive(fx))
+                {
+                    // Billowing white-cyan fire-extinguisher foam cloud behind the cart.
+                    g.Rod(new V3(.24,.50,-.84),new V3(.12,.42,-1.42),.085,0x7cf8ff,.76);
+                    for (int p=0; p<7; ++p)
+                    {
+                        double phase=reduced?p/7.0:((fx.Tick*.11+p/7.0)%1.0);
+                        double z=-.92-phase*1.75;
+                        double x=.16*(1-phase)+Math.Sin(p*2.1+phase*5)*.26*phase;
+                        double fy=.44-.22*phase+Math.Cos(p*1.7)*.09;
+                        double r=.12+phase*.24;
+                        int tint=p%3==0?0x7bf5ff:p%3==1?0xdfffff:0xffffff;
+                        g.Oval(x,fy,z,r,r*.78,r*1.12,tint,true,(1-phase)*.72);
+                    }
+                    g.Shadow(0,.03,-1.65,.62,.92,0xaaf9ff,.42);
                 }
             }
             g.Pop();

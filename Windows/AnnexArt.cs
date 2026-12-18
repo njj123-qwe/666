@@ -184,6 +184,7 @@ namespace OffDuty.Desktop
             }
             Threat(map,d.Snitch,false,tick,reduced);
             Threat(map,d.Boss,true,tick,reduced,d.SignedAt);
+            DrawShotEffects(scene,floor,tick,reduced);
             Burst(d.Effect,d.EffectAt,tick,0xffe684,reduced);
             Burst(d.Impact,d.ImpactAt,tick,0xff753d,reduced);
             if(viewer>=0 && viewer<scene.Count && scene.Kit(viewer).Item==Supply.Tape)

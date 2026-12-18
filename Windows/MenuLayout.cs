@@ -89,6 +89,12 @@ namespace OffDuty.Desktop
             return Page==GamePage.Door && Math.Abs(u-.048*v)<=162 && Math.Abs(v+.048*u)<=42;
         }
 
+        internal bool OnExplore(int x,int y)
+        {
+            double u=x/Scale-X-836,v=y/Scale-Y-574;
+            return Page==GamePage.Door && Math.Abs(u-.048*v)<=162 && Math.Abs(v+.048*u)<=39;
+        }
+
         internal double LocalX(int x) { return x/Scale-X; }
         internal int Hit(int x,int y)
         {
