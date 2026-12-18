@@ -9,13 +9,14 @@ namespace OffDuty.Play
         private const double LaunchSpeed = 9.6, Friction = 4.8, LiftBrake = 21;
         private const double Radius = OfficeLayout.PassengerRadius;
 
-        internal static void Launch(ref PassengerBody rider, int tick, int slot, double yaw)
+        internal static void Launch(ref PassengerBody rider, int tick, int slot, double yaw, bool rocket = false)
         {
             rider.SlideTick = tick;
             rider.SlideSlot = slot;
             rider.SlideMetres = 0;
             rider.Yaw = yaw;
-            rider.Velocity = PlanPoint.Forward(yaw) * LaunchSpeed;
+            double speed = rocket ? LaunchSpeed * ShowdownTuning.RocketChairSpeedScale : LaunchSpeed;
+            rider.Velocity = PlanPoint.Forward(yaw) * speed;
         }
 
         internal static void Clear(ref PassengerBody rider)
@@ -27,7 +28,7 @@ namespace OffDuty.Play
 
         // Integrate constant rolling resistance using the average speed.
         // Re-evaluate the brake and wall tangent every eight centimetres.
-        internal static void Move(ref PassengerBody rider, FloorMap map, int tick = 0)
+        internal static void Move(ref PassengerBody rider, FloorMap map, int tick = 0, bool rocket = false)
         {
             var start = rider.Position;
             double speed = rider.Velocity.Length;
@@ -39,6 +40,7 @@ namespace OffDuty.Play
             {
                 var from = rider.Position;
                 double brake = map.Delivery.Contains(from) ? LiftBrake :
+                    rocket ? Friction * .72 :
                     rider.Trait == Trait.Racer && rider.Showing(tick) ? Friction * .54 : Friction;
                 double next = Math.Max(0, speed - brake * dt);
                 double distance = (speed + next) * .5 * dt;

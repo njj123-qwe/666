@@ -101,7 +101,8 @@ namespace OffDuty.Play
                     Position = new PlanPoint(origin.X, origin.Y) };
             }
             var tower = Layout == null ? null : new TowerState(Layout, visited, riders, null);
-            if (Layout != null) showdown = new ShowdownPlay(Layout, people, riders, active, travelling);
+            if (Layout != null) showdown = new ShowdownPlay(Layout, people, riders, active, travelling,
+                shift.Explore, studioRehearsal);
             Effects = new OfficeEffects(Current, shift.Gear, Cart, riders, null, tower, null,
                 showdown == null ? null : showdown.Frame());
             UpdateFocus();
@@ -123,6 +124,7 @@ namespace OffDuty.Play
 
         private void AdvanceRides(Frame frame, ref CartBody cart)
         {
+            bool fastLift = showdown != null && showdown.FastLift(frame.Tick);
             for (int slot = 0; slot < people.Length; ++slot)
             {
                 if (!active[slot])
@@ -133,7 +135,7 @@ namespace OffDuty.Play
                 else
                 {
                     travelling[slot] = rides[slot].Advance(slot, Layout, Current, people,
-                        ref commands[slot], ref cart, out blocked[slot]);
+                        ref commands[slot], ref cart, out blocked[slot], fastLift);
                     visited |= 1 << people[slot].Floor;
                 }
                 floors[slot] = people[slot].Floor;
@@ -188,10 +190,11 @@ namespace OffDuty.Play
             var cartMap = Map(cart.Floor);
             bool recovered = CartRecovery.Advance(ref cart, people, commands, active, driver, cartMap);
             if (recovered && Layout != null) motor.Toys.Park(cartMap, cart.Position, frame.Tick);
+            bool jetBoost = showdown != null && showdown.JetBoosting(driver, frame.Tick);
             Cart = recovered || cart.Riding ? cart :
                 motor.Move(cart, Current, driver, people, driver < 0 ? default(PlayerIntent) : commands[driver],
                     WaxLane.Affects(Current.Incident, cart.Position, cart.Floor, Effects.IncidentFloor),
-                    cartMap, Effects.IncidentFloor);
+                    cartMap, Effects.IncidentFloor, jetBoost);
             frame.CartSpeed = Cart.RuleSpeed;
             frame.YawRadians = Cart.YawRate;
             if (recovered && driver >= 0)
@@ -199,7 +202,21 @@ namespace OffDuty.Play
                 people[driver].Velocity = new PlanPoint();
                 blocked[driver] = true;
             }
-            if (showdown != null) showdown.Step(Current, commands, visited, Cart);
+            if (showdown != null)
+            {
+                showdown.Step(Current, commands, visited, Cart);
+                int extraVisited = showdown.ConsumeVisited();
+                if (extraVisited != 0) visited |= extraVisited;
+                if (floors != null)
+                    for (int slot = 0; slot < people.Length; ++slot)
+                        floors[slot] = people[slot].Floor;
+                showdown.ConsumeRelocations(delegate(int idx)
+                {
+                    var r = riders[idx];
+                    round.RelocatePassenger(r.Id, r.Floor, r.Position.X, r.Position.Y);
+                    passengerMotion.Relocate(idx, r.Floor, r.Position);
+                });
+            }
             for (int i = 0; i < riders.Length; ++i)
             {
                 if (!riders[i].Active) continue;
@@ -242,7 +259,9 @@ namespace OffDuty.Play
                 for (int i = 0; i < riders.Length; ++i)
                 {
                     if (riders[i].Id != id) continue;
-                    ChairSlide.Launch(ref riders[i], next.Tick, slot, people[slot].Yaw);
+                    bool rocket = showdown != null && showdown.HasMod(slot, ComboMod.RocketChair);
+                    ChairSlide.Launch(ref riders[i], next.Tick, slot, people[slot].Yaw, rocket);
+                    if (rocket) showdown.MarkRocketChair(i, next.Tick);
                     if (actions == null) actions = new List<ChairAction>();
                     actions.Add(new ChairAction(next.Tick, riders[i], -1));
                     break;

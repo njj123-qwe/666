@@ -16,7 +16,7 @@ namespace OffDuty.Play
         internal CartMotor(string gear) { brakes = new CartRisk(gear); }
 
         internal CartBody Move(CartBody cart, Snapshot state, int driver, PlayerBody[] people,
-            PlayerIntent command, bool wax = false, FloorMap map = null, int incidentFloor = 0)
+            PlayerIntent command, bool wax = false, FloorMap map = null, int incidentFloor = 0, bool jetBoost = false)
         {
             if (map == null) map = OfficeLayout.Classic;
             bool driving = driver >= 0 && people[driver].Floor == cart.Floor && people[driver].RideTicks == 0;
@@ -26,7 +26,9 @@ namespace OffDuty.Play
             bool releasing = driving && (command.TapMode ? command.GrabPressed : command.GrabReleased);
             bool approaching = driving && !releasing && !catchingUp && player.Position.DistanceTo(cart.Trail) > 1e-6;
             bool brake = !driving || approaching || releasing || command.Brake || command.RecoverHeld;
-            double angle = driving && !approaching && !releasing ? command.Strafe * TurnRate * Dt : 0;
+            bool jet = jetBoost && driving && !brake;
+            double turnRate = jet ? 2.85 : TurnRate;
+            double angle = driving && !approaching && !releasing ? command.Strafe * turnRate * Dt : 0;
             var start = cart.Position;
             var trail = cart.Trail;
             var heading = GroundMotion.Wrap(cart.Yaw + angle);
@@ -56,8 +58,9 @@ namespace OffDuty.Play
                     drifting = true;
                 }
             }
-            double distance = Travel(ref cart, command.Forward, brake, yuan, wax);
-            var wanted = drifting ? GroundMotion.Limit(forward * distance + Toys.Drift * Dt, Top * Dt)
+            double topSpeed = jet ? Top * 1.45 : Top;
+            double distance = Travel(ref cart, command.Forward, brake, yuan, wax, jet);
+            var wanted = drifting ? GroundMotion.Limit(forward * distance + Toys.Drift * Dt, topSpeed * Dt)
                                   : forward * distance;
             var center = GroundMotion.Slide(start, wanted, OfficeLayout.CartRadius, map);
 
@@ -142,7 +145,7 @@ namespace OffDuty.Play
 
         // Derive deceleration from the current A5 stopping distance. Integrate
         // only the moving part of the last step, even when it is below 20 ms.
-        private double Travel(ref CartBody cart, double throttle, bool brake, bool yuan, bool wax)
+        private double Travel(ref CartBody cart, double throttle, bool brake, bool yuan, bool wax, bool jet = false)
         {
             double before = cart.Speed;
             if (brake)
@@ -152,6 +155,13 @@ namespace OffDuty.Play
                 double duration = 2 * remaining / Math.Abs(before);
                 cart.Speed = before * Math.Max(0, 1 - Dt / duration);
                 return (before + cart.Speed) * .5 * Math.Min(Dt, duration);
+            }
+            if (jet && throttle >= 0)
+            {
+                double jetGoal = Math.Max(throttle, .85) * (Top * 1.45);
+                double jetChange = 16 * Dt;
+                cart.Speed = before + Math.Max(-jetChange, Math.Min(jetChange, jetGoal - before));
+                return (before + cart.Speed) * .5 * Dt;
             }
             double goal = throttle * (throttle >= 0 ? Top : Reverse);
             double change = (throttle == 0 ? 3.5 : 8) * Dt;

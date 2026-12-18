@@ -54,18 +54,26 @@ namespace OffDuty.Play
             layout.Unlock(floor);
             for (int i = 0; i < kits.Length; ++i)
             {
-                if (!On(i, floor)) continue;
-                // Eight seconds to make the detour. The document is a one-shot,
-                // and never marks a colleague delivered or changes the quota.
-                kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 400);
-                Tell(i, forged ? Bulletin.Shortcut : Bulletin.Approved);
+                if (On(i, floor))
+                {
+                    // Eight seconds to make the detour. The document is a one-shot,
+                    // and never marks a colleague delivered or changes the quota.
+                    kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 400);
+                    AwardCoins(i, ShowdownTuning.CoinLeaveApproval, 40);
+                    Tell(i, forged ? Bulletin.Shortcut : Bulletin.Approved);
+                }
+                else if (active[i] && people[i].Floor != floor)
+                {
+                    kits[i].BoostUntil = Math.Max(kits[i].BoostUntil, now + ShowdownTuning.CrossFloorHelpTicks);
+                    AwardCoins(i, ShowdownTuning.CoinLeaveApproval / 2, 20);
+                    Tell(i, Bulletin.CrossHelp);
+                }
             }
         }
 
         private void Dolly(int slot, int floor, PlayerIntent cmd)
         {
-            bool press = cmd.UseHeld && !wasUsing[slot];
-            if (!cmd.MissingPose) wasUsing[slot] = cmd.UseHeld;
+            bool press = useEdge[slot];
             var map = layout.For(floor);
             var rail = map.Annex.Rail;
             if (rail == null || !map.SideOpen) return;
@@ -83,6 +91,7 @@ namespace OffDuty.Play
                 kits[slot].RailAt = now;
                 looking[slot] = 0;
                 Tell(slot, Bulletin.Rail);
+                RecordHighlight(HighlightKind.ApprovedRail, 1);
             }
 
             var player = people[slot];

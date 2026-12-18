@@ -33,6 +33,17 @@ namespace OffDuty.Play
             ejection[index] = PlanPoint.Right(cart.Yaw) * outward + cart.Velocity * .14;
         }
 
+        internal void Relocate(int index, int floor, PlanPoint position)
+        {
+            if (index < 0 || index >= safe.Length) return;
+            safe[index] = position;
+            if (layout != null && floor >= 0 && floor < layout.FloorCount)
+                homes[index] = layout.For(floor).Stations[0];
+            if (toys != null) toys[index] = new ToyMotion();
+            ejection[index] = new PlanPoint();
+            path = null;
+        }
+
         internal PassengerSample Move(int index, ref PassengerBody rider, Snapshot state,
             CartBody cart, PlayerBody[] people, bool[] active, bool[] blocked, bool recovered,
             ShowdownPlay showdown = null)
@@ -88,14 +99,20 @@ namespace OffDuty.Play
                 if (toy != null && toy.HitPad >= 0)
                 {
                     rider.Velocity = toy.Boost(rider.Velocity, false);
-                    if (rider.OnChair && rider.Trait == Trait.Racer && map.Toys[toy.HitPad].Kind == ToyKind.Sofa)
+                    if (map.Toys[toy.HitPad].Kind == ToyKind.Sofa)
                     {
-                        rider.TraitAt = state.Tick + 1;
-                        rider.Velocity = GroundMotion.Limit(rider.Velocity * 1.53, 12.95);
+                        if (rider.OnChair && rider.Trait == Trait.Racer)
+                        {
+                            rider.TraitAt = state.Tick + 1;
+                            rider.Velocity = GroundMotion.Limit(rider.Velocity * 1.53, 12.95);
+                        }
+                        if (showdown != null && showdown.TeamBuildingActive(state.Tick + 1))
+                            rider.Velocity = GroundMotion.Limit(rider.Velocity * 1.45, 15.5);
                     }
                 }
                 external = rider.Velocity.Length > 0;
-                ChairSlide.Move(ref rider, map, state.Tick + 1);
+                bool rocket = showdown != null && showdown.IsRocketChair(index, rider.SlideTick);
+                ChairSlide.Move(ref rider, map, state.Tick + 1, rocket);
                 if (!rider.OnChair) toy.Drift = rider.Velocity;
             }
             else

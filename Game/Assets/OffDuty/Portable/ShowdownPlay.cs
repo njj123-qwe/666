@@ -16,11 +16,15 @@ namespace OffDuty.Play
         private readonly int[] repeat, burst, lastBash, lastMat, lastGust;
         private readonly double[] burstYaw;
         private readonly int[] wingCalls, callBy;
+        private readonly int[] chuteTicks;
+        private readonly bool[] useEdge;
+        private readonly List<int> chuteMovedRiders = new List<int>();
         private readonly Pursuit[] way;
         private readonly PlayerBody[] people;
         private readonly PassengerBody[] riders;
         private readonly bool[] active, riding;
-        private int now, count;
+        private readonly bool isExplore, isRehearsal;
+        private int now, count, extraVisitedMask;
         private Snapshot state;
         private int guns, apparel, items;
         private BigEventKind bigEvent = BigEventKind.None;
@@ -31,16 +35,20 @@ namespace OffDuty.Play
         private int highlightCount = 0;
 
         internal ShowdownPlay(TowerLayout layout, PlayerBody[] people, PassengerBody[] riders,
-            bool[] active, bool[] riding)
+            bool[] active, bool[] riding, bool explore = false, bool rehearsal = false)
         {
             this.layout = layout;
             this.people = people;
             this.riders = riders;
             this.active = active;
             this.riding = riding;
+            isExplore = explore;
+            isRehearsal = rehearsal;
             int fc = layout.FloorCount;
             rooms = new DepartmentState[fc];
             kits = new StaffKit[people.Length];
+            if (explore)
+                for (int i = 0; i < kits.Length; ++i) kits[i].Coins = 300;
             strips = new TapeStrip[people.Length];
             repeat = new int[people.Length];
             burst = new int[people.Length];
@@ -48,10 +56,19 @@ namespace OffDuty.Play
             signing = new int[people.Length];
             looking = new int[people.Length];
             wasUsing = new bool[people.Length];
+            useEdge = new bool[people.Length];
+            chuteTicks = new int[people.Length];
             podiumTicks = new int[people.Length];
+            jetCooldown = new int[people.Length];
+            shopBuys = new int[people.Length];
             lastBash = new int[riders.Length];
             lastMat = new int[riders.Length];
             lastGust = new int[riders.Length];
+            rocketSlideTick = new int[riders.Length];
+            rocketBashMask = new int[riders.Length];
+            lastSlideTick = new int[riders.Length];
+            lastSlideSlot = new int[riders.Length];
+            for (int i = 0; i < lastSlideSlot.Length; ++i) lastSlideSlot[i] = -1;
             wingCalls = new int[riders.Length];
             callBy = new int[riders.Length];
             backAtDesk = new int[riders.Length];
@@ -61,11 +78,29 @@ namespace OffDuty.Play
             pursuit = new Pursuit[fc * ShowdownTuning.DeputiesPerFloor];
             provoked = new int[fc * ShowdownTuning.DeputiesPerFloor];
             traitImmuneUntil = new int[fc * ShowdownTuning.ActorsPerFloor];
+            foamImmuneUntil = new int[fc * ShowdownTuning.ActorsPerFloor];
             bossTraitTier = new int[fc];
             bossTraitLastAt = new int[fc];
+            tapeImmuneUntil = new int[fc];
+            tapeBossTier = new int[fc];
             way = new Pursuit[fc * 2 + riders.Length];
             for (int i = 0; i < way.Length; ++i) way[i] = new Pursuit();
             Open(0);
+        }
+
+        internal int ConsumeVisited()
+        {
+            int m = extraVisitedMask;
+            extraVisitedMask = 0;
+            return m;
+        }
+
+        internal void ConsumeRelocations(Action<int> onMoved)
+        {
+            if (chuteMovedRiders.Count == 0) return;
+            for (int i = 0; i < chuteMovedRiders.Count; ++i)
+                onMoved(chuteMovedRiders[i]);
+            chuteMovedRiders.Clear();
         }
 
         // Draw a bag from the public, already-revealed layout only. Two
@@ -95,7 +130,7 @@ namespace OffDuty.Play
                 Item = (Supply)Choose(ref items, 4, draw.Next()) };
             room.Spare = (Supply)(1 + ((int)room.Item + draw.Next(3)) % 4);
             if (floor != 1) room.Snitch = Spawn(floor, false);
-            if (floor == 1 || floor == 3) room.Boss = Spawn(floor, true);
+            if (floor % 2 == 1) room.Boss = Spawn(floor, true);
             Cast(floor, mix, ref room);
             rooms[floor] = room;
         }
@@ -168,6 +203,7 @@ namespace OffDuty.Play
         internal void Complete(Snapshot next, List<ChairAction> chairs)
         {
             FinishJokes(next);
+            RewardDeliveries(next, chairs);
             if (chairs != null)
                 for (int i = 0; i < chairs.Count; ++i)
                 {
@@ -184,7 +220,15 @@ namespace OffDuty.Play
         {
             state = before;
             now = before.Tick + 1;
-            for (int f = 0; f < 4; ++f)
+            for (int i = 0; i < riders.Length; ++i)
+            {
+                if (riders[i].Active && riders[i].OnChair)
+                {
+                    lastSlideTick[i] = riders[i].SlideTick;
+                    lastSlideSlot[i] = riders[i].SlideSlot;
+                }
+            }
+            for (int f = 0; f < rooms.Length; ++f)
             {
                 if ((mask & (1 << f)) == 0) continue;
                 if (rooms[f].Number == 0) Open(f);
@@ -199,32 +243,43 @@ namespace OffDuty.Play
                         Tell(i, Bulletin.Secret);
                         reveal = true;
                     }
-                if (reveal) rooms[f].DoorTick = now;
+                if (reveal)
+                {
+                    rooms[f].DoorTick = now;
+                    AwardFloorCoins(f, -1, ShowdownTuning.CoinSecretDoor, 25);
+                }
             }
             for (int i = 0; i < people.Length; ++i)
             {
                 int f = people[i].Floor;
-                if (!On(i, f)) { burst[i] = signing[i] = podiumTicks[i] = kits[i].RailAt = 0; wasUsing[i] = false; continue; }
+                if (!On(i, f)) { burst[i] = signing[i] = podiumTicks[i] = chuteTicks[i] = kits[i].RailAt = 0; wasUsing[i] = useEdge[i] = false; continue; }
                 var cmd = commands[i];
+                useEdge[i] = cmd.UseHeld && !wasUsing[i];
+                if (!cmd.MissingPose) wasUsing[i] = cmd.UseHeld;
                 RequestLeave(i, f);
                 Dolly(i, f, cmd);
                 var position = people[i].Position;
                 PickUp(i, position, layout.For(f), ref rooms[f]);
                 if ((cmd.Kit & KitKeys.Weapon) != 0) Cycle(i, true);
                 if ((cmd.Kit & KitKeys.Wear) != 0) Cycle(i, false);
-                if ((cmd.Kit & KitKeys.Tool) != 0) Use(i, f);
+                bool jetHandled = HandleJetInput(i, f, cmd.Kit, cart);
+                if ((cmd.Kit & KitKeys.Tool) != 0 && !jetHandled) Use(i, f);
+                if ((cmd.Kit & (KitKeys.Shop1 | KitKeys.Shop2 | KitKeys.Shop3)) != 0 && !jetHandled)
+                    HandleVending(i, f, cmd.Kit);
                 if (!state.Holders.ContainsKey(i) && !cmd.GrabPressed)
                     Fire(i, f, cmd.SlidePressed);
                 else burst[i] = 0;
             }
-            for (int f = 0; f < 4; ++f)
+            for (int f = 0; f < rooms.Length; ++f)
             {
                 if (rooms[f].Number == 0) continue;
                 Department(f, ref rooms[f], cart);
+                StepJetFoam(f, ref rooms[f], cart);
                 Personalities(f, ref rooms[f]);
                 Encounter(f, ref rooms[f]);
                 Politics(f, ref rooms[f]);
             }
+            StepBigEvents();
             Flight();
         }
 
@@ -239,6 +294,7 @@ namespace OffDuty.Play
                 kits[slot].Weapon = room.Weapon;
                 burst[slot] = 0;
                 Tell(slot, Bulletin.Armory);
+                CheckAutoCombos(slot);
             }
             if ((room.ItemMask & bit) == 0 && pos.DistanceTo(site.Tool) <= 1.27 &&
                 map.Visible(pos, site.Tool) && Take(slot, room.Item)) room.ItemMask |= bit;
@@ -249,6 +305,7 @@ namespace OffDuty.Play
                 kits[slot].Weapon = Weapon.Pan;
                 burst[slot] = 0;
                 Tell(slot, Bulletin.Jackpot);
+                CheckAutoCombos(slot);
             }
             if (room.DoorTick == 0) return;
             int deptIndex = StampBook.Department(map.Number);
@@ -282,6 +339,7 @@ namespace OffDuty.Play
             kits[slot].Item = item;
             Gain(slot, 6 + (int)item);
             Tell(slot, Bulletin.Found);
+            CheckAutoCombos(slot);
             return true;
         }
 
