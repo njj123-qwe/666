@@ -13,12 +13,12 @@ namespace OffDuty.Rules
         public readonly string Key, Hazard, Gear, Revision, Ticket;
         public readonly TowerPlan Tower;
         public readonly int Players;
-        public readonly bool Practice;
+        public readonly bool Practice, Explore;
         public bool Recordable { get { return !Practice; } }
         public string[] Ids { get { return (string[])ids.Clone(); } }
 
         internal Shift(string key, string slots, string gear, int players, string revision, bool practice, string ticket,
-            TowerPlan tower = null)
+            TowerPlan tower = null, bool explore = false)
         {
             ids = new string[Quota.For(players).Total];
             for (int i = 0; i < slots.Length; ++i) ids[i] = slots[i].ToString();
@@ -29,6 +29,7 @@ namespace OffDuty.Rules
             Players = players;
             Revision = revision;
             Practice = practice;
+            Explore = explore;
             Ticket = ticket;
             Tower = tower;
         }
@@ -37,7 +38,7 @@ namespace OffDuty.Rules
     public sealed class Roster
     {
         public const string DefaultRevision = "0.2";
-        public const string TowerRevision = "0.5";
+        public const string TowerRevision = "0.9";
         private static readonly string[] Columns = { "key", "near", "west", "east", "north", "hazard" };
         // Published keys keep their meaning. Later revisions can introduce new keys.
         private static readonly Dictionary<string, string> ReleaseSlots = new Dictionary<string, string>

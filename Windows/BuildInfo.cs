@@ -11,8 +11,8 @@ using System.Reflection;
 #else
 [assembly: AssemblyTitle("下班了，捞人！ · 四层公司试玩版")]
 [assembly: AssemblyDescription("四层公司 · 1–4 人合作试玩版")]
-[assembly: AssemblyVersion("0.5.0.0")]
-[assembly: AssemblyFileVersion("0.5.0.0")]
-[assembly: AssemblyInformationalVersion("0.5.0-preview")]
+[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyFileVersion("0.9.0.0")]
+[assembly: AssemblyInformationalVersion("0.9.0-preview")]
 #endif
 #endif

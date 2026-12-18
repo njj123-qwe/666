@@ -160,7 +160,7 @@ namespace OffDuty.Play
             release = driving && (input.TapMode ? input.GrabPressed : input.GrabReleased);
             if (--p.RideTicks == Opening)
             {
-                int next = (p.Floor + 1) % 4;
+                int next = (p.Floor + 1) % layout.FloorCount;
                 var map = layout.For(next);
                 PlanPoint berth;
                 bool bringingCart = driving && !release;

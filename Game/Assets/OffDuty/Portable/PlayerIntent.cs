@@ -50,7 +50,7 @@ namespace OffDuty.Play
         {
             get
             {
-                return (byte)Kit <= 7 && Math.Abs(Forward) <= 1 && Math.Abs(Strafe) <= 1 &&
+                return (byte)Kit <= 63 && Math.Abs(Forward) <= 1 && Math.Abs(Strafe) <= 1 &&
                     Math.Abs(YawDelta) <= 2 * Math.PI && Math.Abs(PitchDelta) <= 2 * Math.PI;
             }
         }
@@ -83,7 +83,7 @@ namespace OffDuty.Play
             }
         }
 
-        private Button grab, use, brake, recover, cancel, lift, slide, tool, weapon, wear;
+        private Button grab, use, brake, recover, cancel, lift, slide, tool, weapon, wear, shop1, shop2, shop3;
         private double yaw, pitch;
         public double Forward, Strafe;
         public bool TapMode;
@@ -97,6 +97,9 @@ namespace OffDuty.Play
         public void SetTool(bool held) { tool.Set(held); }
         public void SetWeapon(bool held) { weapon.Set(held); }
         public void SetWear(bool held) { wear.Set(held); }
+        public void SetShop1(bool held) { shop1.Set(held); }
+        public void SetShop2(bool held) { shop2.Set(held); }
+        public void SetShop3(bool held) { shop3.Set(held); }
         public void SetSlide(bool held) { slide.Set(held); }
 
         public void Look(double yawDelta, double pitchDelta)
@@ -128,6 +131,12 @@ namespace OffDuty.Play
             if (pressed) input.Kit |= KitKeys.Weapon;
             wear.Read(out pressed, out released);
             if (pressed) input.Kit |= KitKeys.Wear;
+            shop1.Read(out pressed, out released);
+            if (pressed) input.Kit |= KitKeys.Shop1;
+            shop2.Read(out pressed, out released);
+            if (pressed) input.Kit |= KitKeys.Shop2;
+            shop3.Read(out pressed, out released);
+            if (pressed) input.Kit |= KitKeys.Shop3;
             return input;
         }
     }

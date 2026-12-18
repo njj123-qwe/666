@@ -56,7 +56,7 @@ namespace OffDuty.Rules
             if (shift == null) throw new ArgumentNullException("shift");
             this.roundId = roundId;
             this.shift = shift;
-            clock = new RoundClock(shift.Players);
+            clock = new RoundClock(shift.Players, shift.Explore);
             risk = new CartRisk(shift.Gear);
             ids = shift.Ids;
             events = new RoundEvents(shift, ids);
@@ -124,7 +124,8 @@ namespace OffDuty.Rules
                 {
                     if (input.Slot >= frame.PlayerFloors.Length) continue;
                     int floor = frame.PlayerFloors[input.Slot];
-                    if (floor < 0 || floor > 3) continue;
+                    int maxFloor = shift.Tower != null ? shift.Tower.FloorCount : 4;
+                    if (floor < 0 || floor >= maxFloor) continue;
                     bool cartHere = floor == frame.CartFloor && !frame.CartRiding;
                     bool onFloor = input.Target == "cart" ? cartHere : floor == exit.FloorOf(input.Target);
                     if (local.Hand == HandAction.Slide && !onFloor) local = local.WithoutHand();

@@ -12,12 +12,14 @@ namespace OffDuty.Play
         private readonly PlayerFiles files;
         public readonly RecordBook History;
         public readonly StampBook Album;
+        public readonly CareerBook Career;
 
         public PlayerProfile(string absoluteDirectory)
         {
             files = new PlayerFiles(absoluteDirectory);
             History = new RecordBook(files);
             Album = new StampBook(files);
+            Career = new CareerBook(files);
         }
 
         public static PlayerProfile ForCurrentUser()

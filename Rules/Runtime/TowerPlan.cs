@@ -8,7 +8,7 @@ namespace OffDuty.Rules
 
     public sealed class TowerFloor
     {
-        internal static readonly ReadOnlyCollection<int> Numbers = new List<int> { 3, 8, 12, 16, 23, 38 }.AsReadOnly();
+        internal static readonly ReadOnlyCollection<int> Numbers = new List<int> { 1, 3, 8, 12, 16, 23, 28, 38, 50 }.AsReadOnly();
         public readonly int Number, Layout, MainVariant, SecondVariant;
         public readonly ToyKind MainKind, SecondKind;
 
@@ -16,9 +16,9 @@ namespace OffDuty.Rules
         {
             switch (number)
             {
-                case 3: case 8: return ToyKind.Belt;
-                case 12: case 16: return ToyKind.Sofa;
-                case 23: case 38: return ToyKind.Fan;
+                case 1: case 3: case 8: return ToyKind.Belt;
+                case 12: case 16: case 28: return ToyKind.Sofa;
+                case 23: case 38: case 50: return ToyKind.Fan;
                 default: throw new ArgumentOutOfRangeException("number");
             }
         }
@@ -46,7 +46,7 @@ namespace OffDuty.Rules
 
         public TowerPlace(int floor, int station)
         {
-            if (floor < 0 || floor > 3) throw new ArgumentOutOfRangeException("floor");
+            if (floor < 0 || floor >= TowerFloor.Numbers.Count) throw new ArgumentOutOfRangeException("floor");
             if (station < 0 || station > 6 || (station == 0 && floor != 0))
                 throw new ArgumentOutOfRangeException("station");
             Floor = floor;
@@ -59,6 +59,7 @@ namespace OffDuty.Rules
     {
         public readonly ReadOnlyCollection<TowerFloor> Floors;
         public readonly ReadOnlyCollection<TowerPlace> Places;
+        public int FloorCount { get { return Floors.Count; } }
 
         // A separate solo rehearsal. It does not draw from, reveal or alter
         // the next public itinerary and cannot be restored as a ranked ticket.
@@ -72,14 +73,37 @@ namespace OffDuty.Rules
                 new TowerPlace(0, 6), new TowerPlace(1, 2), new TowerPlace(2, 1), new TowerPlace(3, 5)
             };
             return new Shift("studio", "ABCD", "K", 1, Roster.TowerRevision, true, "studio",
-                new TowerPlan(floors, places, 6));
+                new TowerPlan(floors, places, 6, false));
         }
 
-        public TowerPlan(TowerFloor[] floors, TowerPlace[] places) : this(floors, places, 0) {}
-
-        private TowerPlan(TowerFloor[] floors, TowerPlace[] places, int firstDesk)
+        // Unranked solo free-explore tour visiting all nine departments with no timeout.
+        public static Shift FreeExplore()
         {
-            if (floors == null || floors.Length != 4) throw new ArgumentException("Expected four floors", "floors");
+            var floors = new[] {
+                new TowerFloor(1, 0, 0, ToyKind.Sofa, 0),
+                new TowerFloor(28, 0, 1, ToyKind.Belt, 0),
+                new TowerFloor(50, 0, 0, ToyKind.Sofa, 1),
+                new TowerFloor(23, 0, 1, ToyKind.Sofa, 1),
+                new TowerFloor(8, 0, 1, ToyKind.Fan, 0),
+                new TowerFloor(3, 0, 0, ToyKind.Fan, 1),
+                new TowerFloor(12, 0, 0, ToyKind.Fan, 0),
+                new TowerFloor(16, 1, 0, ToyKind.Belt, 1),
+                new TowerFloor(38, 0, 1, ToyKind.Belt, 0)
+            };
+            var places = new[] {
+                new TowerPlace(0, 0), new TowerPlace(1, 2), new TowerPlace(2, 4), new TowerPlace(3, 6)
+            };
+            return new Shift("explore", "ABCD", "K", 1, Roster.TowerRevision, true, "explore",
+                new TowerPlan(floors, places, 0, true), true);
+        }
+
+        public TowerPlan(TowerFloor[] floors, TowerPlace[] places) : this(floors, places, 0, false) {}
+
+        private TowerPlan(TowerFloor[] floors, TowerPlace[] places, int firstDesk, bool allowExpanded)
+        {
+            int maxFloors = allowExpanded ? TowerFloor.Numbers.Count : 4;
+            if (floors == null || floors.Length < 4 || floors.Length > maxFloors || (!allowExpanded && floors.Length != 4))
+                throw new ArgumentException("Expected four floors", "floors");
             if (places == null || places.Length < 4 || places.Length > 7)
                 throw new ArgumentException("Expected four to seven places", "places");
             // Array.AsReadOnly exposes its backing array through ICollection.SyncRoot on .NET Framework.
@@ -90,14 +114,15 @@ namespace OffDuty.Rules
                 if (Floors[i] == null) throw new ArgumentException("Missing floor", "floors");
                 for (int n = 0; n < i; ++n)
                     if (Floors[n].Number == Floors[i].Number) throw new ArgumentException("Repeated floor", "floors");
+            }
+            for (int i = 0; i < 4; ++i)
                 if (Places[i].Floor != i || (i == 0 ? Places[i].Station != firstDesk : Places[i].Station == 0))
                     throw new ArgumentException("Expected one primary place per floor, starting nearby", "places");
-            }
-            var extra = new bool[4];
+            var extra = new bool[Floors.Count];
             for (int i = 4; i < Places.Count; ++i)
             {
                 var p = Places[i];
-                if (extra[p.Floor] || p.Station == Places[p.Floor].Station)
+                if (p.Floor >= Floors.Count || extra[p.Floor] || (p.Floor < 4 && p.Station == Places[p.Floor].Station))
                     throw new ArgumentException("Repeated extra floor or occupied station", "places");
                 extra[p.Floor] = true;
             }

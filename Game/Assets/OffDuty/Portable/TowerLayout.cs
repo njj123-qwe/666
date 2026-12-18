@@ -7,6 +7,7 @@ namespace OffDuty.Play
     {
         private readonly FloorMap[] maps;
         private readonly TowerPlan plan;
+        public int FloorCount { get { return maps.Length; } }
 
         public static TowerLayout Build(TowerPlan plan)
         {

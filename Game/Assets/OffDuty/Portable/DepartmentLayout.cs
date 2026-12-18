@@ -20,12 +20,15 @@ namespace OffDuty.Play
             bool a = floor.Layout == 0;
             switch (floor.Number)
             {
+                case 1: room.Parcel(a); break;
                 case 3: room.Canteen(a); break;
                 case 8: room.Parcel(a); break;
                 case 12: room.Nap(a); break;
                 case 16: room.Conference(a); break;
                 case 23: room.Studio(a); break;
+                case 28: room.Conference(a); break;
                 case 38: room.Garden(a); break;
+                case 50: room.Garden(a); break;
                 default: throw new ArgumentOutOfRangeException("floor");
             }
 

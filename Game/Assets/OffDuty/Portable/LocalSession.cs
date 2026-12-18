@@ -68,6 +68,12 @@ namespace OffDuty.Play
                 Begin(TowerPlan.StudioRehearsal(), checked(lastRound + 1));
         }
 
+        public void Explore()
+        {
+            if (deck.IsTower && Stage == SessionStage.Door)
+                Begin(TowerPlan.FreeExplore(), checked(lastRound + 1));
+        }
+
         // Explicit host openings use the room's already confirmed selection.
         internal void Begin(Shift shift, long id)
         {

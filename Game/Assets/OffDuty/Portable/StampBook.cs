@@ -55,7 +55,7 @@ namespace OffDuty.Play
         public static int Department(int n)
         {
             switch(n) { case 3: return 0; case 8: return 1; case 12: return 2; case 16: return 3;
-                case 23: return 4; case 38: return 5; default: throw new ArgumentOutOfRangeException("n"); }
+                case 23: return 4; case 38: return 5; default: return -1; }
         }
 
         // Derive personal hints locally. In particular a host has access to
@@ -64,11 +64,15 @@ namespace OffDuty.Play
         {
             if(room.Number==0) return 0;
             int n=Department(room.Number);
-            int clues=(1<<Gun(room.Weapon)) | (1<<(6+(int)room.Item)) | (1<<(11+n));
+            int clues=(1<<Gun(room.Weapon)) | (1<<(6+(int)room.Item));
+            if(n>=0) clues|=1<<(11+n);
             if(room.Snitch.Alive) clues|=1<<Snitch;
             if(room.Boss.OutAt>0) clues|=1<<Boss;
             if(room.Found)
-                clues|=(1<<(3+(int)room.Wear)) | (1<<(6+(int)room.Spare)) | (1<<(17+n));
+            {
+                clues|=(1<<(3+(int)room.Wear)) | (1<<(6+(int)room.Spare));
+                if(n>=0) clues|=1<<(17+n);
+            }
             return clues & ~owned;
         }
 

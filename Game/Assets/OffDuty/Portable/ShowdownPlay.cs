@@ -11,7 +11,7 @@ namespace OffDuty.Play
         private readonly TowerLayout layout;
         private readonly StaffKit[] kits;
         private readonly TapeStrip[] strips;
-        private readonly DepartmentState[] rooms = new DepartmentState[ShowdownTuning.FloorCount];
+        private readonly DepartmentState[] rooms;
         private readonly PaperShot[] shots = new PaperShot[ShowdownFrame.Limit];
         private readonly int[] repeat, burst, lastBash, lastMat, lastGust;
         private readonly double[] burstYaw;
@@ -23,6 +23,12 @@ namespace OffDuty.Play
         private int now, count;
         private Snapshot state;
         private int guns, apparel, items;
+        private BigEventKind bigEvent = BigEventKind.None;
+        private int eventAt = 0, eventUntil = 0;
+        private int directorFloor = -1;
+        private Manager director = default(Manager);
+        private HighlightKind highlight = HighlightKind.None;
+        private int highlightCount = 0;
 
         internal ShowdownPlay(TowerLayout layout, PlayerBody[] people, PassengerBody[] riders,
             bool[] active, bool[] riding)
@@ -32,6 +38,8 @@ namespace OffDuty.Play
             this.riders = riders;
             this.active = active;
             this.riding = riding;
+            int fc = layout.FloorCount;
+            rooms = new DepartmentState[fc];
             kits = new StaffKit[people.Length];
             strips = new TapeStrip[people.Length];
             repeat = new int[people.Length];
@@ -49,13 +57,13 @@ namespace OffDuty.Play
             backAtDesk = new int[riders.Length];
             detours = new Pursuit[riders.Length];
             destinations = new PlanPoint[riders.Length];
-            attacks = new int[ShowdownTuning.FloorCount];
-            pursuit = new Pursuit[ShowdownTuning.DeputySlots];
-            provoked = new int[ShowdownTuning.DeputySlots];
-            traitImmuneUntil = new int[ShowdownTuning.FloorCount * ShowdownTuning.ActorsPerFloor];
-            bossTraitTier = new int[ShowdownTuning.FloorCount];
-            bossTraitLastAt = new int[ShowdownTuning.FloorCount];
-            way = new Pursuit[ShowdownTuning.FloorCount * 2 + riders.Length];
+            attacks = new int[fc];
+            pursuit = new Pursuit[fc * ShowdownTuning.DeputiesPerFloor];
+            provoked = new int[fc * ShowdownTuning.DeputiesPerFloor];
+            traitImmuneUntil = new int[fc * ShowdownTuning.ActorsPerFloor];
+            bossTraitTier = new int[fc];
+            bossTraitLastAt = new int[fc];
+            way = new Pursuit[fc * 2 + riders.Length];
             for (int i = 0; i < way.Length; ++i) way[i] = new Pursuit();
             Open(0);
         }
@@ -94,7 +102,8 @@ namespace OffDuty.Play
 
         internal ShowdownFrame Frame()
         {
-            return new ShowdownFrame(kits, rooms, strips, shots, count, true);
+            return new ShowdownFrame(kits, rooms, strips, shots, count, true,
+                bigEvent, eventAt, eventUntil, directorFloor, director, highlight, highlightCount);
         }
 
         internal double Scale(int slot, int tick)
@@ -117,7 +126,7 @@ namespace OffDuty.Play
 
         private bool ValidOwner(PaperShot p)
         {
-            return !p.Pie && ValidPlayer(p.Owner);
+            return !p.Pie && !p.Laser && ValidPlayer(p.Owner);
         }
 
         private bool On(int slot, int floor)
@@ -242,11 +251,15 @@ namespace OffDuty.Play
                 Tell(slot, Bulletin.Jackpot);
             }
             if (room.DoorTick == 0) return;
-            int record = 17 + StampBook.Department(map.Number);
-            if (!kits[slot].Has(record) && pos.DistanceTo(site.File) <= 1.32 && map.Visible(pos, site.File))
+            int deptIndex = StampBook.Department(map.Number);
+            if (deptIndex >= 0)
             {
-                Gain(slot, record);
-                Tell(slot, Bulletin.Archive);
+                int record = 17 + deptIndex;
+                if (!kits[slot].Has(record) && pos.DistanceTo(site.File) <= 1.32 && map.Visible(pos, site.File))
+                {
+                    Gain(slot, record);
+                    Tell(slot, Bulletin.Archive);
+                }
             }
             if ((room.LockerMask & bit) == 0 && pos.DistanceTo(site.Locker) <= 1.53 && map.Visible(pos, site.Locker))
             {

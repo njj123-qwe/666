@@ -56,6 +56,34 @@ namespace OffDuty.Play
         internal const double ReportRange = 13.0;
         internal const double ReportBaseHalfWidth = .84;
         internal const double ReportSpreadSlope = .096;
+
+        // 0.7 Economy, Vending Machine, and Combo Mod tuning.
+        internal const int CostWeaponMod = 80;
+        internal const int CostMobilityMod = 70;
+        internal const int CostEmergencySupply = 50;
+        internal const int CoinDelivery = 100;
+        internal const int CoinSlideBonus = 40;
+        internal const int CoinRelayBonus = 50;
+        internal const int CoinLeaveApproval = 60;
+        internal const int CoinSecretDoor = 50;
+        internal const int CoinRivalDown = 35;
+        internal const int CoinBossDown = 120;
+        internal const int CoinDirectorDown = 200;
+        internal const int CoinChuteDrop = 45;
+        internal const int StunStaplerTicks = (int)(2.40 * Round.TicksPerSecond + 0.5);       // 120 ticks
+        internal const int StunStaplerBossTicks = (int)(1.20 * Round.TicksPerSecond + 0.5);   // 60 ticks
+        internal const int RicochetMaxBounces = 3;
+        internal const double RocketChairSpeedScale = 1.45;
+        internal const int JetCartDurationTicks = (int)(2.20 * Round.TicksPerSecond + 0.5);   // 110 ticks
+        internal const int JetCartCooldownTicks = (int)(5.00 * Round.TicksPerSecond + 0.5);   // 250 ticks
+        internal const int CrossFloorHelpTicks = (int)(5.00 * Round.TicksPerSecond + 0.5);    // 250 ticks
+
+        // 0.8 Random Big Events & KPI Director Boss tuning.
+        internal const int EventTeamBuildingTicks = (int)(20.0 * Round.TicksPerSecond + 0.5); // 1000 ticks
+        internal const int EventFireDrillTicks = (int)(18.0 * Round.TicksPerSecond + 0.5);    // 900 ticks
+        internal const int EventAuditTicks = (int)(35.0 * Round.TicksPerSecond + 0.5);        // 1750 ticks
+        internal const int DirectorBaseHealth = 8;
+        internal const double AuditWaveRadius = 3.2;
     }
 
     // Shared planar hit-volume queries used by boss/snitch attacks, crossfire, and projectiles.

@@ -4,17 +4,28 @@ using OffDuty.Rules;
 namespace OffDuty.Play
 {
     [Flags]
-    public enum KitKeys : byte { None = 0, Tool = 1, Weapon = 2, Wear = 4 }
+    public enum KitKeys : byte { None = 0, Tool = 1, Weapon = 2, Wear = 4, Shop1 = 8, Shop2 = 16, Shop3 = 32 }
     public enum Weapon : byte { Paper, Stapler, Cannon, Shredder, Pan }
     public enum Workwear : byte { None, Shoes, Badge, Gloves }
     public enum Supply : byte { None, Tape, Bubble, Remote, Coffee }
-    public enum Strike : byte { Waiting, Report, Pie, Seal, Trick }
+    public enum Strike : byte { Waiting, Report, Pie, Seal, Trick, Laser, Audit }
+    [Flags]
+    public enum ComboMod : byte { None = 0, StunStapler = 1, RicochetPan = 2, RocketChair = 4, JetCart = 8 }
+    public enum BigEventKind : byte { None = 0, TeamBuilding = 1, FireDrill = 2, YearEndAudit = 3 }
+    public enum HighlightKind : byte
+    {
+        None = 0, ApprovedRail = 1, RocketStrike = 2, StunBoss = 3, RicochetChain = 4,
+        JetDrift = 5, ChuteDrop = 6, DirectorDown = 7, RelayHero = 8, Crossfire = 9, Shopaholic = 10
+    }
     public enum Bulletin : byte
     {
         None, Armory, Equipped, Found, BagFull, NoSpace, NoTarget, Placed, Guard, Call, Rush,
         Secret, Banquet, Return, Nap, Dismiss, Live, Gust, Hit, Reported, Blocked, Rescued,
         Interrupt, SnitchDown, ChiefDown, ChairHit, NoWeapon, NoWear, NoTool, Miss, Rebound, Archive, Jackpot,
-        CalledBoss, Approved, Shortcut, Rail, Alight, RivalDown, Bait, PassBack, Asleep, Hide, FakeWork, Confused, Camera, Dash
+        CalledBoss, Approved, Shortcut, Rail, Alight, RivalDown, Bait, PassBack, Asleep, Hide, FakeWork, Confused, Camera, Dash,
+        BuyMod, BuyMobility, BuySupply, NoCoins, ComboStun, ComboPan, ComboChair, ComboCart,
+        JetBoost, DriftPad, ChuteSend, ChuteDrop, RotorWind, CrossHelp,
+        EventParty, EventDrill, EventAudit, DirectorIn, DirectorDown, AuditLaser, AuditWave, Taped
     }
 
     // All times are on the 50 Hz host clock. Values returned to a renderer are copies.
@@ -23,10 +34,13 @@ namespace OffDuty.Play
         public Weapon Weapon;
         public Workwear Wear;
         public Supply Item;
+        public ComboMod Mods;
         public int Album, FiredAt, ReadyAt, HurtAt, GuardUntil, RushUntil, SlowUntil, ArmorReady;
         public int StoryAt, HitAt, FoundAt, RailAt;
+        public int Coins, StylePoints, JetUntil, BoostUntil;
         public Bulletin Story;
         public bool Has(int bit) { return bit >= 0 && bit < StampBook.Count && (Album & (1 << bit)) != 0; }
+        public bool HasMod(ComboMod mod) { return (Mods & mod) != 0; }
         public bool Hurt(int tick) { return SlowUntil > tick; }
         public bool Recovering(int tick) { return SlowUntil > 0 && tick >= SlowUntil && tick < SlowUntil + ShowdownTuning.RecoveryTicks; }
         internal double Stride(int tick)
@@ -34,6 +48,7 @@ namespace OffDuty.Play
             if (RailAt > 0) return 0;
             double scale = Wear == Workwear.Shoes ? 1.19 : 1;
             if (RushUntil > tick) scale += .37;
+            if (BoostUntil > tick) scale += .20;
             return Hurt(tick) ? scale * .54 : scale;
         }
         public bool Shield(int tick) { return GuardUntil > tick || Wear == Workwear.Badge && ArmorReady <= tick; }
@@ -51,7 +66,8 @@ namespace OffDuty.Play
         public int ImpactAt { get { return WindUp + Duration(Attack); } }
         public static int Duration(Strike move)
         {
-            return move == Strike.Report ? 76 : move == Strike.Seal ? 72 : move == Strike.Trick ? 62 : 54;
+            return move == Strike.Report ? 76 : move == Strike.Seal ? 72 : move == Strike.Audit ? 74 :
+                move == Strike.Laser ? 64 : move == Strike.Trick ? 62 : 54;
         }
     }
 
@@ -65,7 +81,7 @@ namespace OffDuty.Play
         public Supply Item, Spare;
         public Manager Snitch, Boss;
         public Deputy Left, Right;
-        public int SignedAt, ClashAt;
+        public int SignedAt, ClashAt, ChuteAt;
         public bool Forged;
         public Mishap Clash;
         public Role Instigator, Victim;
@@ -85,12 +101,12 @@ namespace OffDuty.Play
         }
         public bool Found { get { return DoorTick != 0; } }
         public bool Prize(int tick) { return Boss.OutAt != 0 && tick - Boss.OutAt >= 26; }
-        public bool Wind(int tick) { return Number == 38 && FeatureAt != 0 && tick - FeatureAt < 400; }
+        public bool Wind(int tick) { return (Number == 38 || Number == 50) && FeatureAt != 0 && tick - FeatureAt < 400; }
         public bool Ready(int tick)
         {
             if (FeatureAt == 0) return true;
-            return tick - FeatureAt >= (Number == 8 ? 125 : Number == 3 ? 270 :
-                Number == 23 ? 350 : Number == 38 ? 425 : 600);
+            return tick - FeatureAt >= (Number == 8 ? 125 : Number == 1 ? 200 : Number == 3 ? 270 :
+                Number == 28 ? 250 : Number == 23 ? 350 : (Number == 38 || Number == 50) ? 425 : 600);
         }
     }
 
@@ -116,15 +132,16 @@ namespace OffDuty.Play
     public struct PaperShot
     {
         public int Floor, Owner, Born;
-        public bool Pie;
+        public bool Pie, Stun, Ricochet, Laser;
         internal bool Returning;
-        internal int Struck, BurstId;
+        internal int Struck, BurstId, Bounces;
         public Weapon Weapon;
         public PlanPoint Position;
         public double Yaw;
-        public double Speed { get { return Pie ? 8.6 : Weapon == Weapon.Stapler ? 30 :
+        public double Speed { get { return Laser ? 19.5 : Pie ? 8.6 : Weapon == Weapon.Stapler ? 30 :
             Weapon == Weapon.Cannon ? 17 : Weapon == Weapon.Pan ? 24 : Weapon == Weapon.Shredder ? 23 : 21; } }
-        public int Life { get { return Pie ? 100 : Weapon == Weapon.Pan ? 70 : Weapon == Weapon.Shredder ? 18 : Weapon == Weapon.Stapler ? 31 : 48; } }
+        public int Life { get { return Laser ? 52 : Pie ? 100 : Weapon == Weapon.Pan ? (Ricochet ? 110 : 70) :
+            Weapon == Weapon.Shredder ? 18 : Weapon == Weapon.Stapler ? 31 : 48; } }
     }
 
     public sealed class ShowdownFrame
@@ -135,7 +152,15 @@ namespace OffDuty.Play
         private readonly TapeStrip[] strips;
         private readonly PaperShot[] shots;
         public readonly int ShotCount;
+        public readonly BigEventKind BigEvent;
+        public readonly int EventAt, EventUntil;
+        public readonly int DirectorFloor;
+        public readonly Manager Director;
+        public readonly HighlightKind Highlight;
+        public readonly int HighlightCount;
         public int Count { get { return crew.Length; } }
+        public int FloorCount { get { return rooms.Length; } }
+        public bool EventActive(int tick) { return BigEvent != BigEventKind.None && EventUntil > tick; }
         public StaffKit Kit(int slot) { return crew[slot]; }
         public TapeStrip Strip(int slot) { return strips[slot]; }
         public DepartmentState Floor(int floor) { return rooms[floor]; }
@@ -143,8 +168,21 @@ namespace OffDuty.Play
 
         internal ShowdownFrame(StaffKit[] crew, DepartmentState[] rooms, TapeStrip[] strips,
             PaperShot[] shots, int count, bool copy)
+            : this(crew, rooms, strips, shots, count, copy, BigEventKind.None, 0, 0, -1, default(Manager), HighlightKind.None, 0) { }
+
+        internal ShowdownFrame(StaffKit[] crew, DepartmentState[] rooms, TapeStrip[] strips,
+            PaperShot[] shots, int count, bool copy,
+            BigEventKind bigEvent, int eventAt, int eventUntil,
+            int directorFloor, Manager director, HighlightKind highlight, int highlightCount)
         {
             ShotCount = count;
+            BigEvent = bigEvent;
+            EventAt = eventAt;
+            EventUntil = eventUntil;
+            DirectorFloor = directorFloor;
+            Director = director;
+            Highlight = highlight;
+            HighlightCount = highlightCount;
             if (copy)
             {
                 this.crew = (StaffKit[])crew.Clone();

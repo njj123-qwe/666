@@ -1,0 +1,275 @@
+using System;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using OffDuty.Rules;
+
+namespace OffDuty.Play
+{
+    public struct GloveSkin
+    {
+        public readonly string Name;
+        public readonly int Cost, Primary, Secondary, Cuff;
+
+        public GloveSkin(string name, int cost, int primary, int secondary, int cuff)
+        {
+            Name = name;
+            Cost = cost;
+            Primary = primary;
+            Secondary = secondary;
+            Cuff = cuff;
+        }
+    }
+
+    public struct BonusTitle
+    {
+        public readonly string Name;
+        public readonly int Cost;
+
+        public BonusTitle(string name, int cost)
+        {
+            Name = name;
+            Cost = cost;
+        }
+    }
+
+    // Durable out-of-round progression (lifetime coins, glove skins, bonus titles,
+    // 9-floor exploration and combo discovery). Stored separately from StampBook
+    // so existing 30-stamp albums remain 100% compatible.
+    public sealed class CareerBook
+    {
+        private const string Leaf = "career-v1.txt";
+        public static readonly GloveSkin[] Skins = {
+            new GloveSkin("经典工装橙", 0,   0xf48c32, 0xc75c18, 0x266f73),
+            new GloveSkin("摸鱼薄荷绿", 220, 0x3ecaa8, 0x1d8a74, 0x1e3852),
+            new GloveSkin("黄金总监金", 450, 0xffcd46, 0xc98218, 0x2b2148),
+            new GloveSkin("赛博霓虹紫", 360, 0xc95bff, 0x6f26b8, 0x132c4f),
+            new GloveSkin("车手碳纤黑", 320, 0x3f4756, 0xe84838, 0x1b202b),
+            new GloveSkin("停机坪迷彩", 520, 0x6da652, 0x3f6435, 0x4b4236)
+        };
+        public static readonly BonusTitle[] Titles = {
+            new BonusTitle("批假大师", 180),
+            new BonusTitle("地下漂移王", 260),
+            new BonusTitle("中庭速降侠", 280),
+            new BonusTitle("改装狂人", 320),
+            new BonusTitle("总监克星", 420),
+            new BonusTitle("反加班传奇", 600)
+        };
+
+        private readonly PlayerFiles files;
+        public int LifetimeCoins { get; private set; }
+        public int SpentCoins { get; private set; }
+        public int AvailableCoins { get { return Math.Max(0, LifetimeCoins - SpentCoins); } }
+        public int TotalDelivered { get; private set; }
+        public int TotalApprovals { get; private set; }
+        public int TotalDirectors { get; private set; }
+        public int UnlockedSkinsMask { get; private set; }
+        public int EquippedSkin { get; private set; }
+        public int UnlockedTitlesMask { get; private set; }
+        public int EquippedTitle { get; private set; }
+        public int VisitedFloorsMask { get; private set; }
+        public int DiscoveredModsMask { get; private set; }
+        public bool Unsaved { get; private set; }
+
+        internal CareerBook(PlayerFiles files)
+        {
+            this.files = files;
+            ResetDefaults();
+            Load();
+        }
+
+        private void ResetDefaults()
+        {
+            LifetimeCoins = SpentCoins = TotalDelivered = TotalApprovals = TotalDirectors = 0;
+            UnlockedSkinsMask = 1;
+            EquippedSkin = 0;
+            UnlockedTitlesMask = 0;
+            EquippedTitle = -1;
+            VisitedFloorsMask = 0;
+            DiscoveredModsMask = 0;
+        }
+
+        public static int FloorBit(int floorNumber)
+        {
+            var list = TowerFloor.Numbers;
+            for (int i = 0; i < list.Count; ++i)
+                if (list[i] == floorNumber) return i;
+            return -1;
+        }
+
+        public GloveSkin ActiveSkin()
+        {
+            return Skins[EquippedSkin >= 0 && EquippedSkin < Skins.Length ? EquippedSkin : 0];
+        }
+
+        public string ActiveTitleOrNull()
+        {
+            if (EquippedTitle >= 0 && EquippedTitle < Titles.Length && (UnlockedTitlesMask & (1 << EquippedTitle)) != 0)
+                return Titles[EquippedTitle].Name;
+            return null;
+        }
+
+        public int VisitedFloorCount() { return PopCount(VisitedFloorsMask & ((1 << TowerFloor.Numbers.Count) - 1)); }
+        public int DiscoveredModCount() { return PopCount(DiscoveredModsMask & 15); }
+
+        private static int PopCount(int bits)
+        {
+            int n = 0;
+            for (; bits != 0; bits &= bits - 1) ++n;
+            return n;
+        }
+
+        public bool RecordRun(int earnedCoins, int delivered, int approvals, int directorsDown, int visitedFloorNumbersMask, int modsMask)
+        {
+            if (earnedCoins < 0) earnedCoins = 0;
+            if (delivered < 0) delivered = 0;
+            if (approvals < 0) approvals = 0;
+            if (directorsDown < 0) directorsDown = 0;
+            int validFloors = (1 << TowerFloor.Numbers.Count) - 1;
+            int beforeL = LifetimeCoins, beforeD = TotalDelivered, beforeA = TotalApprovals,
+                beforeDir = TotalDirectors, beforeF = VisitedFloorsMask, beforeM = DiscoveredModsMask;
+            LifetimeCoins = Math.Min(9999999, LifetimeCoins + earnedCoins);
+            TotalDelivered = Math.Min(999999, TotalDelivered + delivered);
+            TotalApprovals = Math.Min(999999, TotalApprovals + approvals);
+            TotalDirectors = Math.Min(999999, TotalDirectors + directorsDown);
+            VisitedFloorsMask |= visitedFloorNumbersMask & validFloors;
+            DiscoveredModsMask |= modsMask & 15;
+            if (LifetimeCoins == beforeL && TotalDelivered == beforeD && TotalApprovals == beforeA &&
+                TotalDirectors == beforeDir && VisitedFloorsMask == beforeF && DiscoveredModsMask == beforeM)
+                return true;
+            return Save();
+        }
+
+        public bool BuyOrEquipSkin(int index)
+        {
+            if (index < 0 || index >= Skins.Length) return false;
+            int bit = 1 << index;
+            if ((UnlockedSkinsMask & bit) == 0)
+            {
+                int cost = Skins[index].Cost;
+                if (AvailableCoins < cost) return false;
+                SpentCoins += cost;
+                UnlockedSkinsMask |= bit;
+            }
+            EquippedSkin = index;
+            return Save();
+        }
+
+        public bool BuyOrEquipTitle(int index)
+        {
+            if (index == -1)
+            {
+                EquippedTitle = -1;
+                return Save();
+            }
+            if (index < 0 || index >= Titles.Length) return false;
+            int bit = 1 << index;
+            if ((UnlockedTitlesMask & bit) == 0)
+            {
+                int cost = Titles[index].Cost;
+                if (AvailableCoins < cost) return false;
+                SpentCoins += cost;
+                UnlockedTitlesMask |= bit;
+            }
+            EquippedTitle = EquippedTitle == index ? -1 : index;
+            return Save();
+        }
+
+        private void Load()
+        {
+            FileRead status;
+            string text = files.Read(Leaf, out status);
+            if (status == FileRead.Valid && TryDecode(text)) { Unsaved = false; return; }
+            if (status == FileRead.Missing) { Unsaved = false; return; }
+            if (status == FileRead.Damaged || status == FileRead.Valid)
+            {
+                FileRead bakStatus;
+                string bak = files.ReadBackup(Leaf, out bakStatus);
+                if (bakStatus == FileRead.Valid && TryDecode(bak)) { Unsaved = false; return; }
+                ResetDefaults();
+                Unsaved = true;
+                return;
+            }
+            Unsaved = true;
+        }
+
+        public bool Save()
+        {
+            FileRead status;
+            string existing = files.Read(Leaf, out status);
+            if (status == FileRead.Unavailable) { Unsaved = true; return false; }
+            if (status == FileRead.Damaged || (status == FileRead.Valid && !IsValid(existing)))
+                files.Quarantine(Leaf);
+            bool ok = files.Write(Leaf, Encode());
+            Unsaved = !ok;
+            return ok;
+        }
+
+        private string Encode()
+        {
+            string body = string.Format(CultureInfo.InvariantCulture,
+                "career1|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}|{10}",
+                LifetimeCoins, SpentCoins, TotalDelivered, TotalApprovals, TotalDirectors,
+                UnlockedSkinsMask, EquippedSkin, UnlockedTitlesMask, EquippedTitle,
+                VisitedFloorsMask, DiscoveredModsMask);
+            return body + "|" + Hash(body) + "\n";
+        }
+
+        private static bool IsValid(string text)
+        {
+            int a, b, c, d, e, f, g, h, i, j, k;
+            return Parse(text, out a, out b, out c, out d, out e, out f, out g, out h, out i, out j, out k);
+        }
+
+        private bool TryDecode(string text)
+        {
+            int life, spent, del, app, dir, skins, eqSkin, titles, eqTitle, floors, mods;
+            if (!Parse(text, out life, out spent, out del, out app, out dir,
+                out skins, out eqSkin, out titles, out eqTitle, out floors, out mods)) return false;
+            LifetimeCoins = life;
+            SpentCoins = spent;
+            TotalDelivered = del;
+            TotalApprovals = app;
+            TotalDirectors = dir;
+            UnlockedSkinsMask = skins | 1;
+            EquippedSkin = eqSkin;
+            UnlockedTitlesMask = titles;
+            EquippedTitle = eqTitle;
+            VisitedFloorsMask = floors;
+            DiscoveredModsMask = mods;
+            return true;
+        }
+
+        private static bool Parse(string text, out int life, out int spent, out int del, out int app, out int dir,
+            out int skins, out int eqSkin, out int titles, out int eqTitle, out int floors, out int mods)
+        {
+            life = spent = del = app = dir = skins = eqSkin = titles = eqTitle = floors = mods = 0;
+            if (string.IsNullOrEmpty(text)) return false;
+            string trimmed = text.Trim();
+            string[] parts = trimmed.Split('|');
+            if (parts.Length != 13 || parts[0] != "career1" || parts[12].Length != 64) return false;
+            string body = string.Join("|", parts, 0, 12);
+            if (!string.Equals(Hash(body), parts[12], StringComparison.Ordinal)) return false;
+            var inv = CultureInfo.InvariantCulture;
+            if (!int.TryParse(parts[1], NumberStyles.Integer, inv, out life) || life < 0 ||
+                !int.TryParse(parts[2], NumberStyles.Integer, inv, out spent) || spent < 0 || spent > life ||
+                !int.TryParse(parts[3], NumberStyles.Integer, inv, out del) || del < 0 ||
+                !int.TryParse(parts[4], NumberStyles.Integer, inv, out app) || app < 0 ||
+                !int.TryParse(parts[5], NumberStyles.Integer, inv, out dir) || dir < 0 ||
+                !int.TryParse(parts[6], NumberStyles.Integer, inv, out skins) || skins < 0 ||
+                !int.TryParse(parts[7], NumberStyles.Integer, inv, out eqSkin) || eqSkin < 0 || eqSkin >= Skins.Length ||
+                !int.TryParse(parts[8], NumberStyles.Integer, inv, out titles) || titles < 0 ||
+                !int.TryParse(parts[9], NumberStyles.Integer, inv, out eqTitle) || eqTitle < -1 || eqTitle >= Titles.Length ||
+                !int.TryParse(parts[10], NumberStyles.Integer, inv, out floors) || floors < 0 ||
+                !int.TryParse(parts[11], NumberStyles.Integer, inv, out mods) || mods < 0)
+                return false;
+            return true;
+        }
+
+        private static string Hash(string body)
+        {
+            using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(body))).Replace("-", "");
+        }
+    }
+}

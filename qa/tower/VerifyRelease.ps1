@@ -15,10 +15,10 @@ Write-Output "RUN $run"
 function Assert-TowerPackage([string] $Path) {
     $exe = Join-Path $Path 'OffDuty.exe'
     $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-    if ($version.FileVersion -cne '0.5.0.0' -or $version.ProductVersion -cne '0.5.0-preview' -or
+    if ($version.FileVersion -cne '0.9.0.0' -or $version.ProductVersion -cne '0.9.0-preview' -or
         $version.ProductName -cne '下班了，捞人！' -or -not $version.FileDescription.Contains('四层公司') -or
-        [Reflection.AssemblyName]::GetAssemblyName($exe).Version.ToString() -cne '0.5.0.0') {
-        throw "Expected 四层公司 0.5.0-preview. Found $($version.ProductVersion)"
+        [Reflection.AssemblyName]::GetAssemblyName($exe).Version.ToString() -cne '0.9.0.0') {
+        throw "Expected 四层公司 0.9.0-preview. Found $($version.ProductVersion)"
     }
     & $check -Folder $Path -Tower
 }
@@ -85,7 +85,7 @@ if (-not (Test-Path -LiteralPath $legacy)) {
     & (Join-Path $root 'tools/Build-Desktop.ps1') -ShiftTrial -Output $legacy
 }
 Copy-Item -LiteralPath (Join-Path $legacy 'OffDuty.exe') -Destination $wrong
-Assert-Rejected $wrong 'Expected 四层公司 0.5.0-preview'
+Assert-Rejected $wrong 'Expected 四层公司 0.9.0-preview'
 [IO.File]::WriteAllBytes((Join-Path $bad 'Data/shifts.csv'), [byte[]](0xff,0x80))
 Assert-Rejected $bad 'Shipped resource differs from source Data/shifts.csv'
 
@@ -118,4 +118,4 @@ finally {
 }
 Assert-IdenticalFiles $Folder
 Assert-IdenticalFiles $unpacked
-Write-Output "PASS 四层公司 0.5.0-preview $frames"
+Write-Output "PASS 四层公司 0.9.0-preview $frames"

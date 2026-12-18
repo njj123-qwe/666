@@ -103,7 +103,8 @@ namespace OffDuty.Play
             room.FeatureAt = now;
             for (int i = 0; i < kits.Length; ++i)
                 if (On(i, floor)) Tell(i, notice);
-            if (slot >= 0) Gain(slot, 11 + StampBook.Department(room.Number));
+            int deptIndex = StampBook.Department(room.Number);
+            if (slot >= 0 && deptIndex >= 0) Gain(slot, 11 + deptIndex);
         }
 
         private static void Doze(ref Manager foe, int until)

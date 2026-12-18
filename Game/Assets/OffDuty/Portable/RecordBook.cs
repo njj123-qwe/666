@@ -19,8 +19,8 @@ namespace OffDuty.Play
 
     public sealed class RecordBook
     {
-        // v0.3 and v0.4 have different layouts, generation and input rules.
-        private const string TripFile = "last-tower-trip-05.txt";
+        // v0.9 adds 3 departments, vending economy, combos, big events and KPI director.
+        private const string TripFile = "last-tower-trip-09.txt";
         private readonly PlayerFiles files;
         internal RecordBook(PlayerFiles files) { this.files = files; }
 

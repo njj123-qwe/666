@@ -10,8 +10,8 @@ $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
 # A new build and VerifyRelease both explicitly request the tower edition.
 if ($ShiftTrial -and $Tower) { throw 'Select exactly one package type' }
 $classic = -not $Tower -and -not $ShiftTrial -and $version.ProductVersion -ceq '0.2.0-preview'
-$product = if ($ShiftTrial) { '0.2.0-test1' } elseif ($classic) { '0.2.0-preview' } else { '0.5.0-preview' }
-$number = if ($ShiftTrial -or $classic) { '0.2.0.0' } else { '0.5.0.0' }
+$product = if ($ShiftTrial) { '0.2.0-test1' } elseif ($classic) { '0.2.0-preview' } else { '0.9.0-preview' }
+$number = if ($ShiftTrial -or $classic) { '0.2.0.0' } else { '0.9.0.0' }
 if ($version.ProductName -cne '下班了，捞人！' -or $version.FileVersion -cne $number -or
     $version.ProductVersion -cne $product -or
     [Reflection.AssemblyName]::GetAssemblyName($exe).Version.ToString() -cne $number) {

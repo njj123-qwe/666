@@ -11,7 +11,7 @@ namespace OffDuty.Rules.Tests
     {
         private static readonly string Csv = File.ReadAllText("../../Rules/Content/shifts.csv");
         private static readonly Roster Shifts = Roster.Parse(Csv);
-        private const string Example = "0.5|2|K|T|ABCD|0300F10811S01201B13810S0|0011223313";
+        private const string Example = "0.9|2|K|T|ABCD|0300F10811S01201B13810S0|0011223313";
 
         public static void Run()
         {
@@ -21,6 +21,7 @@ namespace OffDuty.Rules.Tests
             PlanOwnsBothCollections();
             SyncRootCannotRewriteARecordedPlan();
             BrokenRosterAllowsOnlyClassicSoloPractice();
+            FreeExplorePlanHasAllNineFloors();
         }
 
         private static void AllTripsAndSeatsVaryAcrossRefills()
@@ -38,11 +39,11 @@ namespace OffDuty.Rules.Tests
             string lastEvent = "", lastGear = "", olderGear = "";
             int[] previous = null;
             int doubles = 0;
-            for (int i = 0; i < 36000; ++i)
+            for (int i = 0; i < 45000; ++i)
             {
                 int players = 1 + i % 4;
                 Shift shift = deck.Draw(players);
-                Check.Eq("0.5", shift.Revision);
+                Check.Eq("0.9", shift.Revision);
                 Check.Eq(players, shift.Players);
                 var plan = shift.Tower;
                 var floors = plan.Floors.Select(f => f.Number).ToArray();
@@ -61,8 +62,8 @@ namespace OffDuty.Rules.Tests
                 trips[route] = count + 1;
                 foreach (var floor in plan.Floors)
                 {
-                    Check.Eq(true, new[] { 3, 8, 12, 16, 23, 38 }.Contains(floor.Number));
-                    var main = floor.Number < 12 ? ToyKind.Belt : floor.Number < 23 ? ToyKind.Sofa : ToyKind.Fan;
+                    Check.Eq(true, new[] { 1, 3, 8, 12, 16, 23, 28, 38, 50 }.Contains(floor.Number));
+                    var main = TowerFloor.MainFor(floor.Number);
                     Check.Eq(main, floor.MainKind);
                     Check.Eq(true, floor.MainKind != floor.SecondKind);
                     Check.Eq(true, floor.SecondKind == ToyKind.Belt || floor.SecondKind == ToyKind.Sofa ||
@@ -108,16 +109,16 @@ namespace OffDuty.Rules.Tests
                 combinations.Add(names + shift.Hazard + shift.Gear);
             }
 
-            Check.Eq(360, trips.Count);
-            Check.Eq(6, firsts.Count);
+            Check.Eq(3024, trips.Count);
+            Check.Eq(9, firsts.Count);
             Check.Eq(5, absences.Count);
             Check.Eq(5, nearest.Count, "every colleague can be nearest");
-            Check.Eq(96, layouts.Count, "both layouts, both variants and both secondary kinds per floor");
-            Check.Eq(42, stations.Count, "all seven stations in every department");
+            Check.Eq(144, layouts.Count, "both layouts, both variants and both secondary kinds per floor");
+            Check.Eq(63, stations.Count, "all seven stations in every department");
             Check.Eq(720, combinations.Count, "all ordered named groups with all hazards and gears");
             Check.Eq(true, doubles > 0, "gears may repeat twice");
-            Console.WriteLine("36000 draws, {0} routes ({1}..{2} each), {3} starts, {4} nearest, {5} away, " +
-                "7200 holiday bags, 12000 event bags, {6} floor setups, {7} stations",
+            Console.WriteLine("45000 draws, {0} routes ({1}..{2} each), {3} starts, {4} nearest, {5} away, " +
+                "9000 holiday bags, 15000 event bags, {6} floor setups, {7} stations",
                 trips.Count, trips.Values.Min(), trips.Values.Max(), firsts.Count, nearest.Count,
                 absences.Count, layouts.Count, stations.Count);
         }
@@ -185,7 +186,7 @@ namespace OffDuty.Rules.Tests
                 valid.Replace("ABCD", "ABCE"), classic.Draw(1).Ticket };
             foreach (string t in bad) Reject<FormatException>(() => deck.Restore(t));
             string[] impossible = {
-                Example.Replace("0.5", "0.3"), Example.Replace("|2|", "|02|"), Example.Replace("|2|", "|5|"),
+                Example.Replace("0.9", "0.5"), Example.Replace("|2|", "|02|"), Example.Replace("|2|", "|5|"),
                 Example.Replace("|2|", "|1|"), Example.Replace("|K|", "|X|"), Example.Replace("|T|", "|M2|"),
                 Example.Replace("ABCD", "ABXD"), Example.Replace("ABCD", "ABBD"), Example.Replace("ABCD", "ABC"),
                 Example.Replace("0300", "9900"), Example.Replace("0811", "0311"), Example.Replace("0300", "0320"),
@@ -272,6 +273,36 @@ namespace OffDuty.Rules.Tests
             var fallback = Deck.ForTower(alternate, 12);
             Check.Eq(true, fallback.Draw(1).Practice);
             Reject<InvalidOperationException>(() => fallback.Draw(2));
+        }
+
+        private static void FreeExplorePlanHasAllNineFloors()
+        {
+            var explore = TowerPlan.FreeExplore();
+            Check.Eq(true, explore.Practice && explore.Explore && !explore.Recordable);
+            Check.Eq(9, explore.Tower.FloorCount);
+            Check.Eq(9, explore.Tower.Floors.Select(f => f.Number).Distinct().Count());
+            Check.Eq(1, explore.Tower.Floors[0].Number);
+            Check.Eq(28, explore.Tower.Floors[1].Number);
+            Check.Eq(50, explore.Tower.Floors[2].Number);
+            var round = new Round(explore, 1, new[] {
+                new SpawnPoint(10, 12, 0), new SpawnPoint(10, 12, 1),
+                new SpawnPoint(10, 12, 2), new SpawnPoint(10, 12, 3)
+            });
+            // Free-explore mode must never time out even past 180s.
+            var passengers = new[] {
+                new PassengerSample("A", 10, 12, 0, false, 0),
+                new PassengerSample("B", 10, 12, 0, false, 1),
+                new PassengerSample("C", 10, 12, 0, false, 2),
+                new PassengerSample("D", 10, 12, 0, false, 3)
+            };
+            for (int tick = 1; tick <= Quota.For(1).LimitTicks + 50; ++tick)
+            {
+                var frame = new Frame(1, tick) { PlayerFloors = new[] { 0 } };
+                frame.Inputs.Add(new RoundInput(0));
+                frame.Passengers.AddRange(passengers);
+                round.Step(frame);
+            }
+            Check.Eq(false, round.Current.Finished, "Free explore must not time out");
         }
 
         private static void Reject<T>(Action action) where T : Exception
