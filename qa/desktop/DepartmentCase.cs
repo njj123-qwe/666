@@ -160,15 +160,15 @@ namespace OffDuty.Desktop.Tests
             PlanPoint from,to;
             switch(map.Number)
             {
-                case 1: from=new PlanPoint(1.5,5); to=new PlanPoint(1.5,19); break;
+                case 1: from=new PlanPoint(-3.5,13); to=new PlanPoint(2.5,13); break;
                 case 3: from=new PlanPoint(-4,13.5); to=new PlanPoint(12,13.5); break;
                 case 8: from=new PlanPoint(1.5,5); to=new PlanPoint(1.5,19); break;
                 case 12: from=new PlanPoint(3,17.5); to=new PlanPoint(3,26); break;
                 case 16: from=new PlanPoint(2,2); to=new PlanPoint(2,10); break;
                 case 23: from=new PlanPoint(-4,6); to=new PlanPoint(3.5,6); break;
-                case 28: from=new PlanPoint(2,2); to=new PlanPoint(2,10); break;
+                case 28: from=new PlanPoint(0.6,17.5); to=new PlanPoint(0.6,25.5); break;
                 case 38: from=new PlanPoint(21,13.5); to=new PlanPoint(28,13.5); break;
-                case 50: from=new PlanPoint(21,13.5); to=new PlanPoint(28,13.5); break;
+                case 50: from=new PlanPoint(-4,11); to=new PlanPoint(2.5,11); break;
                 default: throw new InvalidOperationException("Unknown floor");
             }
             double r=OfficeLayout.CartRadius;
@@ -357,8 +357,8 @@ namespace OffDuty.Desktop.Tests
             private int BackOfDepartment()
             {
                 var b=map.Blocks.First(block=>map.Number==3?block.Kind==BlockKind.Bench:
-                    map.Number==12||map.Number==16||map.Number==28?block.Kind==BlockKind.Stage:block.Kind==BlockKind.Partition);
-                double yaw=map.Number==23?-Math.PI*.5:(map.Number==38||map.Number==50)?Math.PI*.5:(map.Number==8||map.Number==1)?0:Math.PI;
+                    map.Number==12||map.Number==16?block.Kind==BlockKind.Stage:block.Kind==BlockKind.Partition);
+                double yaw=map.Number==23?-Math.PI*.5:(map.Number==1||map.Number==38||map.Number==50)?Math.PI*.5:map.Number==8?0:Math.PI;
                 var eye=V3.At(b.Center,1.55)+new V3(-Math.Sin(yaw),0,Math.Cos(yaw))*3.65;
                 var view=new View(eye,yaw,0,85);
                 // Look for the lighting and overhead geometry of the dining

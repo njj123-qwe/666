@@ -45,7 +45,7 @@ namespace OffDuty.Play.Tests
         private static void BlindDoorBytesAreIndependentOfTheDraw()
         {
             var content = Session.ForTower(Csv);
-            byte[] greeting = Encoding.ASCII.GetBytes("\u0045\u0001\u00060.5" + content.ContentHash);
+            byte[] greeting = Wire.Greeting(content);
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
             try
@@ -85,7 +85,7 @@ namespace OffDuty.Play.Tests
             }
             Check.Eq(3, events.Distinct().Count());
             Check.Eq(true, names.Distinct().Count() > 1);
-            foreach (byte version in new byte[] { 1, 2, 3, 4, 5, 7 })
+            foreach (byte version in new byte[] { 1, 2, 3, 4, 5, 6, 8 })
             using (var host = LanHost.Listen(content, IPAddress.Loopback, 0))
             using (var wire = new TcpClient())
             {
@@ -201,8 +201,8 @@ namespace OffDuty.Play.Tests
             Check.Eq(Roster.TowerRevision, tower.Revision);
             Check.Eq(false, tower.ContentHash == classic.ContentHash);
             var greeting = Wire.Greeting(tower);
-            Check.Eq((byte)6, greeting[2]);
-            Check.Eq(70, greeting.Length);
+            Check.Eq(Wire.TowerProtocol, greeting[2]);
+            Check.Eq(Wire.FrameHeaderBytes + Wire.TowerHelloFixedBytes + tower.Revision.Length, greeting.Length);
             var old = greeting.Skip(1).ToArray();
             old[1] = 3;
             Check.Eq(false, Wire.Admit(tower, old));
@@ -534,14 +534,18 @@ namespace OffDuty.Play.Tests
             Check.Eq(false, Wire.ReadControls(data.Take(data.Length - 1).ToArray(), 1, out got, true));
             Check.Eq(false, Wire.ReadControls(data.Concat(new byte[] { 2 }).ToArray(), 1, out got, true));
             data[data.Length - 1] = 32;
-            Check.Eq(false, Wire.ReadControls(data, 1, out got, true), "reserved buttons");
+            Check.Eq(true, Wire.ReadControls(data, 1, out got, true), "Shop1 bit is valid in v7");
+            Check.Eq(KitKeys.Shop1, got.Kit);
+            data[data.Length - 3] = 0xff;
+            data[data.Length - 2] = 0xff;
+            Check.Eq(false, Wire.ReadControls(data, 1, out got, true), "out-of-range viewTick rejected");
             command.Forward = double.NaN;
             Check.Eq(false, Wire.ReadControls(Wire.Controls(command, true, 44).Skip(1).ToArray(), 2, out got, true));
         }
 
         private static void ConfirmedToyStoriesOutliveTheShortHistory()
         {
-            foreach (int seed in new[] { 14, 17 })
+            foreach (int seed in new[] { 177, 13 })
             {
                 var session = new LocalSession(Deck.ForTower(Roster.Parse(Csv), seed));
                 session.Open();
@@ -549,8 +553,8 @@ namespace OffDuty.Play.Tests
                 route.Walk(12, 12);
                 route.Grab(new PlanPoint(10, 12));
                 route.Face(0);
-                route.Walk(12, seed == 14 ? 17.5 : 19.1);
-                if (seed == 14)
+                route.Walk(12, seed == 177 ? 17.5 : 19.1);
+                if (seed == 177)
                 {
                     route.Face(Math.PI / 2);
                     route.Walk(route.Sim.Layout.For(0).Toys[0].Center.X - 1.72, 17.5);
@@ -577,9 +581,9 @@ namespace OffDuty.Play.Tests
                 }
                 Check.Eq(0, frame.Effects.Tower.Feedback.Count);
                 Check.Eq(100, frame.State.Points);
-                Check.Eq(seed == 14 ? "Launch,Belt,Sofa,Relay,BounceStamp" : "Launch,Fan,WindStamp",
+                Check.Eq(seed == 177 ? "Launch,Belt,Sofa,Relay,BounceStamp" : "Launch,Fan,WindStamp",
                     string.Join(",", cues));
-                Check.Eq(true, frame.State.Story.Contains(seed == 14 ? "沙发" : "顺风"));
+                Check.Eq(true, frame.State.Story.Contains(seed == 177 ? "沙发" : "顺风"));
                 Console.WriteLine("Toy replay {0}, delivered=1, unique feedback {1}", seed, string.Join(",", cues));
             }
         }

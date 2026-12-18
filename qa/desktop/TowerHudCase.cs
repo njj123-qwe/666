@@ -194,7 +194,7 @@ namespace OffDuty.Desktop.Tests
         private static void RecordRepair(OfficeWindow window,GameScreen screen,OfficeAssets assets)
         {
             string path=Path.GetFullPath("D10-repair");
-            using(var fresh=TowerKeysCase.Make(assets,9795,path))
+            using(var fresh=TowerKeysCase.Make(assets,10815,path))
             using(var saved=FinishSolo(window,screen,fresh,"first-result"))
             {
                 Check.That(!fresh.SaveFailed && fresh.Best.HighScore==300,"New profile failed");
@@ -203,7 +203,7 @@ namespace OffDuty.Desktop.Tests
                 string a=File.ReadAllText(score),b=File.ReadAllText(ticket);
                 File.WriteAllBytes(score,new byte[]{255,254,175});
                 File.WriteAllText(ticket,b+"!");
-                using(var fixedGame=TowerKeysCase.Make(assets,9795,path))
+                using(var fixedGame=TowerKeysCase.Make(assets,10815,path))
                 using(var repaired=FinishSolo(window,screen,fixedGame,"repaired"))
                 {
                     int changed=0;
@@ -217,7 +217,7 @@ namespace OffDuty.Desktop.Tests
                 var beforeLock=Directory.GetFiles(path).OrderBy(n=>n,StringComparer.Ordinal).ToArray();
                 using(File.Open(ticket,FileMode.Open,FileAccess.Read,FileShare.None))
                 using(File.Open(score,FileMode.Open,FileAccess.Read,FileShare.None))
-                using(var blocked=TowerKeysCase.Make(assets,9795,path))
+                using(var blocked=TowerKeysCase.Make(assets,10815,path))
                 using(var locked=FinishSolo(window,screen,blocked,"locked"))
                     Check.That(blocked.SaveFailed && blocked.TicketFailed && blocked.ScoreFailed,
                         "A locked folder was described as a new record");

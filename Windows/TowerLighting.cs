@@ -237,7 +237,8 @@ namespace OffDuty.Desktop
                     if (number==1)
                     {
                         // Cool subterranean concrete with warm sodium-amber pools and cyan charge glow.
-                        double charge=Spill((x-12)/2.6,(z-13.8)/2.6);
+                        var pad=map.Annex.Feature(0);
+                        double charge=Spill((x-pad.X)/2.6,(z-pad.Y)/2.6);
                         double lamp=Spill(((x+24)%8-4)/2.2,((z)%8-4)/2.2);
                         r=(int)(r*(1-.14*fade)+26*lamp*fade-14*charge*fade);
                         g=(int)(g*(1-.09*fade)+14*lamp*fade+22*charge*fade);

@@ -285,7 +285,7 @@ namespace OffDuty.Desktop.Tests
             Action<TowerFilm> capture=null, bool quiet=false, bool vote=false, Controls[][] replay=null)
         {
             Directory.CreateDirectory(folder);
-            int seed=duo?91631:1603;
+            int seed=duo?7005986:1603;
             using (var party=new TowerParty(assets,duo?2:1,seed,Path.Combine(folder,"profiles")))
             {
                 var film=new TowerFilm(party,folder,capture,quiet,vote);
@@ -326,6 +326,7 @@ namespace OffDuty.Desktop.Tests
             var pilots=Enumerable.Range(0,Input.Length).Select(i=>new TourPilot(Party,i)).ToArray();
             var routes=pilots.Select((pilot,i)=>(Duo?pilot.Pair(vote):pilot.Solo()).GetEnumerator()).ToArray();
             int[] floors=new int[Input.Length];
+            int[] prevRide=new int[Input.Length];
             int vetoes=0;
             while (!State.Finished)
             {
@@ -343,13 +344,14 @@ namespace OffDuty.Desktop.Tests
                     Input[i].Send(Party.Players[i]);
                 }
                 var before=State;
+                for (int i=0;i<Input.Length;++i) prevRide[i]=sim.Player(i).RideTicks;
                 Party.Step();
                 Check.That(State.Tick==step+1,"Missed step in the film");
                 var tags=new List<string>();
                 if (State.Incident.StartTick==State.Tick) tags.Add("incident-"+State.Incident.Hazard);
                 for (int i=0;i<Input.Length;++i)
                 {
-                    if (sim.Player(i).RideTicks==34) { ++rides; tags.Add("F"+i); }
+                    if (prevRide[i]==0 && sim.Player(i).RideTicks>0) { ++rides; tags.Add("F"+i); }
                     if (sim.Player(i).Floor!=floors[i])
                     {
                         floors[i]=sim.Player(i).Floor;

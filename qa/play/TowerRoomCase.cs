@@ -108,7 +108,7 @@ namespace OffDuty.Play.Tests
             internal Team(int count, bool lag)
             {
                 var content = Session.ForTower(Csv);
-                var local = new LocalSession(Deck.ForTower(Roster.Parse(Csv), 6318));
+                var local = new LocalSession(Deck.ForTower(Roster.Parse(Csv), 8428));
                 Player = new LanRoom[count];
                 pipes = new DelayPipe[count];
                 try
