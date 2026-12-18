@@ -81,14 +81,16 @@ namespace OffDuty.Desktop
             m.Tile(p.X,.006,32.1,10.48,6.99,0x304355);
             m.Tile(p.X,.007,32.05,9.98,6.63,0x176563);
             m.Tile(p.X,.009,32.05,9.77,6.45,0x2d4556);
+            int[] campusCols={0x4285f4,0xea4335,0xfbbc05,0x34a853};
             for(int s=-1;s<=1;s+=2)
             {
-                m.Tile(p.X+2.06*s,.011,31.9,.044,6.7,0x40b8a0);
+                m.Tile(p.X+2.06*s,.011,31.9,.044,6.7,0x34a853);
                 var sign=door.Place(s*3.48,2.32,-6.85);
-                sign.Box(0,0,0,1.98,.78,.072,0x142634);
-                sign.Panel(0,0,.04,1.86,.68,0x0c1e2b,0x173142);
-                sign.Panel(0,.30,.043,1.84,.055,color);
-                sign.Panel(0,-.30,.043,1.84,.035,0xffc749);
+                sign.Box(0,0,0,2.04,.82,.072,0xd8e3ea);
+                sign.Panel(0,0,.04,1.92,.72,0x142230,0x1c3144);
+                for(int c=0;c<4;++c)
+                    sign.Panel((-1.5+c)*.47,.315,.043,.45,.052,campusCols[c]);
+                sign.Panel(0,-.315,.043,1.88,.028,color);
             }
             var back=door.Place(0,2.341,-6.96);
             back.Box(0,0,0,4.299,.656,.137,Ink);

@@ -13,16 +13,16 @@ namespace OffDuty.Desktop
         internal const double Front=.80;
         private const double Pi=Math.PI;
         private static readonly DepartmentArt[] Directory={
-            new DepartmentArt(1,"地下停车场","限高两米二 · 漂移充电",0xe69e24,0x1e2c3a,0x58e9ff,0x556470),
-            new DepartmentArt(2,"地下物流仓库","叉车避让 · 双向传送带",0xe08420,0x1e2833,0x72f0ff,0x5b646d),
-            new DepartmentArt(3,"深夜食堂","最后一笼留给早班",0xf17729,0x972d1c,0xffad38,0xa8735b),
-            new DepartmentArt(8,"快递部","本人拒收",0xffbc22,0x1d344e,0xffca55,0x586884),
-            new DepartmentArt(12,"午休中心","请勿叫醒闹钟",0x7164bb,0x312554,0xffb584,0x524887),
-            new DepartmentArt(16,"大会场","最后再补充一点",0xac344c,0x601c35,0xffab5d,0x8c545c),
-            new DepartmentArt(23,"直播间","椅子，轮到你了",0xfc586a,0x872444,0xff8887,0xa25878),
-            new DepartmentArt(28,"公司中庭","跨层速降 · 禁止逆行",0x20a6b8,0x164152,0x9ef9ff,0x8ba8a8),
-            new DepartmentArt(38,"空中花园","全勤奖 · 小花",0x339369,0x145142,0xc0e365,0x54816e),
-            new DepartmentArt(50,"屋顶停机坪","准点起飞 · 谢绝加班",0xe86c2a,0x2a243d,0xffd75e,0x7a707c)
+            new DepartmentArt(1,"单车与电车库","园区彩车 · 漂移快充",0x4285f4,0x1a2c44,0x66c2ff,0x5f7080),
+            new DepartmentArt(2,"云数据中心","自动分拣 · 机柜阵列",0xe87d24,0x1d2938,0x72f0ff,0x636e7a),
+            new DepartmentArt(3,"免费微厨房","康普茶管够 · 留下来改需求",0xf27127,0x853016,0xffb347,0xb07c62),
+            new DepartmentArt(8,"IT 装备站","发周边卫衣 · 拒收工单",0xf5b400,0x1b3352,0xffe066,0x627791),
+            new DepartmentArt(12,"胶囊午休舱","EnergyPod · 请勿叫醒",0x7c68cc,0x2f2554,0xc4b5ff,0x665c94),
+            new DepartmentArt(16,"TGIF 全员厅","最后再过一页 OKR",0xea4335,0x631e2c,0xff9478,0x946268),
+            new DepartmentArt(23,"发布会直播棚","周五现场发版 Demo",0xf25574,0x7a213d,0xff99a8,0xa6627c),
+            new DepartmentArt(28,"玻璃滑梯中庭","标志性园区滑梯 · 速降",0x24a8bd,0x164152,0x9ef9ff,0x96b5b5),
+            new DepartmentArt(38,"加州屋顶花园","做完 Q4 再去晒太阳",0x34a853,0x16523a,0x8cf09e,0x5f8f74),
+            new DepartmentArt(50,"创始人停机坪","18:00 班车起飞 · 谢绝加班",0xe86c2a,0x29243d,0xffd75e,0x827885)
         };
 
         private DepartmentArt(int number,string name,string aside,int color,int ink,int light,int tileTone)

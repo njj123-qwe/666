@@ -217,19 +217,19 @@ namespace OffDuty.Desktop
             }
             Plaque(dest,map.BlueLift.Center.X+.225,1.732,.191,.32,0xeaffff,0,1.04);
             Plaque(Loc.T("BADGE","刷卡"),map.Delivery.MaxX+.097,1.251,3.182,.12,0xffefbd);
-            // Live Big Tech overhead corporate clock & floor anti-overtime slogan on the central lobby LED ticker.
+            // Live Silicon Valley Tech Campus overhead shuttle-clock & zone satire ticker.
             bool urgent=state!=null && state.Remaining<=30*Round.TicksPerSecond;
             string clock=state!=null ? Loc.CorporateClockShort(state.Remaining) : "17:57";
             string ticker=urgent
-                ? clock+" · "+Loc.T("OVERTIME LOCKDOWN!","即将锁死加班！")
+                ? clock+" · "+Loc.T("6PM SHUTTLE LOCKING!","18:00 园区班车即将封门！")
                 : Loc.T("FRI ","周五 ")+clock+" · "+Loc.FloorSlogan(map.Number);
-            int tickerTint=urgent ? 0xff7a66 : 0x9ef9ff;
-            Plaque(ticker,14.4,2.85,5.936,.19,tickerTint,0,2.52);
-            Plaque(ticker,14.4,2.85,5.792,.19,tickerTint,Math.PI,2.52);
-            // Flanking corporate satire posters on the south annex back wall (reusing AnnexTrim's framed sign boards).
+            int tickerTint=urgent ? 0xff7c6e : 0xffffff;
+            Plaque(ticker,14.4,2.85,5.936,.185,tickerTint,0,2.56);
+            Plaque(ticker,14.4,2.85,5.792,.185,tickerTint,Math.PI,2.56);
+            // Flanking Silicon Valley campus culture posters on the south annex back wall.
             double px=map.Annex.HiddenDoor.X, py=map.Annex.HiddenDoor.Y+6.79;
-            Plaque(Loc.T("DAYS WITHOUT OT: 0","准点下班天数：0"),px+3.48,2.32,py,.19,0xffe89e,Math.PI,1.72);
-            Plaque(Loc.T("CLOCK OUT BY 18:00","18:00 前刷卡逃生"),px-3.48,2.32,py,.19,0x99ffcf,Math.PI,1.72);
+            Plaque(Loc.T("FRI DEPLOY INCIDENTS: 0","周五发版事故天数：0"),px+3.48,2.32,py,.18,0xffe484,Math.PI,1.78);
+            Plaque(Loc.T("CATCH THE 6PM SHUTTLE!","赶上 18:00 园区班车！"),px-3.48,2.32,py,.18,0x85f7c2,Math.PI,1.78);
         }
 
         private void TowerFeedback(Snapshot state,OfficeEffects fx,int floor,bool reduced)

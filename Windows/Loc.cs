@@ -52,17 +52,17 @@ namespace OffDuty.Desktop
             if (!IsEn) return DepartmentArt.For(number).Name;
             switch (number)
             {
-                case 1: return "Parking";
-                case 2: return "Warehouse";
-                case 3: return "Canteen";
-                case 8: return "Mailroom";
-                case 12: return "Nap Lounge";
-                case 16: return "Town Hall";
-                case 23: return "Live Studio";
-                case 28: return "Sky Atrium";
-                case 38: return "Sky Garden";
-                case 50: return "Helipad";
-                default: return "Office";
+                case 1: return "Bike Garage";
+                case 2: return "Data Center";
+                case 3: return "Microkitchen";
+                case 8: return "TechStop";
+                case 12: return "Nap Pods";
+                case 16: return "TGIF Hall";
+                case 23: return "Keynote Lab";
+                case 28: return "Slide Atrium";
+                case 38: return "Roof Patio";
+                case 50: return "Founder Pad";
+                default: return "Campus";
             }
         }
 
@@ -77,16 +77,16 @@ namespace OffDuty.Desktop
             if (!IsEn) return DepartmentArt.For(number).Aside;
             switch (number)
             {
-                case 1: return "DRIFT & CHARGE";
-                case 2: return "FORKLIFT & BELTS";
-                case 3: return "NIGHT SNACK BAR";
-                case 8: return "RETURN TO SENDER";
-                case 12: return "DO NOT DISTURB";
-                case 16: return "ONE MORE SLIDE";
-                case 23: return "ON AIR · CHAIRS";
-                case 28: return "EXPRESS CHUTE";
-                case 38: return "ROOFTOP BREEZE";
-                case 50: return "NO OVERTIME";
+                case 1: return "G-BIKES & EV DRIFT";
+                case 2: return "BOTS & SERVER RACKS";
+                case 3: return "FREE KOMBUCHA · STAY LATE";
+                case 8: return "HOODIES & SWAG HUB";
+                case 12: return "ENERGYPODS · DO NOT DISTURB";
+                case 16: return "ONE MORE OKR SLIDE";
+                case 23: return "LIVE FRIDAY DEMO!";
+                case 28: return "FAMOUS OFFICE SLIDE";
+                case 38: return "TOUCH GRASS AFTER Q4";
+                case 50: return "CATCH THE 6PM CHOPPER";
                 default: return "OFF DUTY";
             }
         }
@@ -95,23 +95,23 @@ namespace OffDuty.Desktop
         {
             if (!IsEn)
             {
-                return number == 1 ? "车库值班室" : number == 2 ? "叉车总控室" : number == 3 ? "后厨储藏间" : number == 8 ? "退件仓库" :
-                    number == 12 ? "枕头备品间" : number == 16 ? "资料室" : number == 23 ? "器材间" :
-                    number == 28 ? "中庭VIP金库" : number == 38 ? "花房工具间" : number == 50 ? "总裁保险柜" : "暗室";
+                return number == 1 ? "彩车维修间" : number == 2 ? "核心机房室" : number == 3 ? "特调咖啡仓" : number == 8 ? "限量周边库" :
+                    number == 12 ? "解压胶囊间" : number == 16 ? "董事会密室" : number == 23 ? "新品原型库" :
+                    number == 28 ? "中庭玻璃金库" : number == 38 ? "屋顶温室房" : number == 50 ? "创始人金库" : "秘密房间";
             }
             switch (number)
             {
-                case 1: return "GARAGE BOOTH";
-                case 2: return "FREIGHT CONTROL";
-                case 3: return "PANTRY VAULT";
-                case 8: return "LOST PARCELS";
-                case 12: return "PILLOW CLOSET";
-                case 16: return "ARCHIVE VAULT";
-                case 23: return "PROP ROOM";
-                case 28: return "VIP ATRIUM SAFE";
-                case 38: return "GARDEN SHED";
-                case 50: return "CEO SAFE";
-                default: return "SECRET ROOM";
+                case 1: return "G-BIKE LAB";
+                case 2: return "SERVER CORE";
+                case 3: return "ESPRESSO VAULT";
+                case 8: return "SWAG CLOSET";
+                case 12: return "WELLNESS VAULT";
+                case 16: return "BOARDROOM VAULT";
+                case 23: return "PROTOTYPE LAB";
+                case 28: return "VIP GLASS VAULT";
+                case 38: return "SOLAR SHED";
+                case 50: return "FOUNDER SAFE";
+                default: return "SECRET LAB";
             }
         }
 
@@ -123,12 +123,12 @@ namespace OffDuty.Desktop
                 case Role.Credit: return "Credit Thief";
                 case Role.Flatter: return "Yes-Man";
                 case Role.Blame: return "Blame King";
-                case Role.Meeting: return "Meeting Fiend";
+                case Role.Meeting: return "Sync Fiend";
                 case Role.Monitor: return "Cam Creep";
-                case Role.Overtime: return "Crunch Pro";
-                case Role.Snitch: return "The Snitch";
-                case Role.Boss: return "Big Boss";
-                case Role.Director: return "KPI Director";
+                case Role.Overtime: return "10x Grinder";
+                case Role.Snitch: return "Scrum Snitch";
+                case Role.Boss: return "Eng Director";
+                case Role.Director: return "OKR VP";
                 default: return "Staff";
             }
         }
@@ -325,11 +325,11 @@ namespace OffDuty.Desktop
         {
             switch (kind)
             {
-                case BossKind.SecurityChief: return T("Security Chief", "保安拖车队长");
-                case BossKind.HeadChef: return T("Executive Chef", "大锅饭总厨");
-                case BossKind.StreamProducer: return T("Hype Producer", "带货运营总监");
-                case BossKind.KpiAuditor: return T("KPI Auditor", "KPI 激光审计官");
-                case BossKind.CeoMech: return T("OVERTIME CEO MECH", "终极加班总裁机甲");
+                case BossKind.SecurityChief: return T("Campus Security", "园区安保队长");
+                case BossKind.HeadChef: return T("Microkitchen Chef", "微厨房主厨");
+                case BossKind.StreamProducer: return T("Keynote Producer", "发布会制作人");
+                case BossKind.KpiAuditor: return T("OKR Auditor", "OKR 审计官");
+                case BossKind.CeoMech: return T("FOUNDER MECH", "终极创始人机甲");
                 default: return RoleName(Role.Boss);
             }
         }
@@ -338,12 +338,12 @@ namespace OffDuty.Desktop
         {
             switch (stage)
             {
-                case 1: return T("Stage 1 · B2 Warehouse", "第1关 · B2 地下仓库");
-                case 2: return T("Stage 2 · Pantry Run", "第2关 · 食堂与后勤");
-                case 3: return T("Stage 3 · Live Broadcast", "第3关 · 会议与直播间");
-                case 4: return T("Stage 4 · Sky Atrium", "第4关 · 中庭高空审计");
-                case 5: return T("Stage 5 · 50F CEO Finale", "第5关 · 50F 总裁终局战");
-                default: return T("Friday Escape", "周五逃离大厦");
+                case 1: return T("Stage 1 · B2 Data Center", "第1关 · B2 云数据中心");
+                case 2: return T("Stage 2 · Microkitchen Run", "第2关 · 微厨房与 IT 站");
+                case 3: return T("Stage 3 · Keynote Studio", "第3关 · TGIF 与发布会棚");
+                case 4: return T("Stage 4 · Slide Atrium", "第4关 · 玻璃滑梯中庭");
+                case 5: return T("Stage 5 · Founder's Pad", "第5关 · 50F 创始人终局");
+                default: return T("Friday Campus Escape", "周五逃离硅谷园区");
             }
         }
 
@@ -800,42 +800,42 @@ namespace OffDuty.Desktop
         {
             switch (number)
             {
-                case 1: return T("NO SLEEP · ONLY SHIP", "赋能车库 · 冲刺 OKR");
-                case 2: return T("996 LOGISTICS · SHIP FAST", "996 极速仓 · 闭环交付");
-                case 3: return T("FREE PIZZA = OVERTIME", "免费夜宵 = 准点加班");
-                case 8: return T("FRIDAY 17:59 HOTFIX", "周五 17:59 紧急发版");
-                case 12: return T("NAP 5M · CODE 12H", "午休五分 · 搬砖半日");
-                case 16: return T("SYNERGY · ALIGN · PIVOT", "对齐颗粒度 · 抓手闭环");
-                case 23: return T("WE ARE A FAMILY (STAY!)", "公司是我家 · 996 靠大家");
-                case 28: return T("QUICK 18:05 SYNC?", "下班前简单过个需求");
-                case 38: return T("TOUCH GRASS AFTER Q4", "等做完这版就放假");
-                case 50: return T("CEO MANDATORY 6PM SYNC", "总裁 18:00 紧急全员会");
-                default: return T("CLOCK OUT BY 18:00", "18:00 前准点跑路");
+                case 1: return T("GRAB A G-BIKE · BEAT TRAFFIC", "抢园区彩车 · 逃离加州晚高峰");
+                case 2: return T("99.99% UPTIME · 0% WORK-LIFE", "机房 99.99% 在线 · 禁止离岗");
+                case 3: return T("FREE KOMBUCHA = STAY TILL 9", "免费康普茶管够 · 留下来改需求");
+                case 8: return T("LGTM! DEPLOYING AT 17:58!", "周五 17:58 秒点 LGTM 发版！");
+                case 12: return T("NAP POD 10M · SPRINT 10H", "胶囊舱睡十分 · 冲刺十小时");
+                case 16: return T("LET'S TAKE THIS OFFLINE", "TGIF 全员会 · 咱们线下对齐");
+                case 23: return T("MOVE FAST · BREAK FRIDAY!", "周五发布会 · 现场热修复！");
+                case 28: return T("PING PONG AFTER THIS SPRINT!", "发完这版再去打园区乒乓！");
+                case 38: return T("404: WORK-LIFE BALANCE", "404：找不到工作生活平衡");
+                case 50: return T("NO-MEETING FRI (EXCEPT THIS)", "无会周五（本场全员会除外）");
+                default: return T("CATCH THE 6PM SHUTTLE!", "赶上 18:00 园区通勤班车！");
             }
         }
 
         internal static string WorkChatApp()
         {
-            return T("WorkChat", "飞钉办公");
+            return T("TeamChat", "硅谷办公群");
         }
 
         internal static string WorkChatSender(int kind)
         {
             switch (kind)
             {
-                case 100: return T("CEO · @channel", "总裁 · @所有人");
+                case 100: return T("Founder · @channel", "创始人 · @所有人");
                 case 101: return T("PM · @here", "产品经理 · @所有人");
-                case 102: return T("HR · OA System", "OA 审批助手");
-                case 103: return T("KPI Director", "KPI 总监");
-                case 104: return T("IT · Ops Alert", "IT 运维通知");
-                case 0: return T("PM · Sarah", "产品 · Kevin");
-                case 1: return T("Tech Lead", "技术总监");
-                case 2: return T("HR · Culture", "HR · 文化组");
-                case 3: return T("CEO · All-Hands", "CEO · 全员群");
-                case 4: return T("Jira Bot", "需求看板机器人");
-                case 5: return T("HQ Security", "行政 · 门禁组");
-                case 6: return T("Intern · #random", "实习生 · 摸鱼群");
-                default: return T("Calendar Bot", "飞钉日程提醒");
+                case 102: return T("PeopleOps · Bot", "PeopleOps 审批");
+                case 103: return T("OKR VP · #exec", "OKR 副总裁");
+                case 104: return T("SRE · #incidents", "SRE 运维告警");
+                case 0: return T("PM · Alex (#eng)", "PM · Alex (#研发)");
+                case 1: return T("Staff Eng · #prod", "主任工程师 · #线上");
+                case 2: return T("Perks · 03F Cafe", "福利组 · 03F 微厨房");
+                case 3: return T("VP · #tgif-all", "VP · #TGIF全员");
+                case 4: return T("CI/CD · BuildBot", "构建机器人 · CI/CD");
+                case 5: return T("Campus Shuttle", "硅谷园区班车通知");
+                case 6: return T("Intern · #memes", "实习生 · #摸鱼梗图");
+                default: return T("Calendar · Bot", "日历提醒助手");
             }
         }
 
@@ -843,28 +843,28 @@ namespace OffDuty.Desktop
         {
             switch (kind)
             {
-                case 100: return T("30s to 18:00! Lock all exit lifts!", "30秒后锁死电梯！今晚谁都不许走！");
-                case 101: return T("17:59! Quick 5-min sync before leaving?", "17:59 了！下班前对齐 5 分钟颗粒度？");
-                case 102: return T("WAIT—Boss actually signed a PTO slip?!", "警告！老板居然手滑批准了请假单？！");
-                case 103: return T("Surprise Q4 review! Nobody clocks out!", "Q4 突击绩效面谈！一个都别想溜！");
+                case 100: return T("30s to 6PM shuttle! Stay for Friday demo!", "班车还有 30 秒封门！全员留下过 Demo！");
+                case 101: return T("17:59! Let's take this offline... for 2 hrs?", "17:59 了！这个需求咱们线下拉 2 小时小会？");
+                case 102: return T("WAIT—Director actually approved PTO?!", "警告！工程总监居然手滑批了带薪假？！");
+                case 103: return T("Surprise OKR calibration! Nobody leaves!", "突击 OKR 绩效校准！谁都不许先走！");
                 case 104:
                     if (bigEvent == BigEventKind.Blackout)
-                        return T("Power out — grab a flashlight & ship!", "机房跳闸了，打手电继续写需求！");
+                        return T("Campus grid tripped — code by flashlight!", "园区机房跳闸了，开手电继续写代码！");
                     if (bigEvent == BigEventKind.SprinklerFlood)
-                        return T("Sprinklers burst! Ice floor — watch out!", "消防喷淋爆管！地板结冰注意防滑！");
+                        return T("Sprinklers burst! Microkitchen floor iced!", "消防喷淋爆管！微厨房整层结冰打滑！");
                     if (bigEvent == BigEventKind.DeliveryStorm)
-                        return T("Overtime takeout crates dropping in!", "加班盲盒空投到了，快去抢神器！");
+                        return T("Swag & takeout drone drop! Grab loot!", "园区周边与外卖无人机空投！快抢神器！");
                     if (bigEvent == BigEventKind.FireDrill)
-                        return T("Fire drill! Lifts on turbo — escape now!", "消防演习！电梯极速模式趁乱跑路！");
-                    return T("Mandatory Friday Team Building! 1.5x coins!", "周五强制团建！全员摸鱼币 1.5 倍！");
-                case 0: return T("Got 5 mins to align on Q4 synergy? :)", "下班前简单过下新需求，真的很快 :)");
-                case 1: return T("Who pushed to prod at 17:58?! Stay on!", "谁周五 17:58 合并的代码？！今晚封版！");
-                case 2: return T("Free lukewarm pizza in 03F! Enjoy OT!", "20:00 免费夜宵已到茶水间，大家加油！");
-                case 3: return T("Rush hour traffic is bad — work till 9!", "晚高峰打车不好打，不如在公司赋能！");
-                case 4: return T("12 new P0 blockers assigned to you!", "刚给你指派了 12 个 P0 紧急线上单！");
-                case 5: return T("Badge gates lock at 18:00:00 sharp.", "18:00 整准时锁死下班刷卡闸机。");
-                case 6: return T("RUN!! Boss grabbed the Overtime Stamp!", "快跑！！老板拎着加班公章出会议室了！");
-                default: return T("Reminder: 18:05 'Optional' Friday Retro", "日程：18:05《周五复盘与抓手闭环会》");
+                        return T("Campus fire drill! Express lifts — run!", "硅谷园区消防演习！电梯极速趁乱跑路！");
+                    return T("Mandatory TGIF Happy Hour! 1.5x coins!", "强制 TGIF 团建派对！摸鱼币 1.5 倍！");
+                case 0: return T("Quick 5-min sync before the 6PM shuttle? :)", "赶 6 点班车前先对齐 5 分钟 Roadmap？:)");
+                case 1: return T("WHO clicked LGTM on a 17:58 prod deploy?!", "谁周五 17:58 给生产发布点了 LGTM？！");
+                case 2: return T("Fresh oat-milk cold brew & kombucha on 03F!", "03F 微厨房新上免费康普茶和燕麦拿铁！");
+                case 3: return T("Let's double-click on Q4 synergy tonight!", "咱们今晚再深挖一下 Q4 协同效应吧！");
+                case 4: return T("14 flaky tests failed on main — DO NOT LEAVE!", "主干分支 14 个测试挂了——全员禁止离岗！");
+                case 5: return T("Bay Area Express Shuttle leaves at 18:00!", "湾区通勤大巴 18:00:00 准点发车，过时不候！");
+                case 6: return T("ABORT!! Director grabbed a whiteboard marker!", "快撤！！总监拿着白板笔走出会议室抓人了！");
+                default: return T("18:05 'Optional' No-Meeting Friday Retro", "18:05《无会周五复盘会（可选但建议参加）》");
             }
         }
     }

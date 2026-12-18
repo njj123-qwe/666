@@ -117,20 +117,21 @@ namespace OffDuty.Desktop
                 }
             }
 
-            // Clean Elevator Door: one diegetic Big Tech HQ shift plaque + three sleek quick-mode cards.
+            // Clean Elevator Door: Silicon Valley Googleplex-style 4-color campus plaque + three sleek quick-mode cards.
             if(flow.Tower)
             {
                 At(836,248,-.042);
                 Box(-154,-46,312,92,Deep,12,.38);
                 Box(-156,-50,312,92,Ink,12);
-                Box(-151,-45,302,82,Paper,9);
-                Box(-151,-45,302,22,0x9e2b2b,9);
-                Box(-151,-32,302,10,0x9e2b2b);
-                Disk(-138,-34,4,Gold);
-                Disk(138,-34,4,Gold);
-                Type(Loc.T("MEGA CORP HQ  ·  FRI 17:59 PM","某互联网大厂总部  ·  周五 17:59"),0,-34,12,White,limit:266);
-                Type(Loc.T("DODGE OVERTIME · 4F","拒绝加班 · 随机四层"),0,-4,22,Ink,limit:270);
-                Type(Loc.T("Rescue crew · Clock out by 18:00","捞起同事 · 18:00 前刷卡逃生"),0,22,14,0x23615d,bold:false,limit:274);
+                Box(-151,-45,302,82,0xffffff,9);
+                Box(-151,-45,302,22,0x192a3d,9);
+                Box(-151,-32,302,10,0x192a3d);
+                // Iconic 4-color Silicon Valley campus ribbon beneath the top bar (Blue, Red, Yellow, Green)
+                int[] gbar={0x4285f4,0xea4335,0xfbbc05,0x34a853};
+                for(int c=0;c<4;++c) Box(-151+c*75.5,-24,75.5,4.2,gbar[c]);
+                Type(Loc.T("GIGAPLEX CAMPUS  ·  FRI 17:59","硅谷科技园区  ·  周五 17:59"),0,-34,12,White,limit:276);
+                Type(Loc.T("CATCH THE 6PM SHUTTLE","逃离加班 · 赶 18:00 班车"),0,-1,20,Ink,limit:276);
+                Type(Loc.T("4 Random Campus Zones · Dodge Late Syncs","随机四层园区 · 躲开周五临时会"),0,23,13,0x2b5c6e,bold:false,limit:278);
                 Back();
             }
             if(flow.Page==GamePage.Reopen)
@@ -147,7 +148,7 @@ namespace OffDuty.Desktop
                 Box(-153,-33,304,66,flow.OnCampaignCard?0xffb585:0xff8254,9);
                 Key("K",-118,-1,38,34,Ink,Gold);
                 int nextStage=flow.NextCampaignStage;
-                Type(Loc.T("FRIDAY ESCAPE · "+flow.Career.CampaignClearedCount()+"/5","周五逃离战役 · "+flow.Career.CampaignClearedCount()+"/5"),22,-10,19,Ink,limit:210);
+                Type(Loc.T("CAMPUS ESCAPE · "+flow.Career.CampaignClearedCount()+"/5","硅谷逃离战役 · "+flow.Career.CampaignClearedCount()+"/5"),22,-10,19,Ink,limit:210);
                 Type(Loc.CampaignStageName(nextStage),22,14,14,0x4d1709,bold:false,limit:216);
                 Back();
 
@@ -156,8 +157,8 @@ namespace OffDuty.Desktop
                 Box(-158,-38,314,76,Ink,12);
                 Box(-153,-33,304,66,flow.OnLesson?0xffefac:0xffd06a,9);
                 Key("V",-118,-1,38,34,Ink,Paper);
-                Type(Loc.T("FAKE PTO DRILL","骗老板批假"),22,-10,21,Ink,limit:210);
-                Type(Loc.T("Live Studio tutorial · Unranked","直播间演练 · 不计纪录"),22,14,14,0x68401f,bold:false,limit:216);
+                Type(Loc.T("PTO BAIT DRILL","骗总监批假演练"),22,-10,20,Ink,limit:210);
+                Type(Loc.T("Keynote Studio tutorial · Unranked","发布会棚演练 · 不计纪录"),22,14,14,0x68401f,bold:false,limit:216);
                 Back();
 
                 At(836,574,-.042);
@@ -165,8 +166,8 @@ namespace OffDuty.Desktop
                 Box(-158,-37,314,74,Ink,12);
                 Box(-153,-32,304,64,flow.OnExploreCard?0xa8f9e4:0x4ce3be,9);
                 Key("X",-118,-1,38,34,Ink,Paper);
-                Type(Loc.T("HQ FREE ROAM","大厦自由摸鱼"),22,-10,21,Ink,limit:210);
-                Type(Loc.T("All 10 floors · No overtime","十层全开 · 无限时摸鱼"),22,14,14,0x114942,bold:false,limit:216);
+                Type(Loc.T("CAMPUS FREE ROAM","硅谷园区漫游"),22,-10,20,Ink,limit:210);
+                Type(Loc.T("All 10 campus floors · No late syncs","十层园区全开 · 无限时摸鱼"),22,14,14,0x114942,bold:false,limit:216);
                 Back();
             }
             Button(0,flow.PracticeOnly?Loc.T("PRACTICE","单人练习"):Loc.T("PLAY SOLO","一人下班"),"play",true);
@@ -366,11 +367,16 @@ namespace OffDuty.Desktop
             var best=flow.Best;
             int color=r.Passed?0x087162:0x803c37;
             PaperSheet(280,44,720,603,color);
-            Type(flow.InCampaign?Loc.T("FRIDAY ESCAPE  /  "+Loc.CampaignStageName(flow.Session.Shift.CampaignStage),
-                    "周五逃离战役  /  "+Loc.CampaignStageName(flow.Session.Shift.CampaignStage)):
-                flow.FreeExplore?Loc.T("HQ FREE ROAM  /  TOUR LOG","大厂自由摸鱼  /  漫游手记"):
-                flow.Tower?Loc.T("FRI 18:00  /  TIME CARD","周五 18:00  /  考勤打卡单"):Loc.T("FLOOR 16  /  TIME CARD","十六楼  /  下班打卡单"),
-                326,100,23,White,0,limit:360);
+            if(flow.Tower)
+            {
+                int[] gbar={0x4285f4,0xea4335,0xfbbc05,0x34a853};
+                for(int c=0;c<4;++c) Box(280+c*180,132,180,4.5,gbar[c]);
+            }
+            Type(flow.InCampaign?Loc.T("CAMPUS ESCAPE  /  "+Loc.CampaignStageName(flow.Session.Shift.CampaignStage),
+                    "硅谷逃离  /  "+Loc.CampaignStageName(flow.Session.Shift.CampaignStage)):
+                flow.FreeExplore?Loc.T("CAMPUS FREE ROAM  /  TOUR LOG","硅谷园区漫游  /  探索手记"):
+                flow.Tower?Loc.T("FRI 18:00  /  CAMPUS TIME CARD","周五 18:00  /  园区考勤单"):Loc.T("FLOOR 16  /  TIME CARD","十六楼  /  下班打卡单"),
+                326,100,22,White,0,limit:360);
             string activeTitle=Loc.ActiveTitle(flow.Career);
             if(flow.Tower && !string.IsNullOrEmpty(activeTitle))
                 Type("★ "+activeTitle,326,68,15,Gold,0,limit:260);
@@ -380,9 +386,9 @@ namespace OffDuty.Desktop
                 string delta=flow.AlbumUnsaved?Loc.T("Session","仅本次"):flow.NewStamps!=0?"+"+StampBook.Size(flow.NewStamps):"";
                 Type(Loc.T("Book ","收藏册 ")+StampBook.Size(flow.AlbumMask)+"/30  "+delta,734,100,16,Paper,0,limit:215);
             }
-            Type(flow.FreeExplore?Loc.T("TOUR COMPLETE!","摸鱼收工！")
-                :r.Passed?r.Delivered==r.Total?Loc.T("ALL CREW OUT!","全员逃离加班！"):Loc.T("CLOCKED OUT!","准点打卡跑路！")
-                :Loc.T("OVERTIME LOCK!","加班锁死了！"),
+            Type(flow.FreeExplore?Loc.T("CAMPUS TOUR DONE!","园区逛完收工！")
+                :r.Passed?r.Delivered==r.Total?Loc.T("ALL CREW OUT!","全员赶上班车！"):Loc.T("CAUGHT SHUTTLE!","准点赶上班车！")
+                :Loc.T("MISSED SHUTTLE!","错过班车加班！"),
                 326,198,34,color,0,limit:278);
             string left=r.Passed
                 ?Loc.T("Delivered "+r.Delivered+"  ·  Quota "+r.Need,"送达 "+r.Delivered+" 人 · 目标 "+r.Need+" 人")

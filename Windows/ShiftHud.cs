@@ -248,26 +248,33 @@ namespace OffDuty.Desktop
                 Type(visited+" / "+totalFloors+" "+Loc.T("FLOORS","层"),ex+98,y+37,15,Gold,limit:182);
                 return;
             }
-            x=Right-186;
+            x=Right-192;
             bool low=state.Remaining<=30*Round.TicksPerSecond;
             int digits=low?0xffad81:White;
-            Glass(x,y,186,54,low?0x5c1f24:Deep,14,.90,low?Red:Green);
-            Symbol("clock",x+26,y+27,26,low?Gold:Green);
+            Glass(x,y,192,54,low?0x5c1f24:Deep,14,.90,low?Red:0);
+            if(!low)
+            {
+                // Iconic 4-color Silicon Valley tech campus top accent bar (Blue / Red / Yellow / Green)
+                int[] gbar={0x4285f4,0xea4335,0xfbbc05,0x34a853};
+                double segW=(192-20)/4.0;
+                for(int c=0;c<4;++c) Box(x+10+c*segW,y+1,segW-1.5,2.4,gbar[c],1,.90);
+            }
+            Symbol("clock",x+26,y+28,26,low?Gold:0x66e8ff);
             int seconds=(state.Remaining+49)/50;
             string remainStr="-"+(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
-            Type(low?Loc.T("OVERTIME!","加班锁定!"):Loc.T("FRI · 18:00","周五 · 18:00"),
-                x+48,y+14,11,low?Gold:0x8be9e0,0,limit:84);
-            Type(remainStr,x+176,y+14,11,low?0xffb894:Paper,1,bold:false,limit:54);
-            Type(Loc.CorporateClock(state.Remaining),x+112,y+36,24,digits,limit:128);
+            Type(low?Loc.T("SHUTTLE LOCK!","班车封门!"):Loc.T("6PM SHUTTLE","18:00 班车"),
+                x+48,y+15,11,low?Gold:0x8be9ff,0,limit:88);
+            Type(remainStr,x+182,y+15,11,low?0xffb894:Paper,1,bold:false,limit:52);
+            Type(Loc.CorporateClock(state.Remaining),x+115,y+37,24,digits,limit:132);
             bool inCampaign=local!=null && local.InCampaign && local.Session.Shift!=null;
             if((practice || inCampaign) && (local==null || !local.MapOpen))
             {
                 double tip=Top+60+(Driving?76:0);
-                Glass(Right-186,tip,186,30,inCampaign?0x451c14:Deep,10,.90,inCampaign?0xff8254:0);
+                Glass(Right-192,tip,192,30,inCampaign?0x18304a:Deep,10,.90,inCampaign?0x4285f4:0);
                 string tag=inCampaign
-                    ?Loc.T("CAMPAIGN "+local.Session.Shift.CampaignStage+"/5","逃离战役 "+local.Session.Shift.CampaignStage+"/5")
+                    ?Loc.T("CAMPUS RUN "+local.Session.Shift.CampaignStage+"/5","硅谷逃离 "+local.Session.Shift.CampaignStage+"/5")
                     :Loc.T("PRACTICE","练习模式");
-                Type(tag,Right-93,tip+15,14,inCampaign?0xffa878:Gold,limit:174);
+                Type(tag,Right-96,tip+15,14,inCampaign?0x8cc8ff:Gold,limit:180);
             }
         }
 
@@ -279,9 +286,9 @@ namespace OffDuty.Desktop
             string hint=rail?fx.GearHint(player):player.Focus.Target==null?hints.Gear:"";
             if(hint.Length==0) return;
             gearDrawn=true;
-            double x=Right-186, y=Top+60+(practice?36:0);
+            double x=Right-192, y=Top+60+(practice?36:0);
             bool brake=fx.Gear=="K";
-            Glass(x,y,186,48,Deep,11,.86,brake?Blue:Gold);
+            Glass(x,y,192,48,Deep,11,.86,brake?Blue:Gold);
             Symbol(brake?"brake":"mat",x+23,y+24,22,brake?Blue:Gold);
             Type(brake?Loc.T("Quick Brake","快刹配件"):Loc.T("Grip Mat","防滑垫"),x+42,y+16,15,brake?Blue:Gold,0,limit:134);
             Type(brake?Loc.T("Shorter stop","刹车距离更短"):Loc.T("Safer turns","转弯更稳"),x+42,y+34,13,Paper,0,bold:false,limit:134);

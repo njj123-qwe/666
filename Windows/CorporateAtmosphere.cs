@@ -74,15 +74,15 @@ namespace OffDuty.Desktop
                 }
             }
 
-            // 4. Periodic Friday 17:57-17:59 WorkChat / DingTalk office chatter.
+            // 4. Periodic Friday 17:57-17:59 Silicon Valley TeamChat office chatter.
             int elapsed = state.Tick - PeriodicStart;
             int cycle = elapsed / PeriodicInterval;
             int phase = elapsed % PeriodicInterval;
             if (phase < PeriodicDuration)
             {
                 int kind = (cycle + Math.Abs(floorNum)) % PeriodicKinds;
-                int accent = kind == 1 || kind == 4 ? 0xff7b63 : kind == 2 || kind == 6 ? 0x62f2c8 : kind == 3 ? 0xffc749 : 0x66d9ff;
-                string initial = kind == 0 ? "P" : kind == 1 ? "T" : kind == 2 ? "H" : kind == 3 ? "C" : kind == 4 ? "J" : kind == 5 ? "S" : kind == 6 ? "I" : "@";
+                int accent = kind == 1 || kind == 4 ? 0xea4335 : kind == 2 || kind == 6 ? 0x34a853 : kind == 3 || kind == 7 ? 0xfbbc05 : 0x4285f4;
+                string initial = kind == 0 ? "P" : kind == 1 ? "E" : kind == 2 ? "K" : kind == 3 ? "V" : kind == 4 ? "C" : kind == 5 ? "B" : kind == 6 ? "I" : "@";
                 int keyTick = PeriodicStart + cycle * PeriodicInterval;
                 return Make(kind, false, accent, phase, PeriodicDuration, keyTick, floorNum, bigEvent, clock, initial);
             }

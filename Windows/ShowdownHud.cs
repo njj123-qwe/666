@@ -430,8 +430,9 @@ namespace OffDuty.Desktop
             Type(ping.Initial,x+25,y+27,13,Ink,alpha:fade);
             Disk(x+35,y+16,5.5,0xf23d35,fade);
             Type("1",x+35,y+16,9,White,alpha:fade);
-            // Sender + WorkChat tag + live timestamp
-            Type(ping.Sender,x+46,y+16,12,ping.Urgent?Gold:ping.Accent,0,alpha:fade,limit:145);
+            // Sender + TeamChat tag + live timestamp
+            int senderColor=ping.Urgent?Gold:OfficeMesh.Mix(ping.Accent,White,.32);
+            Type(ping.Sender,x+46,y+16,12,senderColor,0,alpha:fade,limit:145);
             Type(Loc.WorkChatApp()+" · "+ping.Clock,x+w-10,y+16,10,Paper,1,bold:false,alpha:.85*fade,limit:90);
             // Message preview line
             Type(ping.Body,x+46,y+37,13,White,0,bold:false,alpha:fade,limit:w-56);
