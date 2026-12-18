@@ -5,7 +5,7 @@ using OffDuty.Play;
 
 namespace OffDuty.Net
 {
-    public enum Refusal { None, Version, Full, InProgress }
+    public enum Refusal { None, Version, Full, InProgress, Passcode }
 
     public sealed class LanClient : IDisposable
     {

@@ -7,7 +7,7 @@ namespace OffDuty.Net
 {
     // One room per endpoint, shared by Unity and the Windows player.
     // The guest owns a view buffer; only the host owns a LocalSession.
-    public sealed class LanRoom : IDisposable
+    public sealed class LanRoom : IRoomTransport
     {
         private readonly LanHost host;
         private readonly LanClient guest;
@@ -19,6 +19,10 @@ namespace OffDuty.Net
         private string departure = "";
         public readonly IPAddress Address;
         public readonly int Port;
+        public readonly string Passcode;
+        public readonly bool AllowPublic;
+        public string Endpoint { get { return Address + ":" + Port; } }
+        public string InviteString { get { return InviteCode.Format(Endpoint, Passcode); } }
         public bool IsHost { get { return host != null; } }
         public bool Closed { get { return disposed || (!IsHost && guest.Closed); } }
         public bool Joined { get { return !Closed && (IsHost || guest.Joined); } }
@@ -116,25 +120,30 @@ namespace OffDuty.Net
                     case Refusal.Full: return "房间已满，最多四人";
                     case Refusal.Version: return "游戏版本或班表不一致，请使用同一份游戏";
                     case Refusal.InProgress: return "这班已经出发，请等下一班";
+                    case Refusal.Passcode: return "房间口令错误，请核对后重试";
                     default: return guest.Slot == 0 ? "连不上房间，请检查地址和端口" : "与房主的连接已断开";
                 }
             }
         }
 
-        public static LanRoom Host(Session content, LocalSession local, IPAddress address, int port)
+        public static LanRoom Host(Session content, LocalSession local, IPAddress address, int port,
+            string passcode = "", bool allowPublic = false)
         {
             if (local == null || local.Stage != SessionStage.Door) throw new ArgumentException("Expected a closed door");
-            return new LanRoom(content, address, port, local);
+            return new LanRoom(content, address, port, local, passcode, allowPublic);
         }
 
-        public static LanRoom Join(Session content, IPAddress address, int port)
+        public static LanRoom Join(Session content, IPAddress address, int port,
+            string passcode = "", bool allowPublic = false)
         {
-            return new LanRoom(content, address, port, null);
+            return new LanRoom(content, address, port, null, passcode, allowPublic);
         }
 
-        private LanRoom(Session content, IPAddress address, int port, LocalSession game)
+        private LanRoom(Session content, IPAddress address, int port, LocalSession game, string passcode, bool allowPublic)
         {
             Address = address;
+            Passcode = InviteCode.NormalizePasscode(passcode);
+            AllowPublic = allowPublic;
             local = game;
             if (game != null)
             {
