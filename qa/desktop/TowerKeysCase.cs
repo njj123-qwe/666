@@ -59,7 +59,10 @@ namespace OffDuty.Desktop.Tests
                 trip.Wait(1);
                 Check.That(game.Page==GamePage.Results && !game.Summary.Passed && game.Best==null,
                     "Timeout counted as a record");
-                Check.That(profile.History.ReadTrip()==shift.Ticket && Directory.GetFiles(path).Length==2 &&
+                Check.That(profile.History.ReadTrip()==shift.Ticket &&
+                    Directory.GetFiles(path,"best-*.txt").Length==0 &&
+                    Directory.GetFiles(path).Length==3 &&
+                    File.Exists(Path.Combine(path,"career-v1.txt")) &&
                     new PlayerProfile(path).Album.Mask==game.AlbumMask && (game.AlbumMask&1)!=0 &&
                     profile.History.Read(shift)==null,
                     "A completed trip needs a ticket separate from scores");

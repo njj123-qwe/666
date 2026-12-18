@@ -98,7 +98,7 @@ namespace OffDuty.Desktop.Tests
             double scale=height/580.0;
             int start=sign<0?width/20:width-1-width/20;
             int first=-1;
-            for (int y=height*28/100;y<height*75/100;++y)
+            for (int y=height*28/100;y<height*82/100;++y)
             {
                 int count=0;
                 for (int i=0;i<120*scale;++i)
@@ -146,10 +146,11 @@ namespace OffDuty.Desktop.Tests
             using (var screen=new TowerScreen(assets,width,width*9/16))
             for (int n=1;n<=3;++n)
             {
-                int seed=Enumerable.Range(0,500).First(s=>
+                int seed=Enumerable.Range(0,2000).First(s=>
                 {
                     var shift=Deck.ForTower(assets.Roster,s).Draw(4);
-                    if (shift.Tower.Floors[0].Number!=23 || shift.Tower.Places[3+n].Floor!=0) return false;
+                    if (shift.Tower.Floors[0].Number!=23 || shift.Tower.Places[3+n].Floor!=0 ||
+                        shift.Tower.Places.Count(p=>p.Floor==0)!=2) return false;
                     var at=TowerLayout.Build(shift.Tower).Home(3+n);
                     return at.DistanceTo(new PlanPoint(12,14))>11;
                 });
@@ -284,7 +285,7 @@ namespace OffDuty.Desktop.Tests
             Action<TowerFilm> capture=null, bool quiet=false, bool vote=false, Controls[][] replay=null)
         {
             Directory.CreateDirectory(folder);
-            int seed=duo?9589:4811;
+            int seed=duo?91631:1603;
             using (var party=new TowerParty(assets,duo?2:1,seed,Path.Combine(folder,"profiles")))
             {
                 var film=new TowerFilm(party,folder,capture,quiet,vote);

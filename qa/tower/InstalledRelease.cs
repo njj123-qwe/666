@@ -109,13 +109,13 @@ namespace OffDuty.Desktop.Tests
                 Tap(window,Keys.Enter);
                 var shift = game.Session.Shift;
                 var sim = game.Session.Simulation;
-                Check.That(game.Playing && !shift.Practice && shift.Revision == "0.5" &&
+                Check.That(game.Playing && !shift.Practice && shift.Revision == "0.9" &&
                     sim.Layout != null && sim.Current.Need == 3 && sim.Current.Total == 4 &&
                     sim.Current.Remaining == 9000 && sim.Current.Points == 0,
                     "Default launch did not open a fresh four-floor solo round");
                 int[] floors = shift.Tower.Floors.Select(f=>f.Number).ToArray();
                 Check.That(floors.Length == 4 && floors.Distinct().Count() == 4 &&
-                    floors.All(f=>new[] {3,8,12,16,23,38}.Contains(f)), "Invalid departments");
+                    floors.All(f=>new[] {1,3,8,12,16,23,28,38,50}.Contains(f)), "Invalid departments");
                 Check.That(previous == null || (previous[0] != floors[0] && floors.Except(previous).Any()),
                     "Consecutive draws repeated the first department or the whole set");
                 previous = floors;

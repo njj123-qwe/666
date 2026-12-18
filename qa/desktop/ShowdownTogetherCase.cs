@@ -82,7 +82,7 @@ namespace OffDuty.Desktop.Tests
             var assets=OfficeAssets.Load();
             string folder=Path.GetFullPath("SD-LAN-"+Guid.NewGuid().ToString("N"));
             int first,second;
-            using(var p=new TowerParty(assets,2,14,folder))
+            using(var p=new TowerParty(assets,2,41,folder))
             {
                 p.Open();
                 var a=p.Sim.Layout.For(0).Annex;

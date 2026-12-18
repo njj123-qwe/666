@@ -276,106 +276,104 @@ namespace OffDuty.Desktop
             t.Panel(0,2.54,-.175,w-.24,.07,0xffde82);
         }
 
-        // 50F Rooftop Helipad: tarmac deck with crisp H marking, corner runway
-        // beacons, windsock mast, and stylized 3D rescue helicopter.
+        // 50F Rooftop Helipad: elevated tarmac deck with crisp H marking, ATC
+        // control cabin with windsock mast, and bold 3D rescue helicopter.
         private void HelipadChopper(OfficeMesh stand,OfficeMesh t,FloorBlock b)
         {
             Plinth(stand,b,.70,0x2f3346,0x4a5064,.11);
-            // Yellow helipad perimeter ring & crisp white-gold 'H' marking on top tarmac.
             for(int s=-1;s<=1;s+=2)
             {
                 var edge=stand.Place(0,.42,s*(b.Depth*.5-.022),s<0?Pi:0);
                 edge.Panel(0,0,0,b.Width-.36,.36,0x373c52,0x222536);
                 for(int i=-6;i<=6;i++)
                     edge.Panel(i*.27,0,.006,.12,.22,i%2==0?0xff8432:0xffeaab);
-                // Corner aviation runway beacons.
                 for(int k=-1;k<=1;k+=2)
                 {
                     var light=stand.Place(k*(b.Width*.5-.18),.70,s*(b.Depth*.5-.18));
-                    light.Rod(new V3(0,0,0),new V3(0,.12,0),.08,0x24293b,10);
-                    Orb(light.Place(0,.15,0),.065,.06,.065,0xffc942,8);
+                    light.Rod(new V3(0,0,0),new V3(0,.14,0),.08,0x24293b,10);
+                    Orb(light.Place(0,.18,0),.07,.065,.07,0xffc942,8);
                 }
             }
-            // Painted 'H' helipad mark right under the helicopter skids.
-            t.Tile(0,.706,0,1.52,1.52,0x3f4659);
+            // Elevated circular steel helipad deck (radius 0.96m, strictly inside b.Depth/2=1.10m).
+            t.Rod(new V3(0,.70,0),new V3(0,1.22,0),.92,0x343a4f,24);
+            t.Rod(new V3(0,1.22,0),new V3(0,1.29,0),.96,0x4c536a,24);
+            t.Rod(new V3(0,1.27,0),new V3(0,1.30,0),.97,0xffcc38,24);
+            t.Rod(new V3(0,1.292,0),new V3(0,1.302,0),.84,0x3c4358,24);
+            for(int s=-1;s<=1;s+=2)
+                t.Tile(s*.30,1.306,0,.14,.84,0xfff2c6);
+            t.Tile(0,1.306,0,.60,.14,0xfff2c6);
+            // Rooftop mini ATC radar cabin + orange-white windsock mast on the west wing.
+            var mast=stand.Place(-1.38,.70,0);
+            mast.SoftBox(0,.56,0,.74,1.12,.92,0x2e364c,.05);
+            mast.SoftBox(0,1.38,0,.84,.58,1.02,0x3d4863,.05);
+            for(int s=-1;s<=1;s+=2)
+                mast.Panel(0,1.40,s*.515,.66,.34,0x7cecf7,0x225a75);
+            mast.SoftBox(0,1.71,0,.90,.10,1.08,0xff9636,.03);
+            mast.Rod(new V3(0,1.75,0),new V3(0,2.30,0),.055,0xd8e4ea,10);
+            for(int i=0;i<3;i++)
+                mast.Rod(new V3(0,1.80+i*.16,0),new V3(0,1.88+i*.16,0),.062,i%2==0?0xf25c24:0xfff2d2,10);
+            // Bold stylized 3D Rescue Helicopter parked atop the elevated H pad.
+            var heli=t.Place(0,1.30,0);
+            heli.Contact(0,.008,0,.82,.96,.72);
             for(int s=-1;s<=1;s+=2)
             {
-                t.Tile(s*.72,.709,0,.09,1.48,0xffcc38);
-                t.Tile(0,.709,s*.72,1.48,.09,0xffcc38);
-                t.Tile(s*.29,.711,0,.14,.84,0xfff2c6);
+                heli.Rod(new V3(s*.44,.07,-.58),new V3(s*.44,.07,.58),.038,0x232938,8);
+                heli.Rod(new V3(s*.44,.07,.58),new V3(s*.44,.18,.68),.034,0xffc43d,8);
+                heli.Rod(new V3(s*.42,.08,.24),new V3(s*.28,.40,.18),.032,0x495368,8);
+                heli.Rod(new V3(s*.42,.08,-.24),new V3(s*.28,.40,-.18),.032,0x495368,8);
             }
-            t.Tile(0,.711,0,.58,.14,0xfff2c6);
-            // Orange-white aviation windsock mast on the west wing of the plinth.
-            var mast=stand.Place(-1.46,.70,0);
-            mast.SoftBox(0,.12,0,.44,.24,.44,0x272c3d,.04);
-            mast.Rod(new V3(0,.22,0),new V3(0,1.88,0),.042,0xd8e4ea,10);
-            for(int i=0;i<5;i++)
-                mast.Rod(new V3(0,.40+i*.28,0),new V3(0,.54+i*.28,0),.048,i%2==0?0xf25c24:0xfff2d2,10);
-            // Stylized 3D Rescue Helicopter parked atop the H pad.
-            var heli=t.Place(0,.71,0);
-            heli.Contact(0,.008,0,.78,.96,.72);
-            // Twin landing skids & struts.
+            // Main fuselage body (rescue orange & ivory stripe, tall cabin above eye level).
+            heli.SoftBox(0,.68,.12,.82,.72,.96,0xeb6328,.16);
+            heli.SoftBox(0,.58,.12,.85,.14,.94,0xfff1cc,.05);
+            heli.SoftBox(0,.52,.52,.68,.44,.38,0xf47a32,.13);
+            Orb(heli.Place(0,.76,.52),.34,.27,.30,0x7bf0ff,12);
+            heli.Panel(0,.76,.67,.40,.18,0xd6ffff,0x33a6c2);
             for(int s=-1;s<=1;s+=2)
             {
-                heli.Rod(new V3(s*.38,.06,-.56),new V3(s*.38,.06,.56),.032,0x232938,8);
-                heli.Rod(new V3(s*.38,.06,.56),new V3(s*.38,.16,.66),.028,0xffc43d,8);
-                heli.Rod(new V3(s*.36,.07,.24),new V3(s*.24,.38,.18),.026,0x495368,8);
-                heli.Rod(new V3(s*.36,.07,-.24),new V3(s*.24,.38,-.18),.026,0x495368,8);
+                var side=heli.Place(s*.415,.72,.10,s*Pi*.5);
+                side.Panel(0,.08,0,.44,.24,0x66def2,0x1d5f78);
+                side.Panel(0,-.14,0,.17,.055,0xffdf68);
+                side.Panel(0,-.14,.002,.055,.17,0xffdf68);
             }
-            // Main fuselage body (rescue orange & ivory stripe).
-            heli.SoftBox(0,.62,.14,.68,.56,.88,0xeb6328,.14);
-            heli.SoftBox(0,.54,.14,.70,.12,.86,0xfff1cc,.05);
-            heli.SoftBox(0,.48,.48,.58,.36,.36,0xf47a32,.12);
-            // Curved panoramic glass cockpit bubble.
-            Orb(heli.Place(0,.68,.48),.29,.22,.28,0x7bf0ff,12);
-            heli.Panel(0,.68,.62,.34,.14,0xd6ffff,0x33a6c2);
-            // Side rescue door windows & red cross emblem.
-            for(int s=-1;s<=1;s+=2)
-            {
-                var side=heli.Place(s*.345,.66,.12,s*Pi*.5);
-                side.Panel(0,.06,0,.38,.20,0x66def2,0x1d5f78);
-                side.Panel(0,-.12,0,.15,.05,0xffdf68);
-                side.Panel(0,-.12,.002,.05,.15,0xffdf68);
-            }
-            // Tail boom & vertical stabilizer fin (stays cleanly inside footprint).
-            heli.Rod(new V3(0,.68,-.22),new V3(0,.78,-.86),.13,0xd95122,12,.055);
-            heli.SoftBox(0,.88,-.86,.08,.36,.20,0xffb733,.02);
-            heli.SoftBox(0,.78,-.72,.38,.05,.12,0xeb6328,.02);
-            // Top engine cowling & main rotor mast.
-            heli.SoftBox(0,.98,.06,.38,.20,.54,0x2f374c,.06);
-            heli.Rod(new V3(0,1.06,.12),new V3(0,1.62,.12),.055,0x222938,12);
-            heli.Rod(new V3(0,1.56,.12),new V3(0,1.66,.12),.12,0xffc93e,14);
+            // Tail boom & vertical stabilizer fin (stays strictly inside b.Depth/2).
+            heli.Rod(new V3(0,.76,-.24),new V3(0,.88,-.86),.15,0xd95122,12,.065);
+            heli.SoftBox(0,1.02,-.86,.10,.46,.22,0xffb733,.025);
+            heli.SoftBox(0,.88,-.72,.46,.06,.14,0xeb6328,.025);
+            // Top turbine cowling & main rotor mast.
+            heli.SoftBox(0,1.10,.06,.48,.24,.62,0x2f374c,.07);
+            heli.Rod(new V3(0,1.20,.12),new V3(0,1.56,.12),.062,0x222938,12);
+            heli.Rod(new V3(0,1.50,.12),new V3(0,1.60,.12),.14,0xffc93e,14);
         }
 
         private static void ChopperRotor(OfficeMesh stand,OfficeMesh t,int tick)
         {
             double spin=tick*.34;
-            // Spinning 4-blade main rotor hub & yellow-tipped blades at y = 2.34.
-            var hub=t.Place(0,2.34,.12,spin);
-            Orb(hub,.11,.06,.11,0xffcf46,10);
+            // Spinning 4-blade main rotor hub & yellow-tipped blades at y = 2.88.
+            var hub=t.Place(0,2.88,.12,spin);
+            Orb(hub,.12,.065,.12,0xffcf46,10);
             for(int i=0;i<4;i++)
             {
                 var blade=hub.Place(0,0,0,i*Pi*.5);
-                blade.Box(0,0,.46,.085,.022,.84,0x252c3e);
-                blade.Box(0,.002,.83,.088,.024,.15,0xffd13b);
-                blade.Tile(0,.014,.46,.05,.72,0x49546e);
+                blade.Box(0,0,.46,.095,.026,.84,0x252c3e);
+                blade.Box(0,.002,.83,.098,.028,.16,0xffd13b);
+                blade.Tile(0,.016,.46,.055,.72,0x49546e);
             }
             // Spinning tail rotor on the starboard tail fin.
-            var tail=t.Place(.08,1.60,-.86).Tilt(tick*.55);
+            var tail=t.Place(.09,2.30,-.86).Tilt(tick*.55);
             for(int i=0;i<2;i++)
             {
                 var fin=tail.Tilt(i*Pi*.5);
-                fin.Box(0,0,0,.04,.34,.02,0xffcb3d);
+                fin.Box(0,0,0,.04,.38,.022,0xffcb3d);
             }
-            // Swaying orange-white windsock cone attached to the west mast.
+            // Swaying orange-white windsock cone attached to the ATC mast.
             double sway=.22*Math.Sin(tick*.12);
-            var sock=stand.Place(-1.46,2.52,0,sway);
+            var sock=stand.Place(-1.38,2.94,0,sway);
             sock.Rod(new V3(0,0,0),new V3(.24,-.03,.12),.08,0xf66024,10,.058);
             sock.Rod(new V3(.24,-.03,.12),new V3(.46,-.06,.24),.058,0xfff3d4,10,.038);
             sock.Rod(new V3(.46,-.06,.24),new V3(.62,-.09,.32),.038,0xf66024,10,.024);
             // Blinking aviation strobe light atop the rotor mast.
             int strobe=(tick/12)%2==0?0xff4d3b:0xffe67a;
-            Orb(t.Place(0,2.44,.12),.05,.05,.05,strobe,8);
+            Orb(t.Place(0,2.98,.12),.055,.055,.055,strobe,8);
         }
 
         private static void HelipadDeckLights(OfficeMesh t,double width)

@@ -35,7 +35,7 @@ namespace OffDuty.Desktop.Tests
             using (var plain=new OfficeScene(canvas))
             {
                 FrameCapture.CheckContext();
-                for(int seed=0;seed<256 && variations.Count<12;seed++)
+                for(int seed=0;seed<512 && variations.Count<18;seed++)
                 {
                     var shift=Deck.ForTower(assets.Roster,seed).Draw(1);
                     var sim=OfficeSimulation.Open(shift,2001+seed);
@@ -51,7 +51,8 @@ namespace OffDuty.Desktop.Tests
                     {
                         shapes.Add(test.Silhouette);
                         light.Add(map.Number,test.LandingLight());
-                        if(map.Number<=16) cues.Add(map.Number,test.SideMark());
+                        if(map.Number==3 || map.Number==8 || map.Number==12 || map.Number==16)
+                            cues.Add(map.Number,test.SideMark());
                     }
                 }
                 surface.Present();
@@ -71,7 +72,7 @@ namespace OffDuty.Desktop.Tests
             }
             Console.WriteLine("Department themes={0}, variations={1}, missingLandmarks={2}",
                 themes.Count,variations.Count,missingLandmarks);
-            Check.That(themes.Count==6 && variations.Count==12 && missingLandmarks==0,
+            Check.That(themes.Count==9 && variations.Count==18 && missingLandmarks==0,
                 "Missing tall, animated department artwork or arrival feature");
             Check.That((light[3].R-light[3].B)-(light[12].R-light[12].B)>18,
                 "The night kitchen and quiet lounge have indistinguishable floor light");
@@ -110,10 +111,11 @@ namespace OffDuty.Desktop.Tests
 
         private static void CheckHeading(int number)
         {
-            string name=number==3?"深夜食堂":number==8?"快递部":number==12?"午休中心":
-                number==16?"大会场":number==23?"直播间":"空中花园";
+            string name=number==1?"地下停车场":number==3?"深夜食堂":number==8?"快递部":number==12?"午休中心":
+                number==16?"大会场":number==23?"直播间":number==28?"公司中庭":number==38?"空中花园":"屋顶停机坪";
+            string code=number==1?"B1":number.ToString("00")+"F";
             string heading=SignPainter.Department(number);
-            Check.That(heading.Contains(name) && heading.Contains(number.ToString("00")+"F"),
+            Check.That(heading.Contains(name) && heading.Contains(code),
                 "Wrong floor label "+heading);
         }
 
@@ -158,12 +160,15 @@ namespace OffDuty.Desktop.Tests
             PlanPoint from,to;
             switch(map.Number)
             {
+                case 1: from=new PlanPoint(1.5,5); to=new PlanPoint(1.5,19); break;
                 case 3: from=new PlanPoint(-4,13.5); to=new PlanPoint(12,13.5); break;
                 case 8: from=new PlanPoint(1.5,5); to=new PlanPoint(1.5,19); break;
                 case 12: from=new PlanPoint(3,17.5); to=new PlanPoint(3,26); break;
                 case 16: from=new PlanPoint(2,2); to=new PlanPoint(2,10); break;
                 case 23: from=new PlanPoint(-4,6); to=new PlanPoint(3.5,6); break;
+                case 28: from=new PlanPoint(2,2); to=new PlanPoint(2,10); break;
                 case 38: from=new PlanPoint(21,13.5); to=new PlanPoint(28,13.5); break;
+                case 50: from=new PlanPoint(21,13.5); to=new PlanPoint(28,13.5); break;
                 default: throw new InvalidOperationException("Unknown floor");
             }
             double r=OfficeLayout.CartRadius;
@@ -352,8 +357,8 @@ namespace OffDuty.Desktop.Tests
             private int BackOfDepartment()
             {
                 var b=map.Blocks.First(block=>map.Number==3?block.Kind==BlockKind.Bench:
-                    map.Number==12||map.Number==16?block.Kind==BlockKind.Stage:block.Kind==BlockKind.Partition);
-                double yaw=map.Number==23?-Math.PI*.5:map.Number==38?Math.PI*.5:map.Number==8?0:Math.PI;
+                    map.Number==12||map.Number==16||map.Number==28?block.Kind==BlockKind.Stage:block.Kind==BlockKind.Partition);
+                double yaw=map.Number==23?-Math.PI*.5:(map.Number==38||map.Number==50)?Math.PI*.5:(map.Number==8||map.Number==1)?0:Math.PI;
                 var eye=V3.At(b.Center,1.55)+new V3(-Math.Sin(yaw),0,Math.Cos(yaw))*3.65;
                 var view=new View(eye,yaw,0,85);
                 // Look for the lighting and overhead geometry of the dining
