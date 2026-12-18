@@ -15,7 +15,7 @@ namespace OffDuty.Desktop
             officeSignEn=Own(g.MakeLabel("FLOOR 16",54,true));
             officeSignZh=Own(g.MakeLabel("摸鱼部",61,true));
             hiddenFloor=Own(g.MakeLabel("??",122,true));
-            towerSignEn=Own(g.MakeLabel("EXIT LIFT",54,true));
+            towerSignEn=Own(g.MakeLabel("CLOCK OUT",54,true));
             towerSignZh=Own(g.MakeLabel("下班梯",61,true));
         }
 

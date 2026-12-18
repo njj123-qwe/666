@@ -774,5 +774,98 @@ namespace OffDuty.Desktop
             if (text.Contains("全员下班") || text.Contains("本班")) return text;
             return text;
         }
+
+        // Converts remaining shift ticks into a Friday corporate wall clock counting up to 18:00:00 Overtime Lockdown.
+        // Strictly quantized by whole seconds ((remaining + 49) / 50) so per-tick lift transition snapshots stay identical.
+        internal static string CorporateClock(int remainingTicks)
+        {
+            int seconds = Math.Max(0, (remainingTicks + 49) / 50);
+            int clockSec = Math.Max(0, 18 * 3600 - seconds);
+            int hh = clockSec / 3600;
+            int mm = (clockSec / 60) % 60;
+            int ss = clockSec % 60;
+            return hh.ToString("00") + ":" + mm.ToString("00") + ":" + ss.ToString("00");
+        }
+
+        internal static string CorporateClockShort(int remainingTicks)
+        {
+            int seconds = Math.Max(0, (remainingTicks + 49) / 50);
+            int clockSec = Math.Max(0, 18 * 3600 - seconds);
+            int hh = clockSec / 3600;
+            int mm = (clockSec / 60) % 60;
+            return hh.ToString("00") + ":" + mm.ToString("00");
+        }
+
+        internal static string FloorSlogan(int number)
+        {
+            switch (number)
+            {
+                case 1: return T("NO SLEEP · ONLY SHIP", "赋能车库 · 冲刺 OKR");
+                case 2: return T("996 LOGISTICS · SHIP FAST", "996 极速仓 · 闭环交付");
+                case 3: return T("FREE PIZZA = OVERTIME", "免费夜宵 = 准点加班");
+                case 8: return T("FRIDAY 17:59 HOTFIX", "周五 17:59 紧急发版");
+                case 12: return T("NAP 5M · CODE 12H", "午休五分 · 搬砖半日");
+                case 16: return T("SYNERGY · ALIGN · PIVOT", "对齐颗粒度 · 抓手闭环");
+                case 23: return T("WE ARE A FAMILY (STAY!)", "公司是我家 · 996 靠大家");
+                case 28: return T("QUICK 18:05 SYNC?", "下班前简单过个需求");
+                case 38: return T("TOUCH GRASS AFTER Q4", "等做完这版就放假");
+                case 50: return T("CEO MANDATORY 6PM SYNC", "总裁 18:00 紧急全员会");
+                default: return T("CLOCK OUT BY 18:00", "18:00 前准点跑路");
+            }
+        }
+
+        internal static string WorkChatApp()
+        {
+            return T("WorkChat", "飞钉办公");
+        }
+
+        internal static string WorkChatSender(int kind)
+        {
+            switch (kind)
+            {
+                case 100: return T("CEO · @channel", "总裁 · @所有人");
+                case 101: return T("PM · @here", "产品经理 · @所有人");
+                case 102: return T("HR · OA System", "OA 审批助手");
+                case 103: return T("KPI Director", "KPI 总监");
+                case 104: return T("IT · Ops Alert", "IT 运维通知");
+                case 0: return T("PM · Sarah", "产品 · Kevin");
+                case 1: return T("Tech Lead", "技术总监");
+                case 2: return T("HR · Culture", "HR · 文化组");
+                case 3: return T("CEO · All-Hands", "CEO · 全员群");
+                case 4: return T("Jira Bot", "需求看板机器人");
+                case 5: return T("HQ Security", "行政 · 门禁组");
+                case 6: return T("Intern · #random", "实习生 · 摸鱼群");
+                default: return T("Calendar Bot", "飞钉日程提醒");
+            }
+        }
+
+        internal static string WorkChatBody(int kind, int floorNumber, BigEventKind bigEvent)
+        {
+            switch (kind)
+            {
+                case 100: return T("30s to 18:00! Lock all exit lifts!", "30秒后锁死电梯！今晚谁都不许走！");
+                case 101: return T("17:59! Quick 5-min sync before leaving?", "17:59 了！下班前对齐 5 分钟颗粒度？");
+                case 102: return T("WAIT—Boss actually signed a PTO slip?!", "警告！老板居然手滑批准了请假单？！");
+                case 103: return T("Surprise Q4 review! Nobody clocks out!", "Q4 突击绩效面谈！一个都别想溜！");
+                case 104:
+                    if (bigEvent == BigEventKind.Blackout)
+                        return T("Power out — grab a flashlight & ship!", "机房跳闸了，打手电继续写需求！");
+                    if (bigEvent == BigEventKind.SprinklerFlood)
+                        return T("Sprinklers burst! Ice floor — watch out!", "消防喷淋爆管！地板结冰注意防滑！");
+                    if (bigEvent == BigEventKind.DeliveryStorm)
+                        return T("Overtime takeout crates dropping in!", "加班盲盒空投到了，快去抢神器！");
+                    if (bigEvent == BigEventKind.FireDrill)
+                        return T("Fire drill! Lifts on turbo — escape now!", "消防演习！电梯极速模式趁乱跑路！");
+                    return T("Mandatory Friday Team Building! 1.5x coins!", "周五强制团建！全员摸鱼币 1.5 倍！");
+                case 0: return T("Got 5 mins to align on Q4 synergy? :)", "下班前简单过下新需求，真的很快 :)");
+                case 1: return T("Who pushed to prod at 17:58?! Stay on!", "谁周五 17:58 合并的代码？！今晚封版！");
+                case 2: return T("Free lukewarm pizza in 03F! Enjoy OT!", "20:00 免费夜宵已到茶水间，大家加油！");
+                case 3: return T("Rush hour traffic is bad — work till 9!", "晚高峰打车不好打，不如在公司赋能！");
+                case 4: return T("12 new P0 blockers assigned to you!", "刚给你指派了 12 个 P0 紧急线上单！");
+                case 5: return T("Badge gates lock at 18:00:00 sharp.", "18:00 整准时锁死下班刷卡闸机。");
+                case 6: return T("RUN!! Boss grabbed the Overtime Stamp!", "快跑！！老板拎着加班公章出会议室了！");
+                default: return T("Reminder: 18:05 'Optional' Friday Retro", "日程：18:05《周五复盘与抓手闭环会》");
+            }
+        }
     }
 }

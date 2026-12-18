@@ -1,11 +1,12 @@
 using System;
 using OffDuty.Play;
+using OffDuty.Rules;
 
 namespace OffDuty.Desktop
 {
     internal sealed partial class TowerAudio
     {
-        internal void Showdown(OfficeEffects fx,int slot,PassengerBody[] bodies,int from)
+        internal void Showdown(Snapshot state,OfficeEffects fx,int slot,PassengerBody[] bodies,int from)
         {
             // GameMixer provides the first tick newer than the last observed
             // packet. The listener never replays shots from an old floor.
@@ -13,6 +14,12 @@ namespace OffDuty.Desktop
             var view=fx.Showdown;
             var kit=view.Kit(slot);
             var room=view.Floor(ear.Floor);
+            bool paChime;
+            if(CorporateChat.FiredInWindow(state,fx,ear.Floor,first,out paChime))
+                Start(paChime?TowerSounds.OvertimeChime:TowerSounds.ImPing,paChime?.58:.44,paChime?0:.35,paChime);
+            var delivered=fx.Latest(Cue.Delivered,ear.Floor);
+            if(delivered.DeliveredCount>0 && delivered.Tick>=first)
+                Start(TowerSounds.BadgeBeep,.42,0);
             if(kit.FiredAt>=first) Start(TowerSounds.Tools[(int)kit.Weapon],.71,.12);
             if(kit.HitAt>=first) Start(TowerSounds.Thwack,.51,0);
             if(kit.HurtAt>=first)
@@ -205,5 +212,12 @@ namespace OffDuty.Desktop
             .68*Math.Sin(Tau*t*(1680-3900*t))*Decay(t,.092)+.32*g*Decay(t,.045));
         internal static readonly short[] AuditWave=Clip(490,1031,(t,l,a,g)=>
             .74*Math.Sin(Tau*t*(155-220*t))*Decay(t,.21)+.44*l*Decay(t,.18)+.48*Chime(t-.08,523,.14));
+        // Iconic Big Tech corporate IM notification ("Ding-Da!"), NFC exit badge beep, and tower PA chime.
+        internal static readonly short[] ImPing=Clip(240,1049,(t,l,a,g)=>
+            .58*Chime(t,988,.042)+.66*Chime(t-.068,1480,.068));
+        internal static readonly short[] BadgeBeep=Clip(190,1061,(t,l,a,g)=>
+            .52*Chime(t,1760,.028)+.62*Chime(t-.055,2349,.042));
+        internal static readonly short[] OvertimeChime=Clip(680,1087,(t,l,a,g)=>
+            .52*Chime(t,784,.12)+.52*Chime(t-.16,659,.12)+.60*Chime(t-.32,523,.20));
     }
 }

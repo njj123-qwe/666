@@ -101,8 +101,15 @@ namespace OffDuty.Desktop
             if(fx.Showdown!=null && fx.Showdown.EventActive(state.Tick))
             {
                 int evTint=fx.Showdown.BigEvent==BigEventKind.TeamBuilding?0xffe07d:
-                    fx.Showdown.BigEvent==BigEventKind.FireDrill?0xff7f63:0x8c70c4;
-                skyClear=OfficeMesh.Mix(skyClear,evTint,reduced?.18:.28);
+                    fx.Showdown.BigEvent==BigEventKind.FireDrill?0xff7f63:
+                    fx.Showdown.BigEvent==BigEventKind.Blackout?0x182438:
+                    fx.Showdown.BigEvent==BigEventKind.SprinklerFlood?0x68c4dc:0x8c70c4;
+                skyClear=OfficeMesh.Mix(skyClear,evTint,reduced?.18:.30);
+            }
+            else if(state.Remaining<=30*Round.TicksPerSecond)
+            {
+                // Deepening Friday 17:59 crimson-amber sunset as Overtime Lockdown closes in.
+                skyClear=OfficeMesh.Mix(skyClear,0xe86452,reduced?.14:.26);
             }
             g.World(width,height,camera,skyClear);
             // Fill depth with the visible office first. All OfficeMesh faces
@@ -125,7 +132,7 @@ namespace OffDuty.Desktop
             g.TowerFloor(map,room.Tiles,.902);
             room.Shading.Draw();
             towerGlow.Draw();
-            TowerSigns(map,fx.Tower,floor);
+            TowerSigns(map,fx.Tower,floor,state);
             DepartmentSigns(map);
             DrawPads(map,fx,floor,reduced);
             if(fx.Showdown!=null) DrawAnnex(map,fx,floor,viewer,reduced);

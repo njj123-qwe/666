@@ -85,9 +85,10 @@ namespace OffDuty.Desktop
             {
                 m.Tile(p.X+2.06*s,.011,31.9,.044,6.7,0x40b8a0);
                 var sign=door.Place(s*3.48,2.32,-6.85);
-                sign.Box(0,0,0,1.92,.779,.072,0x482d42);
-                sign.Panel(0,0,.04,1.783,.695,color);
-                for(int i=0;i<3;i++) sign.Panel(-.55+i*.52,.034,.042,.432,.495,0xffdc91);
+                sign.Box(0,0,0,1.98,.78,.072,0x142634);
+                sign.Panel(0,0,.04,1.86,.68,0x0c1e2b,0x173142);
+                sign.Panel(0,.30,.043,1.84,.055,color);
+                sign.Panel(0,-.30,.043,1.84,.035,0xffc749);
             }
             var back=door.Place(0,2.341,-6.96);
             back.Box(0,0,0,4.299,.656,.137,Ink);

@@ -40,6 +40,18 @@ namespace OffDuty.Desktop
                     m.Box(x+.233,3.092,z,.118,.181,.052,0xb99879);
             }
             m.Box(14,3.105,5.864,12.67,.184,.131,0x71777a);
+            // Suspended Big Tech overhead LED clock & corporate overtime ticker board along the central lobby beam.
+            var ticker=m.Place(14.4,2.85,5.864);
+            for (int s=-1;s<=1;s+=2)
+                ticker.Box(s*1.08,.18,0,.036,.24,.036,Ink);
+            ticker.SoftBox(0,0,0,2.76,.34,.11,0x10222f,.025);
+            for (int s=-1;s<=1;s+=2)
+            {
+                var face=ticker.Place(0,0,s*.058,s<0?Math.PI:0);
+                face.Panel(0,0,0,2.66,.27,0x091722,0x0d2130);
+                face.Panel(0,.122,.003,2.64,.020,0x5cf2e2);
+                face.Panel(0,-.122,.003,2.64,.020,0xffc749);
+            }
             for (double z=north;z<south;z+=2)
             {
                 m.Box(midX,z<6?3.14:3.047,z,map.Width,.072,.062,0x827f7b);
@@ -51,15 +63,16 @@ namespace OffDuty.Desktop
             {
                 if (z<6.2 && x>9 && x<20) continue;
                 var lamp=m.Place(x,0,z);
-                int trim=x<1?0xf9ac6a:0x619c9e;
+                // Crisp cool-white Big Tech fluorescent troffers indoors contrasting against golden dusk west windows.
+                int trim=x<1?0xf9b472:0x7fd8e8;
                 for (int s=-1;s<=1;s+=2)
                 {
                     lamp.Box(0,3.058,s*.622,.036,.265,.036,0x918579);
                     lamp.Box(0,2.911,s*.797,.29,.109,.056,Ink);
                 }
-                lamp.Box(0,2.921,0,.276,.099,1.552,0x648881);
+                lamp.Box(0,2.921,0,.276,.099,1.552,0x5b7c87);
                 lamp.Tile(0,2.867,0,.26,1.534,trim);
-                lamp.Tile(0,2.864,0,.208,1.497,x<1?0xfff1bc:0xc2fff6,0xfffcde);
+                lamp.Tile(0,2.864,0,.208,1.497,x<1?0xfff2c4:0xdff9ff,0xf4fdff);
             }
             // Paint borders on the clear central path. Do not send players
             // through a cabinet by extending these stripes to the back wall.
@@ -84,10 +97,10 @@ namespace OffDuty.Desktop
             for (double z=map.MinY+2;z<map.MaxY;z+=4)
             {
                 if (z<6.2 && x>9 && x<20) continue;
-                int glow=x<1 ? 0xffaa55 : 0x66cccd;
-                g.Shadow(x,2.854,z,.682,1.279,glow,.19);
-                g.Shadow(x,3.041,z,1.478,1.932,glow,.13);
-                g.Shadow(x,.006,z,1.687,2.162,glow,.076);
+                int glow=x<1 ? 0xffae5c : 0x7adcf0;
+                g.Shadow(x,2.854,z,.682,1.279,glow,.21);
+                g.Shadow(x,3.041,z,1.478,1.932,glow,.14);
+                g.Shadow(x,.006,z,1.687,2.162,glow,.082);
             }
             for (int i=0;i<2;++i)
             {
@@ -367,16 +380,19 @@ namespace OffDuty.Desktop
                     screen.Panel(0,top*.422,.003,step-.153,.023,0xffcf86);
                     if ((i+seed)%3==1 && top>.622)
                     {
+                        // Agile Scrum / OKR Sprint Kanban board covered in sticky notes & red overtime flags
                         var board=screen.Place(0,0,.009);
-                        board.Box(0,0,0,step*.685,top*.726,.037,0x915c4c);
-                        board.Panel(0,0,.02,step*.666,top*.686,0xd3a173,0xb67e55);
-                        for (int j=0;j<4;j++)
+                        board.Box(0,0,0,step*.70,top*.74,.037,0x273948);
+                        board.Panel(0,0,.02,step*.68,top*.70,0xeef3f6,0xd6e1e8);
+                        board.Panel(0,top*.28,.022,step*.66,.042,0x1d3b4d);
+                        int[] sticky = {0xffe46b, 0xff8b73, 0x73f2c4, 0x80d8ff, 0xffc254, 0xff7066};
+                        for (int j=0;j<6;j++)
                         {
-                            var memo=board.Place((j-1.5)*step*.148,(j%2-.5)*.142,.022+j*.003).Tilt((j-1.4)*.068);
-                            memo.Panel(0,0,0,.214,.267,j%2==0?0xffd986:Ivory);
-                            memo.Panel(-.022,.047,.001,.114,.021,0x764d4e);
-                            memo.Panel(-.004,-.011,.001,.154,.019,0xaa8169);
-                            memo.Disk(0,.11,.004,.014,.014,Ink,6);
+                            var memo=board.Place(((j%3)-1)*step*.19,(j<3?.07:-.13),.023+j*.002).Tilt(((j+seed)%5-2)*.055);
+                            memo.Panel(0,0,0,.185,.175,sticky[(j+seed)%sticky.Length]);
+                            memo.Panel(-.012,.036,.001,.11,.017,0x243645);
+                            memo.Panel(.006,-.014,.001,.125,.014,0x556c7d);
+                            memo.Disk(0,.072,.004,.012,.012,0xd93a32,6);
                         }
                     }
                     else

@@ -223,7 +223,7 @@ namespace OffDuty.Desktop
                     tower.Observe(fx,viewer,riders,earliest,local && volume>0,doors && depart,
                         doors && moved && viewer.RideTicks<=LiftRide.Opening);
                     if(doors && local && fx.Showdown!=null)
-                        tower.Showdown(fx,slot,riders,Math.Max(earliest,Math.Max(lastTick+1,state.Tick-10)));
+                        tower.Showdown(state,fx,slot,riders,Math.Max(earliest,Math.Max(lastTick+1,state.Tick-10)));
                     if(runner.Floor!=viewer.Floor) runner=default(PassengerBody);
                     if(cart.Floor!=viewer.Floor || cart.Riding) cart=default(CartBody);
                 }

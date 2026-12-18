@@ -98,23 +98,65 @@ namespace OffDuty.Desktop
         {
             t.Kit("EN_Desk",p=>Is(p,"panel_") ? screen : Is(p,"cup_") ? mug :
                  Is(p,"row_") ? -2 : Is(p,"top_") ? 0xf9dbb9 : Is(p,"frame_") ? 0xffefd7 : -1);
-            // A small sunset screensaver or a dimmed sleeping screen.
-            t.Panel(0,1.08,-.118,.614,.326,0x22293a,0x193b45);
-            if (seed%4==0 || seed%4==3)
+            // Live Big Tech workstation displays: IDE prod alert, WorkChat 99+ spam, KPI chart, or 18:05 sync invite.
+            t.Panel(0,1.08,-.118,.614,.326,0x101c2b,0x172b3b);
+            if (seed%4==0)
             {
-                t.Disk(.103,1.114,-.115,.046,.046,0xffdd94,18);
-                t.Disk(.125,1.128,-.112,.045,.045,0x202f3d,18);
-                for (int i=0; i<5; ++i)
-                    t.Panel(-.227+i*.072,1.026+((seed+i*3)%7)*.026,-.114,.012,.013,0xb7d2c8);
+                // Dark-mode code IDE + red "URGENT PROD ERROR" toast on the right
+                t.Panel(-.18,1.08,-.115,.22,.28,0x0b1420);
+                for (int i=0; i<6; ++i)
+                {
+                    int col = i%3==0 ? 0x5ef2d6 : i%3==1 ? 0xffcf5c : 0x7bc8ff;
+                    double len = .09 + ((seed+i*5)%4)*.032;
+                    t.Panel(-.25+len*.5,1.18-i*.038,-.112,len,.014,col);
+                }
+                t.Panel(.14,1.11,-.113,.24,.15,0xd93832);
+                t.Panel(.14,1.15,-.110,.18,.024,0xfff3d4);
+                t.Panel(.14,1.09,-.110,.16,.018,0xffcf8a);
+                t.Panel(.14,1.00,-.113,.24,.04,0x27475e);
+            }
+            else if (seed%4==1)
+            {
+                // Corporate WorkChat / DingTalk spam feed with red unread dots
+                t.Panel(-.21,1.08,-.115,.16,.29,0x192a40);
+                t.Panel(.09,1.08,-.115,.40,.29,0xeef3f7,0xdde6ee);
+                for (int i=0; i<4; ++i)
+                {
+                    double rowY = 1.17 - i*.058;
+                    t.Disk(-.25,rowY,-.112,.016,.016,i<2?0xf24236:0x4ce0b3,10);
+                    t.Panel(-.18,rowY,-.112,.08,.015,0x8ea9c4);
+                    t.Panel(.07,rowY,-.112,.30,.034,i==0?0xffe4b8:0xffffff);
+                    t.Panel(.04,rowY,-.110,.20,.012,i==0?0xc93b2b:0x4b6378);
+                }
+                t.Disk(.24,1.18,-.109,.028,.028,0xf23c30,12);
             }
             else if (seed%4==2)
             {
-                t.Panel(0,1.073,-.115,.603,.311,0x3d4764,0xdf8e67);
-                t.Disk(-.071,1.045,-.111,.048,.048,0xffc78b,18);
-                t.Tri(new V3(-.3,.926,-.108),new V3(-.184,1.081,-.108),new V3(.107,.926,-.108),0x226261);
-                t.Tri(new V3(-.078,.926,-.105),new V3(.126,1.112,-.105),new V3(.297,.926,-.105),0x214350);
+                // Overtime OKR / KPI analytics dashboard with glowing bars
+                t.Panel(0,1.195,-.114,.58,.055,0x1f3a52);
+                t.Panel(-.18,1.195,-.111,.18,.020,0xffc749);
+                int[] bars = {0x52f2d0, 0x62cfff, 0xffc749, 0xff7b42, 0xf24438, 0x52f2d0};
+                for (int i=0; i<bars.Length; ++i)
+                {
+                    double bh = .05 + ((seed+i*3)%5)*.032;
+                    t.Panel(-.21+i*.084,.96+bh*.5,-.113,.054,bh,bars[i]);
+                }
             }
-            t.Panel(0,.912,-.113,.049,.008,0xb9bdb3);
+            else
+            {
+                // Friday 18:05 "Quick Sync" calendar pop-up card
+                t.Panel(0,1.08,-.115,.46,.22,0xfbf3df,0xeddcb8);
+                t.Panel(0,1.16,-.112,.46,.058,0xe64538);
+                t.Panel(-.07,1.16,-.109,.24,.018,0xfff8e6);
+                t.Panel(-.03,1.08,-.112,.34,.018,0x274052);
+                t.Panel(-.06,1.04,-.112,.26,.016,0x617a8c);
+                t.Panel(-.10,.995,-.111,.13,.032,0x23a878);
+                t.Panel(.10,.995,-.111,.13,.032,0xd9453a);
+            }
+            // Bright sticky note on the monitor corner & power status LED
+            if (seed%2==0)
+                t.Place(.27,1.185,-.110).Tilt(.14).Panel(0,0,0,.072,.072,0xffe469);
+            t.Panel(0,.912,-.113,.049,.008,seed%3==0?0xff5442:0x58ffb8);
             // Tiny keys remain joined into muted groups at a distance.
             for (int row=0; row<4; ++row)
             for (int i=0; i<12; ++i)

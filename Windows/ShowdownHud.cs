@@ -37,17 +37,19 @@ namespace OffDuty.Desktop
             Type(count+"/"+StampBook.Count,x+200,y+35,14,White,1);
         }
 
-        private void ShiftTools()
+        private void ShiftTools(bool practice)
         {
             var k=fx.Showdown.Kit(slot);
             var room=fx.Showdown.Floor(player.Floor);
             bool playingOnline=local!=null && local.Room!=null;
             bool busy=state.VoteRemaining>0 || state.HoldTicks>0 || player.RecoveryTicks>0 || voteNotice.Length>0;
             BigEventOverlay();
+            OvertimeLockdownOverlay();
             ModStrip(k);
             StyleRankBadge(k);
             ChaosStatusOverlay(k);
             EmoteBubbles();
+            if(!busy) CorporateImToast(practice);
             if(local!=null && local.EmoteWheelOpen) DrawEmoteWheel();
             if(!busy)
             {
@@ -389,6 +391,50 @@ namespace OffDuty.Desktop
                 Box(0,0,W,12,0xffc94a,0,a);
                 Box(0,H-12,W,12,0x58ffd2,0,a);
             }
+        }
+
+        // Subtle crimson-amber top/bottom LED strips during the final 30s (17:59:30 -> 18:00 Overtime Lockdown).
+        private void OvertimeLockdownOverlay()
+        {
+            bool explore=local!=null && local.FreeExplore;
+            if(explore || state.Remaining>30*Round.TicksPerSecond || state.Finished) return;
+            if(local!=null && (local.MapOpen || local.AlbumOpen)) return;
+            if(fx.Showdown!=null && fx.Showdown.EventActive(state.Tick)) return;
+            double pulse=options.ReducedMotion?.55:.45+.45*Math.Sin(state.Tick*.24);
+            double a=.07+.08*pulse;
+            Box(0,0,W,9,0xff4538,0,a);
+            Box(0,H-9,W,9,0xff4538,0,a);
+        }
+
+        // Sleek WorkChat / DingTalk corporate IM overtime toast tucked cleanly in Top-Right below the clock.
+        private void CorporateImToast(bool practice)
+        {
+            if(local==null || local.MapOpen || local.AlbumOpen || local.EmoteWheelOpen) return;
+            if(player.RideTicks>0 || Driving || Warning || nearVending || gearDrawn || W<960) return;
+            var ping=CorporateChat.Evaluate(state,fx,player.Floor,local.FreeExplore);
+            if(!ping.Active) return;
+            bool inCampaign=local.InCampaign && local.Session.Shift!=null;
+            double y=Top+62+(practice || inCampaign ? 36 : 0);
+            double w=278, h=54;
+            double fade=1.0;
+            if(ping.Age<10) fade=ping.Age/10.0;
+            else if(ping.Duration-ping.Age<18) fade=Math.Max(0,(ping.Duration-ping.Age)/18.0);
+            if(fade<=.04) return;
+            double slide=!options.ReducedMotion && ping.Age<12 ? 22*Math.Pow(1-ping.Age/12.0,2) : 0;
+            double x=Right-w+slide;
+            int bg=ping.Urgent ? 0x3b1522 : 0x09202d;
+            Glass(x,y,w,h,bg,11,.92*fade,ping.Accent);
+            Box(x+5,y+7,3.5,h-14,ping.Accent,2,fade);
+            // Sender avatar circle + tiny red unread notification dot
+            Disk(x+25,y+27,13,ping.Accent,.92*fade);
+            Type(ping.Initial,x+25,y+27,13,Ink,alpha:fade);
+            Disk(x+35,y+16,5.5,0xf23d35,fade);
+            Type("1",x+35,y+16,9,White,alpha:fade);
+            // Sender + WorkChat tag + live timestamp
+            Type(ping.Sender,x+46,y+16,12,ping.Urgent?Gold:ping.Accent,0,alpha:fade,limit:145);
+            Type(Loc.WorkChatApp()+" · "+ping.Clock,x+w-10,y+16,10,Paper,1,bold:false,alpha:.85*fade,limit:90);
+            // Message preview line
+            Type(ping.Body,x+46,y+37,13,White,0,bold:false,alpha:fade,limit:w-56);
         }
 
         // Ultra-slim single-line Big Event ribbon (replaces bloated 2-line top box).

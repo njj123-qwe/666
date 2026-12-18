@@ -194,7 +194,7 @@ namespace OffDuty.Desktop
             }
         }
 
-        private void TowerSigns(FloorMap map,TowerState tower,int floor)
+        private void TowerSigns(FloorMap map,TowerState tower,int floor,Snapshot state)
         {
             int count=Math.Max(1,tower.FloorCount);
             int next=(floor+1)%count;
@@ -204,19 +204,32 @@ namespace OffDuty.Desktop
             {
                 bool blue=i==1;
                 var area=blue?map.BlueLift:map.Delivery;
-                string name=blue?Loc.T("LIFT","换楼"):Loc.T("EXIT","送人");
+                string name=blue?Loc.T("LIFT","换楼"):Loc.T("CLOCK OUT","下班打卡");
                 double x=area.Center.X,z=blue?map.BlueLift.MaxY:3.01;
-                Plaque(name,x+.215,2.806,z+.126,.54,0xffffef,0,1.72);
+                Plaque(name,x+(blue?.215:.33),2.806,z+.126,blue?.48:.40,0xffffef,0,blue?1.72:1.52);
                 Plaque(blue?"F":"E",area.MaxX+.097,1.516,z+.172,.385,0xffffff);
                 for (int s=-1;s<=1;s+=2)
-                    Plaque(name,x+s*(area.Width*.5+.224),1.747,z*.5,.54,
-                        0xffffff,s*Math.PI*.5,1.65);
+                    Plaque(name,x+s*(area.Width*.5+.224),1.747,z*.5,.48,
+                        0xffffff,s*Math.PI*.5,1.68);
                 double at=blue?9.26:20.37;
-                Plaque(name,at,2.702,4.711,.46,0xffffff,0,1.55);
-                Plaque(name,at,2.702,4.569,.46,0xffffff,Math.PI,1.55);
+                Plaque(name,at,2.702,4.711,.42,0xffffff,0,1.55);
+                Plaque(name,at,2.702,4.569,.42,0xffffff,Math.PI,1.55);
             }
             Plaque(dest,map.BlueLift.Center.X+.225,1.732,.191,.32,0xeaffff,0,1.04);
-            Plaque(Loc.T("END","收工"),map.Delivery.MaxX+.097,1.251,3.182,.12,0xffefbd);
+            Plaque(Loc.T("BADGE","刷卡"),map.Delivery.MaxX+.097,1.251,3.182,.12,0xffefbd);
+            // Live Big Tech overhead corporate clock & floor anti-overtime slogan on the central lobby LED ticker.
+            bool urgent=state!=null && state.Remaining<=30*Round.TicksPerSecond;
+            string clock=state!=null ? Loc.CorporateClockShort(state.Remaining) : "17:57";
+            string ticker=urgent
+                ? clock+" · "+Loc.T("OVERTIME LOCKDOWN!","即将锁死加班！")
+                : Loc.T("FRI ","周五 ")+clock+" · "+Loc.FloorSlogan(map.Number);
+            int tickerTint=urgent ? 0xff7a66 : 0x9ef9ff;
+            Plaque(ticker,14.4,2.85,5.936,.19,tickerTint,0,2.52);
+            Plaque(ticker,14.4,2.85,5.792,.19,tickerTint,Math.PI,2.52);
+            // Flanking corporate satire posters on the south annex back wall (reusing AnnexTrim's framed sign boards).
+            double px=map.Annex.HiddenDoor.X, py=map.Annex.HiddenDoor.Y+6.79;
+            Plaque(Loc.T("DAYS WITHOUT OT: 0","准点下班天数：0"),px+3.48,2.32,py,.19,0xffe89e,Math.PI,1.72);
+            Plaque(Loc.T("CLOCK OUT BY 18:00","18:00 前刷卡逃生"),px-3.48,2.32,py,.19,0x99ffcf,Math.PI,1.72);
         }
 
         private void TowerFeedback(Snapshot state,OfficeEffects fx,int floor,bool reduced)
@@ -242,6 +255,8 @@ namespace OffDuty.Desktop
                 double glow=reduced?.7:Math.Max(0,1-(fx.Tick-stamp.Tick)/40.0);
                 Halo(x,1.746,.174,1.047,.791,0x99ff9e,.58*glow);
                 g.Shadow(x,.035,2.36,1.415,2.286,0xc7ff8b,.72*glow);
+                if (glow>.2)
+                    Plaque(Loc.T("BADGE OUT OK!","刷卡下班！"),x,2.24,3.12,.22,0xaaffc8,0,1.55);
             }
             if (fx.IncidentFloor==floor && fx.Incident.Hazard=="M" && fx.Incident.Phase==IncidentPhase.Warning)
             {

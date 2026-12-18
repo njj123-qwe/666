@@ -72,6 +72,23 @@ namespace OffDuty.Desktop.Tests
                 Check.That(window.Render(), "Failed to render B2 Warehouse live");
                 using (FrameCapture.Read(window, "REL10-b2-warehouse.png")) { }
 
+                // Advance to tick 75 so WorkChat IM ping toast & 17:57 corporate wall clock appear cleanly.
+                for (int t = 0; t < 60; ++t) sim.Tick(null);
+                var ping = CorporateChat.Evaluate(sim.Current, sim.Effects, sim.Player(0).Floor, game.FreeExplore);
+                Check.That(ping.Active && Loc.CorporateClock(sim.Current.Remaining).StartsWith("17:57:"),
+                    "Expected active WorkChat IM ping and 17:57 corporate wall clock");
+                Check.That(window.Render(), "Failed to render Big Tech WorkChat IM ping");
+                using (FrameCapture.Read(window, "REL10-b2-im-ping.png")) { }
+
+                // Switch to Chinese to verify bilingual 大厂飞钉弹窗 + 周五 17:57 考勤钟 + 3D 中文标语.
+                game.Client.Language = UiLang.Zh;
+                Loc.Sync(game.Client);
+                Check.That(!Loc.IsEn, "Expected Chinese localization active");
+                Check.That(window.Render(), "Failed to render Chinese Big Tech HUD");
+                using (FrameCapture.Read(window, "REL10-b2-im-ping-zh.png")) { }
+                game.Client.Language = UiLang.En;
+                Loc.Sync(game.Client);
+
                 // Toggle Emote Wheel [V], render wheel, press [3] (BOSS!) to trigger Emote ping!
                 TapKey(window, Keys.V);
                 Check.That(game.EmoteWheelOpen, "V key should open Emote Wheel");
@@ -97,6 +114,12 @@ namespace OffDuty.Desktop.Tests
             {
                 window.Attach(assets, new PlayerProfile(profileDir));
                 var game = window.Game;
+                // Capture Chinese Door menu with 大厂总部牌子 too!
+                TapKey(window, Keys.L);
+                Check.That(window.Render(), "Failed to render Chinese Door");
+                using (FrameCapture.Read(window, "REL10-door-zh.png")) { }
+                TapKey(window, Keys.L);
+
                 // Jump straight to Campaign Stage 5 (50F Rooftop CEO Mech Finale) via CareerBook progression
                 for (int s = 1; s <= 4; ++s) game.Career.RecordCampaignClear(s);
                 Check.That(game.NextCampaignStage == 5, "Expected NextCampaignStage == 5 after clearing 1..4");
@@ -107,6 +130,18 @@ namespace OffDuty.Desktop.Tests
                 for (int t = 0; t < 20; ++t) sim.Tick(null);
                 Check.That(window.Render(), "Failed to render 50F CEO Mech Finale");
                 using (FrameCapture.Read(window, "REL10-50f-ceo-finale.png")) { }
+
+                // Advance to final 26 seconds (17:59:34) to verify Overtime Lockdown red clock + CEO @channel panic toast!
+                while (!sim.Current.Finished && sim.Current.Remaining > 26 * Round.TicksPerSecond)
+                    sim.Tick(null);
+                Check.That(!sim.Current.Finished && sim.Current.Remaining <= 30 * Round.TicksPerSecond,
+                    "Expected live 17:59:34 Overtime Lockdown window");
+                var panic = CorporateChat.Evaluate(sim.Current, sim.Effects, sim.Player(0).Floor, false);
+                Check.That(panic.Active && panic.Urgent && panic.Kind == 100 &&
+                    Loc.CorporateClock(sim.Current.Remaining).StartsWith("17:59:"),
+                    "Expected urgent CEO 30s Overtime Lockdown WorkChat ping");
+                Check.That(window.Render(), "Failed to render 17:59 Overtime Lockdown panic frame");
+                using (FrameCapture.Read(window, "REL10-overtime-panic.png")) { }
                 FrameCapture.CheckGl();
             }
         }

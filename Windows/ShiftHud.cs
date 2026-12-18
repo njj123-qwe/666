@@ -21,6 +21,7 @@ namespace OffDuty.Desktop
         private bool vendingDrawn;
         private double vendingTopY;
         private bool nearVending;
+        private bool gearDrawn;
         private readonly SubtitleEntry[] activeSubtitles=new SubtitleEntry[SubtitleQueue.MaxLines];
         private bool Driving {get{return hand==Reach.Handle;}}
         private bool LocalCart {get{return cart.Floor==player.Floor && !cart.Riding;}}
@@ -40,7 +41,7 @@ namespace OffDuty.Desktop
             if(flow!=null) Loc.Sync(flow.Client);
             state=snapshot; fx=effects; cart=board; player=viewer; slot=index;
             hints=messages; options=settings; local=flow;
-            bottomPrimaryDrawn=bottomToastDrawn=vendingDrawn=false;
+            bottomPrimaryDrawn=bottomToastDrawn=vendingDrawn=gearDrawn=false;
             vendingTopY=0;
             voteNotice=local!=null && local.Room!=null?local.Room.VoteNotice:"";
             state.Holders.TryGetValue(index,out hand);
@@ -115,7 +116,7 @@ namespace OffDuty.Desktop
             if(fx.Showdown!=null)
             {
                 if(!showSeats && progress==0) StampNotice();
-                ShiftTools();
+                ShiftTools(practice);
             }
             DrawSubtitles(false);
         }
@@ -247,22 +248,26 @@ namespace OffDuty.Desktop
                 Type(visited+" / "+totalFloors+" "+Loc.T("FLOORS","层"),ex+98,y+37,15,Gold,limit:182);
                 return;
             }
-            x=Right-154;
+            x=Right-186;
             bool low=state.Remaining<=30*Round.TicksPerSecond;
             int digits=low?0xffad81:White;
-            Glass(x,y,154,52,low?0x5c2224:Deep,14,.88,low?Red:Green);
-            Symbol("clock",x+28,y+26,27,low?Gold:Green);
+            Glass(x,y,186,54,low?0x5c1f24:Deep,14,.90,low?Red:Green);
+            Symbol("clock",x+26,y+27,26,low?Gold:Green);
             int seconds=(state.Remaining+49)/50;
-            Type((seconds/60).ToString("00")+":"+(seconds%60).ToString("00"),x+97,y+26,28,digits,limit:98);
+            string remainStr="-"+(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
+            Type(low?Loc.T("OVERTIME!","加班锁定!"):Loc.T("FRI · 18:00","周五 · 18:00"),
+                x+48,y+14,11,low?Gold:0x8be9e0,0,limit:84);
+            Type(remainStr,x+176,y+14,11,low?0xffb894:Paper,1,bold:false,limit:54);
+            Type(Loc.CorporateClock(state.Remaining),x+112,y+36,24,digits,limit:128);
             bool inCampaign=local!=null && local.InCampaign && local.Session.Shift!=null;
             if((practice || inCampaign) && (local==null || !local.MapOpen))
             {
                 double tip=Top+60+(Driving?76:0);
-                Glass(Right-154,tip,154,30,inCampaign?0x451c14:Deep,10,.90,inCampaign?0xff8254:0);
+                Glass(Right-186,tip,186,30,inCampaign?0x451c14:Deep,10,.90,inCampaign?0xff8254:0);
                 string tag=inCampaign
                     ?Loc.T("CAMPAIGN "+local.Session.Shift.CampaignStage+"/5","逃离战役 "+local.Session.Shift.CampaignStage+"/5")
                     :Loc.T("PRACTICE","练习模式");
-                Type(tag,Right-77,tip+15,14,inCampaign?0xffa878:Gold,limit:142);
+                Type(tag,Right-93,tip+15,14,inCampaign?0xffa878:Gold,limit:174);
             }
         }
 
@@ -273,9 +278,10 @@ namespace OffDuty.Desktop
             bool rail=player.Focus.Target==Reach.Handle;
             string hint=rail?fx.GearHint(player):player.Focus.Target==null?hints.Gear:"";
             if(hint.Length==0) return;
-            double x=Right-184, y=Top+60+(practice?36:0);
+            gearDrawn=true;
+            double x=Right-186, y=Top+60+(practice?36:0);
             bool brake=fx.Gear=="K";
-            Glass(x,y,184,48,Deep,11,.86,brake?Blue:Gold);
+            Glass(x,y,186,48,Deep,11,.86,brake?Blue:Gold);
             Symbol(brake?"brake":"mat",x+23,y+24,22,brake?Blue:Gold);
             Type(brake?Loc.T("Quick Brake","快刹配件"):Loc.T("Grip Mat","防滑垫"),x+42,y+16,15,brake?Blue:Gold,0,limit:134);
             Type(brake?Loc.T("Shorter stop","刹车距离更短"):Loc.T("Safer turns","转弯更稳"),x+42,y+34,13,Paper,0,bold:false,limit:134);
