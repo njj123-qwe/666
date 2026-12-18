@@ -36,6 +36,24 @@ namespace OffDuty.Net
                 (b[0] == 172 && b[1] >= 16 && b[1] <= 31);
         }
 
+        // Cross-network peer / connect-target filter: rejects non-IPv4, 0.0.0.0/8,
+        // multicast (224.0.0.0/4) and reserved/broadcast (240.0.0.0/4).
+        internal static bool AllowedPeer(IPAddress ip, bool allowPublic)
+        {
+            if (!allowPublic) return Allowed(ip);
+            if (ip == null || ip.AddressFamily != AddressFamily.InterNetwork) return false;
+            var b = ip.GetAddressBytes();
+            return b[0] != 0 && b[0] < 224;
+        }
+
+        // Host bind address filter: when allowPublic is true, also permits IPAddress.Any (0.0.0.0).
+        internal static bool AllowedBind(IPAddress ip, bool allowPublic)
+        {
+            if (!allowPublic) return Allowed(ip);
+            if (ip == null || ip.AddressFamily != AddressFamily.InterNetwork) return false;
+            return IPAddress.Any.Equals(ip) || AllowedPeer(ip, true);
+        }
+
         internal TcpPeer(Socket socket, IPEndPoint target = null)
         {
             this.socket = socket;

@@ -17,6 +17,10 @@ namespace OffDuty.Net
         private readonly InputStream[] inputs = new InputStream[4];
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly LocalSession localGame;
+        private readonly bool allowPublic;
+        internal readonly byte[] ExpectedPasscodeToken;
+        public readonly string Passcode;
+        public bool AllowPublic { get { return allowPublic; } }
         private bool hostReady = true;
         private long lastRound;
         private bool roomChanged, closed;
@@ -36,13 +40,18 @@ namespace OffDuty.Net
         public HostBridge Bridge { get; private set; }
         public RoomFrame Frame { get; private set; }
 
-        internal LanHost(Session session, IPAddress local, int port, LocalSession match = null)
+        internal LanHost(Session session, IPAddress local, int port, LocalSession match = null,
+            string passcode = "", bool allowPublic = false)
         {
             if (session == null) throw new ArgumentNullException("session");
-            if (!TcpPeer.Allowed(local)) throw new ArgumentException("Expected private IPv4 or loopback.", "local");
+            if (!TcpPeer.AllowedBind(local, allowPublic))
+                throw new ArgumentException(allowPublic ? "Expected valid IPv4 bind address." : "Expected private IPv4 or loopback.", "local");
             if (port < 0 || port > 65535) throw new ArgumentOutOfRangeException("port");
             lobby = new Session(session, match);
             localGame = match;
+            this.allowPublic = allowPublic;
+            Passcode = InviteCode.NormalizePasscode(passcode);
+            ExpectedPasscodeToken = InviteCode.HashPasscode(Passcode, Wire.Protocol(session));
             listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             try
             {
@@ -55,18 +64,24 @@ namespace OffDuty.Net
             catch { listener.Close(); throw; }
         }
 
-        public static LanHost Listen(Session session, IPAddress local, int port)
+        public static LanHost Listen(Session session, IPAddress local, int port,
+            string passcode = "", bool allowPublic = false)
         {
-            return new LanHost(session, local, port);
+            return new LanHost(session, local, port, null, passcode, allowPublic);
+        }
+
+        public static bool ParseEndpoint(string text, bool allowPublic, out IPEndPoint endpoint)
+        {
+            return LanAddress.TryRead(text, allowPublic, out endpoint);
         }
 
         internal const int MaxPendingConnections = 8;
         internal const int MaxPendingPerIp = 2;
         internal const int MaxPendingLoopback = 4;
 
-        internal static bool CanAcceptPending(IPAddress remote, int totalPending, int ipPending)
+        internal static bool CanAcceptPending(IPAddress remote, int totalPending, int ipPending, bool allowPublic = false)
         {
-            if (!TcpPeer.Allowed(remote) || totalPending >= MaxPendingConnections) return false;
+            if (!TcpPeer.AllowedPeer(remote, allowPublic) || totalPending >= MaxPendingConnections) return false;
             int perIp = IPAddress.IsLoopback(remote) ? MaxPendingLoopback : MaxPendingPerIp;
             return ipPending < perIp;
         }
@@ -95,7 +110,7 @@ namespace OffDuty.Net
                     if (!listener.Poll(0, SelectMode.SelectRead)) break;
                     socket = listener.Accept();
                     var remote = ((IPEndPoint)socket.RemoteEndPoint).Address;
-                    if (!CanAcceptPending(remote, totalPending, CountPending(remote)))
+                    if (!CanAcceptPending(remote, totalPending, CountPending(remote), allowPublic))
                     {
                         socket.Close();
                     }
@@ -113,9 +128,9 @@ namespace OffDuty.Net
         {
             if (peer.Slot == 0)
             {
-                if (!Wire.Admit(lobby, body))
+                Refusal why;
+                if (!Wire.Admit(lobby, body, ExpectedPasscodeToken, out why))
                 {
-                    var why = lobby.Started ? Refusal.InProgress : Count >= 4 ? Refusal.Full : Refusal.Version;
                     peer.Queue(new byte[] { Wire.RefusedBodyBytes, Wire.Refused, (byte)why });
                     peer.Flush();
                     return false;

@@ -24,26 +24,28 @@ namespace OffDuty.Net
         internal event Action<RoomFrame> Received;
         private long previousRound;
 
-        private LanClient(Session session, IPAddress address, int port)
+        private LanClient(Session session, IPAddress address, int port, string passcode, bool allowPublic)
         {
             if (session == null) throw new ArgumentNullException("session");
-            if (!TcpPeer.Allowed(address)) throw new ArgumentException("Expected private IPv4 or loopback.", "address");
+            if (!TcpPeer.AllowedPeer(address, allowPublic))
+                throw new ArgumentException(allowPublic ? "Expected valid IPv4 address." : "Expected private IPv4 or loopback.", "address");
             if (port <= 0 || port > 65535) throw new ArgumentOutOfRangeException("port");
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
             tower = session.IsTower;
             peer = new TcpPeer(socket, new IPEndPoint(address, port));
-            peer.Queue(Wire.Greeting(session));
+            peer.Queue(Wire.Greeting(session, passcode));
         }
-        public static LanClient Connect(Session session, IPAddress address, int port)
+        public static LanClient Connect(Session session, IPAddress address, int port,
+            string passcode = "", bool allowPublic = false)
         {
-            return new LanClient(session, address, port);
+            return new LanClient(session, address, port, passcode, allowPublic);
         }
 
         private bool Receive(byte[] body)
         {
             if (!Joined && body[0] == Wire.Refused)
             {
-                Reason = body.Length == Wire.RefusedBodyBytes && body[1] >= 1 && body[1] <= (byte)Refusal.InProgress ?
+                Reason = body.Length == Wire.RefusedBodyBytes && body[1] >= 1 && body[1] <= (byte)Refusal.Passcode ?
                     (Refusal)body[1] : Refusal.Version;
                 return false;
             }
