@@ -115,6 +115,7 @@ namespace OffDuty.Net
             second.SlidePressed |= first.SlidePressed;
             second.TossPressed |= first.TossPressed;
             second.RerollPressed |= first.RerollPressed;
+            second.DropPressed |= first.DropPressed;
             if (second.Emote == EmoteKind.None) second.Emote = first.Emote;
             second.Kit |= first.Kit;
             if (!second.GrabPressed && !second.GrabReleased)

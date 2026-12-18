@@ -23,6 +23,18 @@ namespace OffDuty.Play
             if (friendlySource && ValidPlayer(sourceSlot) && sourceSlot != slot)
             {
                 kits[sourceSlot].ChaosHits = Math.Min(999, kits[sourceSlot].ChaosHits + 1);
+                if (tumbleTicks >= ShowdownTuning.TumbleBlastTicks && (campaignStage > 0 || ConnectedCount() > 1) &&
+                    (kits[slot].Hurt(now) || (burnoutAt[slot] > 0 && now - burnoutAt[slot] < 480)))
+                {
+                    // Friendly blast on a rattled teammate triggers hilarious 996 Burnout Downed!
+                    kits[slot].SlowUntil = Math.Max(kits[slot].SlowUntil, now + 148);
+                    kits[slot].TumbleUntil = Math.Max(kits[slot].TumbleUntil, now + 195);
+                    burnoutAt[slot] = 0;
+                }
+                else if (campaignStage > 0 || ConnectedCount() > 1)
+                {
+                    burnoutAt[slot] = now;
+                }
                 Tell(slot, Bulletin.FriendlyBlast);
                 Tell(sourceSlot, Bulletin.FriendlyBlast);
                 RecordHighlight(HighlightKind.FriendlyChaos, kits[sourceSlot].ChaosHits);

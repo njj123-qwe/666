@@ -17,6 +17,7 @@ namespace OffDuty.Play
         private readonly double[] burstYaw;
         private readonly int[] wingCalls, callBy;
         private readonly int[] chuteTicks;
+        private readonly int[] burnoutAt;
         private readonly bool[] useEdge;
         private readonly List<int> chuteMovedRiders = new List<int>();
         private readonly Pursuit[] way;
@@ -60,6 +61,7 @@ namespace OffDuty.Play
             wasUsing = new bool[people.Length];
             useEdge = new bool[people.Length];
             chuteTicks = new int[people.Length];
+            burnoutAt = new int[people.Length];
             podiumTicks = new int[people.Length];
             jetCooldown = new int[people.Length];
             shopBuys = new int[people.Length];
@@ -209,14 +211,65 @@ namespace OffDuty.Play
             kits[slot].Album |= 1 << stamp;
         }
 
-        // End an active slow while starting the 0.8 s recovery protection window now.
-        // Keeping SlowUntil > 0 preserves Recovering() even if now == 0.
+        internal void ApplyLoadout(CampaignLoadout[] carry)
+        {
+            if (carry == null) return;
+            for (int i = 0; i < kits.Length && i < carry.Length; ++i)
+            {
+                var c = carry[i];
+                kits[i].Weapon = c.Weapon;
+                kits[i].WeaponTier = c.WeaponTier;
+                kits[i].Wear = c.Wear;
+                kits[i].Item = c.Item;
+                kits[i].Mods = c.Mods;
+                kits[i].Coins = Math.Max(0, c.Coins);
+                kits[i].StylePoints = Math.Max(0, c.StylePoints);
+                kits[i].Album |= c.Album;
+            }
+        }
+
+        internal bool BossKeycardLocked()
+        {
+            return campaignStage > 0 && rooms.Length > 0 && rooms[0].Boss.Maximum > 0 && rooms[0].Boss.Alive;
+        }
+
+        internal void NoteKeycardLocked(int slot)
+        {
+            if (!ValidPlayer(slot)) return;
+            if (kits[slot].Story != Bulletin.NoSpace || now - kits[slot].StoryAt >= 45)
+                Tell(slot, Bulletin.NoSpace);
+        }
+
         private void ClearSlow(int slot, int rescuer)
         {
             if (slot < 0 || slot >= kits.Length || kits[slot].SlowUntil <= now) return;
+            bool wasDowned = kits[slot].Downed(now);
             if (rescuer >= 0 && rescuer < kits.Length && rescuer != slot)
+            {
                 Gain(rescuer, StampBook.Rescue);
+                if (wasDowned)
+                {
+                    AwardCoins(rescuer, 45, 60);
+                    kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 150);
+                    Tell(rescuer, Bulletin.Rescued);
+                    Tell(slot, Bulletin.Rescued);
+                }
+            }
             kits[slot].SlowUntil = Math.Max(1, Math.Min(kits[slot].SlowUntil, now));
+            if (wasDowned) kits[slot].TumbleUntil = 0;
+            burnoutAt[slot] = 0;
+        }
+
+        private bool TryReviveNearby(int slot, int floor)
+        {
+            for (int other = 0; other < people.Length; ++other)
+            {
+                if (other == slot || !On(other, floor) || !kits[other].Downed(now)) continue;
+                if (people[slot].Position.DistanceTo(people[other].Position) > 2.15) continue;
+                ClearSlow(other, slot);
+                return true;
+            }
+            return false;
         }
 
         internal void Complete(Snapshot next, List<ChairAction> chairs)
@@ -292,11 +345,13 @@ namespace OffDuty.Play
                 if ((cmd.Kit & KitKeys.Weapon) != 0) Cycle(i, true);
                 if ((cmd.Kit & KitKeys.Wear) != 0) Cycle(i, false);
                 if (cmd.Emote != EmoteKind.None) TriggerEmote(i, cmd.Emote);
+                if (cmd.UseHeld && !kits[i].Downed(now)) TryReviveNearby(i, f);
+                if (cmd.DropPressed && !kits[i].Downed(now)) DropSupplyToFloor(i, f);
                 bool jetHandled = HandleJetInput(i, f, cmd.Kit, cart);
                 if ((cmd.Kit & KitKeys.Tool) != 0 && !jetHandled) Use(i, f);
                 if (((cmd.Kit & (KitKeys.Shop1 | KitKeys.Shop2 | KitKeys.Shop3)) != 0 || cmd.RerollPressed) && !jetHandled)
                     HandleVending(i, f, cmd.Kit, cmd.RerollPressed);
-                if (!state.Holders.ContainsKey(i) && !cmd.GrabPressed)
+                if (!kits[i].Downed(now) && !state.Holders.ContainsKey(i) && !cmd.GrabPressed)
                     Fire(i, f, cmd.SlidePressed);
                 else burst[i] = 0;
             }

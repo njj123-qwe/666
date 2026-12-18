@@ -146,7 +146,7 @@ namespace OffDuty.Net
                 {
                     writer.Write((ushort)viewTick);
                     writer.Write((byte)((input.LiftPressed ? 1 : 0) | (input.SlidePressed ? 2 : 0) | ((int)input.Kit << 2)));
-                    writer.Write((byte)(((int)input.Emote & 7) | (input.TossPressed ? 8 : 0) | (input.RerollPressed ? 16 : 0)));
+                    writer.Write((byte)(((int)input.Emote & 7) | (input.TossPressed ? 8 : 0) | (input.RerollPressed ? 16 : 0) | (input.DropPressed ? 32 : 0)));
                 }
             }
             return packet;
@@ -185,6 +185,7 @@ namespace OffDuty.Net
                     input.Emote = (EmoteKind)(extra & 7);
                     input.TossPressed = (extra & 8) != 0;
                     input.RerollPressed = (extra & 16) != 0;
+                    input.DropPressed = (extra & 32) != 0;
                 }
             }
             return HostBridge.Valid(input);

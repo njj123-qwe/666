@@ -51,6 +51,11 @@ namespace OffDuty.Net
             get { return IsHost ? host.ChaosFriendlyFire : true; }
             set { if (IsHost) host.ChaosFriendlyFire = value; }
         }
+        public CampaignLoadout[] CampaignCarry
+        {
+            get { return IsHost ? host.CampaignCarry : null; }
+            set { if (IsHost) host.CampaignCarry = value; }
+        }
         public bool CanCancel { get { return !IsHost && !Closed && Frame != null && Frame.State.VoteRemaining > 0; } }
         // The vote belongs to the room, not a particular menu. Keep this
         // edge through Esc, never through focus loss or another proposal.

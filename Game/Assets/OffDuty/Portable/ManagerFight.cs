@@ -213,7 +213,21 @@ namespace OffDuty.Play
             }
             // At 2.6 m/s even a carrier can clear the next 2.45 m circle
             // during its wind-up once a preceding seal wears off.
-            kits[slot].SlowUntil = now + (cause == Strike.Report ? 90 : cause == Strike.Seal ? 98 : 70);
+            bool burnoutEnabled = campaignStage > 0 || rooms[floor].Number == 2 || rooms[floor].Number == 50 || isExplore;
+            bool heavyHit = cause == Strike.Seal || cause == Strike.Audit || cause == Strike.Laser;
+            bool triggerBurnout = burnoutEnabled && (burnoutAt[slot] > 0 && now - burnoutAt[slot] < 480) &&
+                (heavyHit || kits[slot].Tumbling(now));
+            if (triggerBurnout)
+            {
+                kits[slot].SlowUntil = now + 148;
+                kits[slot].TumbleUntil = now + 195;
+                burnoutAt[slot] = 0;
+            }
+            else
+            {
+                kits[slot].SlowUntil = now + (cause == Strike.Report ? 90 : cause == Strike.Seal ? 98 : 70);
+                if (burnoutEnabled) burnoutAt[slot] = now;
+            }
             Tell(slot, source < 0 ? (cause == Strike.Report ? Bulletin.Reported : Bulletin.Hit) :
                 cause == Strike.Report ? Bulletin.Camera : Bulletin.Dash);
             // Reinforcements arrive once, and only from the floor's Snitch (source < 0).

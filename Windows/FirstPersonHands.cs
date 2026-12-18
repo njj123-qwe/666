@@ -218,8 +218,27 @@ namespace OffDuty.Desktop
                     motionState.Send<.12 && motionState.Receive<.12)
                     ArmedHand(kit.Kit(slot),camera,fov,aspect,.011*gait*Math.Sin(motionState.Stride)+breathe*.003,
                         tick,reduced,ref hand,ref elbow,ref curl,ref thumb);
-                if(s==-1 && kit!=null && CollectorLevel>0 && !busy && !pose.Driving)
-                    hand=hand.Nod(.54*(1-approach)*(1-motionState.Receive));
+                if(s==-1 && kit!=null && !busy && !pose.Driving)
+                {
+                    var leftItem=kit.Kit(slot).Item;
+                    bool holdChaos=leftItem==Supply.Microwave || leftItem==Supply.CoffeeSpill || leftItem==Supply.Grapple;
+                    if(holdChaos && motionState.Receive<.12)
+                    {
+                        var lPos=camera.Move(.36*fov,-.34*fov/aspect+.012*Math.Sin(tick*.09), .56);
+                        hand=new Joint(lPos.P,camera.X,camera.Z,camera.Y).Nod(.22).Lean(-.18).Turn(-.22);
+                        elbow=lPos.Point(.14,-.14,-.22);
+                        curl=.92; thumb=.86;
+                        var propJoint=lPos.Move(0,.075,.04).Turn(-.32+(reduced?0:Math.Sin(tick*.12)*.06)).Nod(-.12);
+                        if(leftItem==Supply.Microwave)
+                            propJoint.Move(0,.01,.02).Turn(Math.PI-.28).Size(.60,.60,.60).Place(matrix,handMicrowave);
+                        else if(leftItem==Supply.CoffeeSpill)
+                            propJoint.Move(0,.02,.02).Size(.95,.95,.95).Place(matrix,handCoffee);
+                        else
+                            propJoint.Move(0,.01,.04).Size(.92,.92,.92).Place(matrix,handGrapple);
+                    }
+                    else if(CollectorLevel>0)
+                        hand=hand.Nod(.54*(1-approach)*(1-motionState.Receive));
+                }
                 GlovedHand(hand.Size(.86,.87,.91),curl,thumb);
                 if(s==-1 && kit!=null && CollectorLevel>0)
                     hand.Size(.86,.87,.91).Move(0,.061,.04).Place(matrix,medals[CollectorLevel]);

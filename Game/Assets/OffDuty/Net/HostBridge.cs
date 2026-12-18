@@ -200,11 +200,16 @@ namespace OffDuty.Net
             {
                 result.BeforeCut = command.BeforeCut.Known ? command.BeforeCut : inbox.BeforeCut[slot];
                 inbox.BeforeCut[slot] = default(PlayerIntent.ButtonHistory);
-                inbox.ReadNextPose[slot] = command.LiftPressed || command.SlidePressed || command.Kit != KitKeys.None;
+                inbox.ReadNextPose[slot] = command.LiftPressed || command.SlidePressed || command.TossPressed ||
+                    command.RerollPressed || command.DropPressed || command.Kit != KitKeys.None;
             }
             result.MissingPose = command.MissingPose;
             result.LiftPressed = command.LiftPressed;
             result.SlidePressed = command.SlidePressed;
+            result.TossPressed = command.TossPressed;
+            result.RerollPressed = command.RerollPressed;
+            result.DropPressed = command.DropPressed;
+            result.Emote = command.Emote;
             result.Kit = command.Kit;
             result.GrabPressed = command.GrabPressed;
             result.GrabReleased = command.GrabReleased;

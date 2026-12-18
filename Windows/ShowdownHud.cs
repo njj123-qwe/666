@@ -7,9 +7,44 @@ namespace OffDuty.Desktop
     internal sealed partial class ShiftHud
     {
         private const int Coral=0xff846d,Lilac=0xe6bfff;
+        private struct FloatPop
+        {
+            public PlanPoint At;
+            public double Height;
+            public string Text;
+            public int Color, Born, Duration, Floor;
+            public bool Big;
+        }
+        private readonly FloatPop[] pops=new FloatPop[16];
+        private int popNext, popLastTick=-1, popLastFloor=-1, popLastCoins;
+        private long popRoundId;
+        private readonly int[] popLastHp=new int[5];
+
+        private void PushPop(PlanPoint at,double height,int floor,string text,int color,int duration,bool big)
+        {
+            pops[popNext]=new FloatPop
+            {
+                At=at, Height=height, Floor=floor, Text=text, Color=color,
+                Born=state.Tick, Duration=duration, Big=big
+            };
+            popNext=(popNext+1)%pops.Length;
+        }
 
         private string UpdateLine(StaffKit k)
         {
+            if(k.Story==Bulletin.NoSpace && fx.Showdown!=null && fx.Showdown.CampaignStage>0 &&
+                player.Floor==0 && fx.Showdown.Floor(0).Boss.Maximum>0 && fx.Showdown.Floor(0).Boss.Alive)
+                return Loc.T("EXIT LOCKED — Defeat Floor Boss for Keycard!","绿梯门禁锁死 — 先击倒本关 Boss 夺取门禁卡！");
+            if(k.Story==Bulletin.Placed && fx.Showdown!=null)
+            {
+                for(int i=0;i<fx.Showdown.PropCount;++i)
+                {
+                    var pr=fx.Showdown.Prop(i);
+                    if(pr.Kind==ChaosPropKind.DeliveryCrate && Math.Abs(pr.Target.Y-777.0)<0.5 &&
+                        pr.Owner==slot && pr.Born==k.StoryAt-40)
+                        return Loc.T("Dropped tool on floor — teammates can grab it!","已共享道具到地面 — 队友走近即可拾取！");
+                }
+            }
             return Loc.BulletinText(k.Story,k,fx.Showdown.Floor(player.Floor));
         }
 
@@ -45,9 +80,12 @@ namespace OffDuty.Desktop
             bool busy=state.VoteRemaining>0 || state.HoldTicks>0 || player.RecoveryTicks>0 || voteNotice.Length>0;
             BigEventOverlay();
             OvertimeLockdownOverlay();
+            ImpactFlash(k,room);
+            FloatingPopups(k,room);
             ModStrip(k);
             StyleRankBadge(k);
             ChaosStatusOverlay(k);
+            BurnoutOverlays(k);
             EmoteBubbles();
             if(!busy) CorporateImToast(practice);
             if(local!=null && local.EmoteWheelOpen) DrawEmoteWheel();
@@ -111,6 +149,148 @@ namespace OffDuty.Desktop
             double frac=grade>=5?1.0:Math.Min(1.0,Math.Max(0,(k.StylePoints-prev)/(double)Math.Max(1,next-prev)));
             Box(Left+48,y+22,w-56,3.5,0x1d3b49,1.5);
             if(frac>0) Box(Left+48,y+22,(w-56)*frac,3.5,accent,1.5);
+        }
+
+        private void ImpactFlash(StaffKit k,DepartmentState room)
+        {
+            if(options.ReducedMotion || state.Tick<=0 || player.RideTicks>0) return;
+            double flash=0;
+            int col=0xfff0a6;
+            if(room.Boss.OutAt>0 && state.Tick-room.Boss.OutAt>=0 && state.Tick-room.Boss.OutAt<4)
+            {
+                flash=.26*(1-(state.Tick-room.Boss.OutAt)/4.0);
+                col=Gold;
+            }
+            for(int i=0;i<fx.Showdown.PropCount;++i)
+            {
+                var pr=fx.Showdown.Prop(i);
+                if(pr.Kind!=ChaosPropKind.BlastWave || pr.Floor!=player.Floor) continue;
+                int age=state.Tick-pr.Born;
+                if(age>=0 && age<4 && player.Position.DistanceTo(pr.Position)<14)
+                {
+                    flash=Math.Max(flash,.24*(1-age/4.0));
+                    col=0xffd268;
+                }
+            }
+            if(flash>.01)
+            {
+                Box(0,0,W,18,col,0,flash);
+                Box(0,H-18,W,18,col,0,flash);
+                Box(0,0,18,H,col,0,flash);
+                Box(W-18,0,18,H,col,0,flash);
+            }
+        }
+
+        private void FloatingPopups(StaffKit k,DepartmentState room)
+        {
+            if(fx.Showdown==null || player.RideTicks>0) return;
+            if(state.RoundId!=popRoundId || state.Tick<popLastTick || player.Floor!=popLastFloor)
+            {
+                popRoundId=state.RoundId;
+                popLastTick=state.Tick;
+                popLastFloor=player.Floor;
+                popLastCoins=k.Coins;
+                Array.Clear(pops,0,pops.Length);
+                for(int j=0;j<4;++j) popLastHp[j]=room.Actor(j).Health;
+                popLastHp[4]=fx.Showdown.DirectorFloor==player.Floor?fx.Showdown.Director.Health:0;
+            }
+            else if(state.Tick>popLastTick)
+            {
+                for(int j=0;j<4;++j)
+                {
+                    var a=room.Actor(j);
+                    int prev=popLastHp[j];
+                    if(a.Health<prev && prev>0)
+                    {
+                        int dmg=prev-a.Health;
+                        bool ko=!a.Alive;
+                        string txt=ko
+                            ? (j==1 && room.BossArchetype==BossKind.CeoMech?Loc.T("★ CEO MECH KO! +400c","★ 董事长机甲宕机！+400币"):
+                               j==1?Loc.T("★ BOSS KO! KEYCARD!","★ BOSS 击倒！门禁解锁！"):Loc.T("KO!","击倒！"))
+                            : (dmg>=3?Loc.T("CRIT -","暴击 -")+dmg+"!":"-"+dmg+"!");
+                        PushPop(a.Position,j==1?2.65:1.95,player.Floor,txt,ko?Gold:dmg>=3?0xff4d3b:0xffe46b,ko?65:40,ko||dmg>=3);
+                    }
+                    popLastHp[j]=a.Health;
+                }
+                if(fx.Showdown.DirectorFloor==player.Floor)
+                {
+                    var d=fx.Showdown.Director;
+                    int prev=popLastHp[4];
+                    if(d.Health<prev && prev>0)
+                    {
+                        int dmg=prev-d.Health;
+                        bool ko=!d.Alive;
+                        PushPop(d.Position,2.55,player.Floor,ko?Loc.T("★ DIRECTOR KO! +200c","★ 总监击退！+200币"):"-"+dmg+"!",
+                            ko?Gold:0xff3b8d,ko?65:40,ko||dmg>=3);
+                    }
+                    popLastHp[4]=d.Health;
+                }
+                for(int i=0;i<fx.Showdown.PropCount;++i)
+                {
+                    var pr=fx.Showdown.Prop(i);
+                    if(pr.Kind==ChaosPropKind.BlastWave && pr.Floor==player.Floor && pr.Born>popLastTick && pr.Born<=state.Tick)
+                        PushPop(pr.Position,1.65,player.Floor,Loc.T("BOOM!!","爆破！！"),0xff7c2e,46,true);
+                }
+                if(k.Coins>popLastCoins)
+                {
+                    int delta=k.Coins-popLastCoins;
+                    if(delta>=15)
+                        PushPop(player.Position+PlanPoint.Forward(player.Yaw)*2.6+PlanPoint.Right(player.Yaw)*.68,2.10,player.Floor,
+                            "+"+delta+Loc.T("c","币"),Gold,42,delta>=80);
+                }
+                popLastCoins=k.Coins;
+                popLastTick=state.Tick;
+            }
+            for(int i=0;i<pops.Length;++i)
+            {
+                var p=pops[i];
+                if(string.IsNullOrEmpty(p.Text) || p.Floor!=player.Floor) continue;
+                int age=state.Tick-p.Born;
+                if(age<0 || age>=p.Duration) continue;
+                double f=age/(double)p.Duration;
+                double alpha=f<.7?1.0:Math.Max(0,(1.0-f)/.3);
+                double lift=options.ReducedMotion?.25:f*1.15;
+                System.Drawing.PointF pt;
+                if(!G.Camera.Project(V3.At(p.At,p.Height+lift),G.Width,G.Height,out pt)) continue;
+                double ux=pt.X/Scale, uy=pt.Y/Scale;
+                if(ux<Left || ux>Right || uy<Top+36 || uy>H-Top-36) continue;
+                double sz=p.Big?20:16;
+                double bw=Math.Max(52,Width(p.Text,sz)+20);
+                Box(ux-bw*.5,uy-sz*.65,bw,sz*1.32,0x08131d,8,.82*alpha);
+                Type(p.Text,ux,uy,sz,p.Color,alpha:alpha);
+            }
+        }
+
+        private void BurnoutOverlays(StaffKit k)
+        {
+            if(fx.Showdown==null || player.RideTicks>0) return;
+            if(k.Downed(state.Tick))
+            {
+                int sec=Math.Max(1,(k.SlowUntil-state.Tick+49)/50);
+                double bw=Math.Min(W-2*Left-180,470);
+                double by=H-Top-122;
+                double pulse=options.ReducedMotion?.90:.76+.20*Math.Sin(state.Tick*.28);
+                Glass(Mid-bw*.5,by,bw,38,0x4a1018,11,pulse,0xff4d3b);
+                string txt=Loc.T("☕ 996 BURNOUT! Crawl to ally for [E] Coffee Revive ("+sec+"s)",
+                    "☕ 996 过劳晕倒！爬向队友按 [E] 或射击泼咖啡救起 ("+sec+"秒)");
+                Type(txt,Mid,by+19,15,Gold,limit:bw-20);
+            }
+            foreach(int other in state.Connected)
+            {
+                if(other==slot) continue;
+                var ok=fx.Showdown.Kit(other);
+                if(!ok.Downed(state.Tick)) continue;
+                var p=Peer(other);
+                if(p.Floor!=player.Floor || p.RideTicks>0) continue;
+                System.Drawing.PointF pt;
+                if(!G.Camera.Project(V3.At(p.Position,1.45),G.Width,G.Height,out pt)) continue;
+                double ux=pt.X/Scale, uy=pt.Y/Scale;
+                if(ux<Left || ux>Right || uy<Top || uy>H-Top) continue;
+                string tag=Loc.T("☕ REVIVE [E / SHOOT]!","☕ 泼咖啡救起 [E / 射击]！");
+                double w=Math.Max(130,Width(tag,14)+22);
+                Glass(ux-w*.5,uy-30,w,30,0x4a1018,10,.95,Gold);
+                Type(tag,ux,uy-15,14,Gold);
+            }
         }
 
         private void ChaosStatusOverlay(StaffKit k)
@@ -248,11 +428,11 @@ namespace OffDuty.Desktop
             }
             Type(wear?Loc.WearShort(k.Wear):Loc.T("Gear","装备"),x2+slotW*.5,y+38,14,wear?Lilac:0x6d8990,limit:slotW-10);
 
-            // Slot 3: Supply Tool [G]
+            // Slot 3: Supply Tool [G] Use / [T] Drop-Share
             double x3=x2+slotW+gap;
             Glass(x3,y,slotW,h,Deep,11,tool?.90:.68,tool?Gold:0);
             Key("G",x3+14,y+15,18,16,tool?Gold:0x4e6770,tool?Ink:Paper);
-            if(tool) Type(Loc.T("USE","可用"),x3+slotW-8,y+15,11,Green,1);
+            if(tool) Type(Loc.T("[T] DROP","[T] 共享"),x3+slotW-6,y+15,10,Green,1,limit:54);
             Type(tool?Loc.ToolShort(k.Item):Loc.T("Tool","道具"),x3+slotW*.5,y+38,14,tool?Gold:0x6d8990,limit:slotW-10);
         }
 

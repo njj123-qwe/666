@@ -448,6 +448,22 @@ namespace OffDuty.Desktop
             if(floor>=0 && floor<scene.FloorCount)
             {
                 var room=scene.Floor(floor);
+                if(scene.CampaignStage>0 && floor==0 && room.Boss.Maximum>0 && room.Boss.Alive)
+                {
+                    // Hard Campaign Keycard Laser Barrier across Green Exit doorway until floor Boss is defeated!
+                    double pulse=reduced?.72:.55+.40*Math.Sin(tick*.26);
+                    for(int b=0;b<3;++b)
+                    {
+                        double ly=.68+b*.66;
+                        g.Quad(new V3(10.65,ly+.055,2.95),new V3(13.35,ly+.055,2.95),
+                            new V3(13.35,ly-.055,2.95),new V3(10.65,ly-.055,2.95),0xff2438,.78*pulse);
+                        g.Quad(new V3(10.65,ly+.02,2.97),new V3(13.35,ly+.02,2.97),
+                            new V3(13.35,ly-.02,2.97),new V3(10.65,ly-.02,2.97),0xffd0d6,.92*pulse);
+                    }
+                    RingAt(new PlanPoint(12,3.15),1.25,.10,.05,0xff2438,.85*pulse,24,3,reduced?0:tick*.05);
+                    if(Range(new PlanPoint(12,3.0))<18)
+                        WorldTag(new PlanPoint(12,3.0),Loc.T("KEYCARD LOCKED · KO BOSS!","门禁锁定 · 干翻 Boss 夺卡！"),2.55,0xff3b3b,2.35,.38);
+                }
                 if(room.BossArchetype==BossKind.CeoMech && room.Boss.Alive)
                 {
                     var bp=room.Boss.Position;
@@ -573,8 +589,9 @@ namespace OffDuty.Desktop
                 else if(pr.Kind==ChaosPropKind.DeliveryCrate)
                 {
                     int age=Math.Max(0,tick-pr.Born);
-                    bool falling=age<40;
-                    double cy=falling?5.2*(1.0-age/40.0)+.34:.34+(reduced?0:Math.Sin(tick*.15)*.05);
+                    bool shared=Math.Abs(pr.Target.Y-777.0)<0.5;
+                    bool falling=!shared && age<40;
+                    double cy=falling?5.2*(1.0-age/40.0)+.34:.30+(reduced?0:Math.Sin(tick*.16)*.05);
                     if(falling)
                     {
                         double f=age/40.0;
@@ -583,18 +600,29 @@ namespace OffDuty.Desktop
                     }
                     else
                     {
-                        RingAt(p,1.15,.08,.04,0x58ffd2,.92,28,4,reduced?0:tick*.05);
+                        RingAt(p,1.15,.09,.04,shared?0x34d399:0x58ffd2,.94,28,4,reduced?0:tick*.06);
                     }
-                    double s=.36;
+                    double s=shared?.28:.36;
+                    int cFront=shared?0x10b981:0xe89c42;
+                    int cBack=shared?0x047857:0xc97e2c;
+                    int cSide=shared?0x059669:0xd88e36;
+                    int cTop=shared?0xffd24c:0xffd268;
                     g.Push();
                     g.Move(p.X,cy,p.Y);
-                    g.Quad(new V3(-s,s,s),new V3(s,s,s),new V3(s,-s,s),new V3(-s,-s,s),0xe89c42);
-                    g.Quad(new V3(s,s,-s),new V3(-s,s,-s),new V3(-s,-s,-s),new V3(s,-s,-s),0xc97e2c);
-                    g.Quad(new V3(-s,s,-s),new V3(-s,s,s),new V3(-s,-s,s),new V3(-s,-s,-s),0xd88e36);
-                    g.Quad(new V3(s,s,s),new V3(s,s,-s),new V3(s,-s,-s),new V3(s,-s,s),0xd88e36);
-                    g.Quad(new V3(-s,s,-s),new V3(s,s,-s),new V3(s,s,s),new V3(-s,s,s),0xffd268);
+                    if(shared && !reduced) g.RotateY(tick*.05);
+                    g.Quad(new V3(-s,s,s),new V3(s,s,s),new V3(s,-s,s),new V3(-s,-s,s),cFront);
+                    g.Quad(new V3(s,s,-s),new V3(-s,s,-s),new V3(-s,-s,-s),new V3(s,-s,-s),cBack);
+                    g.Quad(new V3(-s,s,-s),new V3(-s,s,s),new V3(-s,-s,s),new V3(-s,-s,-s),cSide);
+                    g.Quad(new V3(s,s,s),new V3(s,s,-s),new V3(s,-s,-s),new V3(s,-s,s),cSide);
+                    g.Quad(new V3(-s,s,-s),new V3(s,s,-s),new V3(s,s,s),new V3(-s,s,s),cTop);
                     g.Pop();
-                    if(!falling && Range(p)<14) WorldTag(p,Loc.T("LOOT DROP!","盲盒补给！"),1.22,0x58ffd2,1.35,.32);
+                    if(!falling && Range(p)>1.65 && Range(p)<14)
+                    {
+                        string tag=shared
+                            ? Loc.T("SHARE: ","共享：")+Loc.ToolShort((Supply)Math.Max(1,Math.Min((int)Supply.Grapple,(int)Math.Round(pr.Target.X))))
+                            : Loc.T("LOOT DROP!","盲盒补给！");
+                        WorldTag(p,tag,1.18,shared?0x34d399:0x58ffd2,1.55,.32);
+                    }
                 }
                 else if(pr.Kind==ChaosPropKind.GrappleBeam)
                 {

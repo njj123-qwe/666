@@ -146,7 +146,7 @@ namespace OffDuty.Desktop
                 bool camp = room.CampaignStage > 0;
                 Box(modeRect.X, modeRect.Y, modeRect.Width, modeRect.Height, camp ? 0x5c2414 : 0x17444b, 10);
                 string modeLabel = camp
-                    ? Loc.T("Mode: ", "模式：") + Loc.CampaignStageName(room.CampaignStage)
+                    ? Loc.T("Mode: ", "模式：") + Loc.CampaignStageName(room.CampaignStage) + (room.CampaignCarry != null && room.CampaignStage > 1 ? Loc.T(" ★Gear", " ★携装") : "")
                     : Loc.T("Mode: Random 4-Floor Shift  ▸", "模式：随机四层大厂班表  ▸");
                 Type(modeLabel, modeRect.X + 14, modeRect.Y + 17, 14, camp ? Gold : Green, 0, limit: modeRect.Width - 26);
                 var ffRect = MenuLayout.RoomFfRect();

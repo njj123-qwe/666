@@ -117,8 +117,13 @@ namespace OffDuty.Desktop
             var sd=fx.Showdown;
             int tick=state.Tick;
             var kit=sd.Kit(slot);
-            double roll=0, sx=0, sy=0, sz=0;
-            if(kit.Tumbling(tick))
+            double roll=0, sx=0, sy=0, sz=0, fovPunch=0;
+            if(kit.Downed(tick))
+            {
+                roll+=.26*Math.Sin(tick*.18);
+                sy-=0.52;
+            }
+            else if(kit.Tumbling(tick))
             {
                 roll+=Math.Sin(tick*.42)*.24;
                 sy+=Math.Abs(Math.Sin(tick*.35))*.14;
@@ -139,10 +144,17 @@ namespace OffDuty.Desktop
                 if(d>14) continue;
                 double amp=(1-age/22.0)*(1-d/15.0)*.14;
                 if(amp>shake) shake=amp;
+                if(age<4 && d<12) fovPunch=Math.Max(fovPunch,5.2*(1-age/4.0));
             }
             if(me.Floor>=0 && me.Floor<sd.FloorCount)
             {
                 var room=sd.Floor(me.Floor);
+                if(room.Boss.OutAt>0 && tick-room.Boss.OutAt>=0 && tick-room.Boss.OutAt<6)
+                {
+                    double f=1-(tick-room.Boss.OutAt)/6.0;
+                    fovPunch=Math.Max(fovPunch,6.0*f);
+                    shake=Math.Max(shake,.12*f);
+                }
                 if(room.Boss.Impact>0 && tick-room.Boss.Impact>=0 && tick-room.Boss.Impact<16 &&
                     room.Boss.Impact-room.Boss.WindUp==Manager.Duration(Strike.Seal))
                 {
@@ -155,6 +167,8 @@ namespace OffDuty.Desktop
                     }
                 }
             }
+            if(kit.HitAt>0 && tick-kit.HitAt>=0 && tick-kit.HitAt<3)
+                fovPunch=Math.Max(fovPunch,2.6*(1-(tick-kit.HitAt)/3.0));
             if(sd.DirectorFloor==me.Floor && sd.Director.Impact>0 && tick-sd.Director.Impact>=0 &&
                 tick-sd.Director.Impact<18 && sd.Director.Impact-sd.Director.WindUp==Manager.Duration(Strike.Audit))
             {
@@ -172,8 +186,8 @@ namespace OffDuty.Desktop
                 sz+=Math.Sin(tick*2.3+1.1)*shake;
                 roll+=Math.Sin(tick*1.7)*shake*.65;
             }
-            if(roll==0 && sx==0 && sy==0 && sz==0) return view;
-            return new View(view.Eye+new V3(sx,sy,sz),view.Yaw,view.Pitch,view.Fov,view.Floor,view.RideTicks,roll);
+            if(roll==0 && sx==0 && sy==0 && sz==0 && fovPunch==0) return view;
+            return new View(view.Eye+new V3(sx,sy,sz),view.Yaw,view.Pitch,Math.Max(55,view.Fov-fovPunch),view.Floor,view.RideTicks,roll);
         }
 
         public void Reset() {cast.Reset();}

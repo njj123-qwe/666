@@ -64,6 +64,8 @@ namespace OffDuty.Desktop
         internal bool OnExploreCard {get;private set;}
         internal bool OnCampaignCard {get;private set;}
         public bool InCampaign {get{return Tower && Session.Shift!=null && Session.Shift.IsCampaign;}}
+        internal CampaignLoadout[] CampaignCarry {get;private set;}
+        internal int PendingCampaignStage {get;private set;}
         public int NextCampaignStage
         {
             get
@@ -309,12 +311,37 @@ namespace OffDuty.Desktop
                     CountBits(runApprovalsMask),runDirectorsDown,runVisitedMask,runModsMask);
                 if(state.Passed || RoundHighlight==HighlightKind.CeoDefeated)
                     profile.Career.RecordCampaignClear(shift.CampaignStage);
+                if(state.Passed && shift.CampaignStage<5 && Session.Simulation!=null && Session.Simulation.Effects.Showdown!=null)
+                {
+                    var sd=Session.Simulation.Effects.Showdown;
+                    var carry=new CampaignLoadout[sd.Count];
+                    for(int i=0;i<sd.Count;++i) carry[i]=CampaignLoadout.FromKit(sd.Kit(i));
+                    CampaignCarry=carry;
+                    PendingCampaignStage=shift.CampaignStage+1;
+                    if(Room!=null && Room.IsHost)
+                    {
+                        Room.CampaignStage=PendingCampaignStage;
+                        Room.CampaignCarry=carry;
+                    }
+                }
+                else if(state.Passed && shift.CampaignStage>=5)
+                {
+                    CampaignCarry=null;
+                    PendingCampaignStage=0;
+                    if(Room!=null && Room.IsHost) Room.CampaignCarry=null;
+                }
+                else
+                {
+                    PendingCampaignStage=shift.CampaignStage;
+                }
                 OffDuty.Net.SteamPlatform.SyncFromProgress(AlbumMask,profile.Career.CampaignClearedMask,
                     RoundHighlight,FinalAward.StyleGrade);
                 OffDuty.Net.SteamPlatform.CloudWriteText("career-summary.txt",
                     "coins="+profile.Career.LifetimeCoins+";campaign="+profile.Career.CampaignClearedMask+";stamps="+AlbumMask);
                 return;
             }
+            CampaignCarry=null;
+            PendingCampaignStage=0;
             var history=profile.History;
             if(shift.Tower==null)
             {
@@ -598,7 +625,10 @@ namespace OffDuty.Desktop
             }
             if(key==Keys.K && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
             {
-                Session.StartCampaign(NextCampaignStage,1);
+                int stage=NextCampaignStage;
+                if(stage<=1) CampaignCarry=null;
+                PendingCampaignStage=0;
+                Session.StartCampaign(stage,1,stage>1?CampaignCarry:null);
                 if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
                 Begin(Session.Simulation.Current.RoundId);
                 Present(null);
@@ -717,7 +747,26 @@ namespace OffDuty.Desktop
                     break;
                 case GamePage.Results:
                     if(Room!=null && Selection==0) NextRoom();
-                    else Leave(Selection==0?GamePage.Reopen:GamePage.Door);
+                    else if(Room==null && Selection==0 && PendingCampaignStage>0)
+                    {
+                        int nextStage=PendingCampaignStage;
+                        var carry=CampaignCarry;
+                        Mixer.Stop();
+                        Subtitles.Clear();
+                        Hints.Clear();
+                        Best=null;
+                        SaveFailed=false;
+                        Session.ReturnToLobby();
+                        Session.StartCampaign(nextStage,1,nextStage>1?carry:null);
+                        if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+                        Begin(Session.Simulation.Current.RoundId);
+                        Present(null);
+                    }
+                    else
+                    {
+                        if(Selection!=0) { CampaignCarry=null; PendingCampaignStage=0; }
+                        Leave(Selection==0?GamePage.Reopen:GamePage.Door);
+                    }
                     break;
                 default: RoomAction(); break;
             }

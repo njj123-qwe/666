@@ -485,13 +485,38 @@ namespace OffDuty.Desktop
                         "九层自由探索 · 已打卡 "+flow.Career.VisitedFloorCount()+" / "+TowerFloor.Numbers.Count+" 层");
                     note=Loc.T("Exploration progress saved to Wardrobe · Unranked","探索进度已记入工牌衣橱，不计正式排名");
                 }
+                else if(flow.InCampaign && flow.Session.Shift!=null)
+                {
+                    int st=flow.Session.Shift.CampaignStage;
+                    if(r.Passed && st<5 && flow.CampaignCarry!=null && flow.CampaignCarry.Length>0)
+                    {
+                        var c=flow.CampaignCarry[0];
+                        record=Loc.T("CARRYING TO STAGE "+(st+1)+": "+Loc.WeaponShort(c.Weapon)+(c.WeaponTier>0?" +"+c.WeaponTier:"")+" · "+c.Coins+" Coins",
+                            "携装挺进第 "+(st+1)+" 关："+Loc.WeaponShort(c.Weapon)+(c.WeaponTier>0?" +"+c.WeaponTier:"")+" · "+c.Coins+" 摸鱼币");
+                        note=Loc.T("All weapons, combo mods & coins carry over into the next stage!","本局武器、改装组合与摸鱼币将完整继承进下一关！");
+                    }
+                    else if(r.Passed && st>=5)
+                    {
+                        record=Loc.T("★ 5-STAGE 996 ESCAPE CAMPAIGN CLEARED!","★ 逃离大厂 5 关全战役大通关！");
+                        note=Loc.T("Chairman Mech defeated — you escaped 996!","终极董事长机甲已宕机，全员光荣下班！");
+                    }
+                    else
+                    {
+                        record=Loc.T("Stage "+st+" Failed — Retry keeping your stage-entry loadout","第 "+st+" 关未通过 — 重试将保留进关前装备");
+                        note=Loc.T("Smash the floor Boss first to unlock the Green Lift Keycard!","提示：先干翻本关 Boss 抢到门禁卡才能刷绿梯收工！");
+                    }
+                }
                 else if(!string.IsNullOrEmpty(flow.StorageNotice)) note=flow.StorageNotice;
                 else if(flow.SaveFailed) note=Loc.T("Settings failed to save — check storage permissions","设置未保存，请检查存储空间和写入权限");
                 Type(record,640,489,17,0x365856,limit:615);
                 Type(note,640,518,15,flow.SaveFailed?0x9e3529:0x476665,bold:false,limit:615);
             }
             else Type(closed?flow.Notice+" · "+line:line,640,501,17,0x365856,limit:615);
-            Button(0,closed?Loc.T("NEW LOBBY","重新组队"):flow.Room!=null?Loc.T("BACK TO LOBBY","回房再玩"):Loc.T("PLAY AGAIN","再来一班"),"repeat",true);
+            string primaryBtn=closed?Loc.T("NEW LOBBY","重新组队"):
+                flow.Room!=null?(flow.InCampaign && r.Passed && flow.PendingCampaignStage>0?Loc.T("NEXT STAGE · LOBBY","回房冲第 "+flow.PendingCampaignStage+" 关"):Loc.T("BACK TO LOBBY","回房再玩")):
+                flow.PendingCampaignStage>0?(r.Passed?Loc.T("STAGE "+flow.PendingCampaignStage+" · KEEP GEAR","携装冲第 "+flow.PendingCampaignStage+" 关"):Loc.T("RETRY STAGE "+flow.PendingCampaignStage,"重战第 "+flow.PendingCampaignStage+" 关")):
+                Loc.T("PLAY AGAIN","再来一班");
+            Button(0,primaryBtn,"repeat",true);
             Button(1,Loc.T("MAIN MENU","回门外"),"back");
         }
     }

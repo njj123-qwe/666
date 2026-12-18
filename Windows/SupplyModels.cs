@@ -9,6 +9,7 @@ namespace OffDuty.Desktop
     {
         private readonly Mesh[] stock=new Mesh[11];
         private Mesh dish, pellet, runner;
+        private Mesh handMicrowave, handCoffee, handGrapple;
         private readonly Mesh[] dossiers=new Mesh[6], medals=new Mesh[6];
         private Mesh pan;
         private void ModelSupplies()
@@ -32,6 +33,28 @@ namespace OffDuty.Desktop
             });
             dish=Bake(true,RivalCostume.Pizza);
             pan=Bake(false,GoldPan);
+            handMicrowave=Bake(false,m=>{
+                var j=Joint.Identity;
+                m.SoftBox(j,0xeef2f6,.24,.15,.16,.022);
+                m.SoftBox(j.Move(-.03,0,.082),0xff9f2e,.14,.10,.016,.006);
+                m.SoftBox(j.Move(.075,.025,.082),0x1e293b,.042,.085,.014,.004);
+                m.Oval(j.Move(.075,-.03,.086),0xff2e3b,.016,.016,.012,8);
+            });
+            handCoffee=Bake(false,m=>{
+                var j=Joint.Identity;
+                m.Loft(j,0xf8fafc,14,.92,.78,new Ring(-.08,.044,.044),new Ring(.07,.062,.062));
+                m.Loft(j,0xc48a52,14,.92,.78,new Ring(-.03,.053,.053),new Ring(.035,.060,.060));
+                m.Rod(new V3(0,.07,0),new V3(0,.095,0),0x1e293b,.066,1,1,14);
+                m.SoftBox(j.Move(0,.10,.03),0x334155,.03,.02,.03,.005);
+            });
+            handGrapple=Bake(false,m=>{
+                var j=Joint.Identity;
+                m.SoftBox(j,0x1e293b,.09,.07,.16,.016);
+                m.SoftBox(j.Move(0,.042,0),0xf59e0b,.075,.02,.12,.006);
+                m.Rod(new V3(0,0,.07),new V3(0,0,.17),0x38bdf8,.024,1,1,10);
+                for(int s=-1;s<=1;s+=2)
+                    m.Rod(new V3(0,0,.16),new V3(.065*s,.035,.22),0x7df9ff,.014,1,.7,8);
+            });
             for(int i=0;i<6;++i)
             {
                 int index=i;

@@ -24,6 +24,32 @@ namespace OffDuty.Play
             if (ValidPlayer(slot)) kits[slot].Item = item;
         }
 
+        internal bool DropSupplyToFloor(int slot, int floor)
+        {
+            if (!ValidPlayer(slot) || kits[slot].Item == Supply.None)
+            {
+                if (ValidPlayer(slot)) Tell(slot, Bulletin.NoTool);
+                return false;
+            }
+            var item = kits[slot].Item;
+            var player = people[slot];
+            var map = layout.For(floor);
+            var spot = GroundMotion.Slide(player.Position, PlanPoint.Forward(player.Yaw) * 1.15, 0.35, map);
+            kits[slot].Item = Supply.None;
+            AddProp(new ChaosProp
+            {
+                Kind = ChaosPropKind.DeliveryCrate,
+                Floor = floor,
+                Owner = slot,
+                Born = Math.Max(1, now - 40), // Instantly landed on floor for teammate pickup
+                FuseUntil = now + 880,
+                Position = spot,
+                Target = new PlanPoint((int)item, 777.0)
+            });
+            Tell(slot, Bulletin.Placed);
+            return true;
+        }
+
         private void AddProp(ChaosProp prop)
         {
             if (propCount >= props.Length)
@@ -279,8 +305,9 @@ namespace OffDuty.Play
                 {
                     if (now >= p.FuseUntil) continue;
                     int age = now - p.Born;
-                    // On landing tick (age == 40), bonk nearby rivals!
-                    if (age == 40)
+                    bool shared = Math.Abs(p.Target.Y - 777.0) < 0.5;
+                    // On landing tick (age == 40), bonk nearby rivals (airdrop crates only)!
+                    if (!shared && age == 40)
                     {
                         for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
                         {
@@ -302,10 +329,21 @@ namespace OffDuty.Play
                         for (int slot = 0; slot < people.Length; ++slot)
                         {
                             if (!On(slot, p.Floor) || people[slot].Position.DistanceTo(p.Position) > 1.35) continue;
-                            Supply[] chaosPool = { Supply.Microwave, Supply.CoffeeSpill, Supply.Grapple };
-                            kits[slot].Item = chaosPool[(now + slot) % chaosPool.Length];
-                            AwardCoins(slot, 35, 30);
-                            Tell(slot, Bulletin.CrateLoot);
+                            if (shared && slot == p.Owner && age < 75) continue; // 0.7s drop grace for sharer
+                            if (shared)
+                            {
+                                int raw = (int)Math.Round(p.Target.X);
+                                if (raw >= 1 && raw <= (int)Supply.Grapple) kits[slot].Item = (Supply)raw;
+                                if (slot != p.Owner && ValidPlayer(p.Owner)) AwardCoins(p.Owner, 15, 25);
+                                Tell(slot, Bulletin.CrateLoot);
+                            }
+                            else
+                            {
+                                Supply[] chaosPool = { Supply.Microwave, Supply.CoffeeSpill, Supply.Grapple };
+                                kits[slot].Item = chaosPool[(now + slot) % chaosPool.Length];
+                                AwardCoins(slot, 35, 30);
+                                Tell(slot, Bulletin.CrateLoot);
+                            }
                             claimed = true;
                             break;
                         }

@@ -74,10 +74,13 @@ namespace OffDuty.Play
                 Begin(TowerPlan.FreeExplore(), checked(lastRound + 1));
         }
 
-        public void StartCampaign(int stage, int players = 1)
+        public void StartCampaign(int stage, int players = 1, CampaignLoadout[] carry = null)
         {
             if (deck.IsTower && Stage == SessionStage.Door)
+            {
                 Begin(TowerPlan.Campaign(stage, players), checked(lastRound + 1));
+                if (Simulation != null && carry != null) Simulation.ApplyCampaignLoadout(carry);
+            }
         }
 
         // Explicit host openings use the room's already confirmed selection.

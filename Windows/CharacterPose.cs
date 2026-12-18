@@ -114,7 +114,7 @@ namespace OffDuty.Desktop
             {
                 var m=motion[i];
                 double airY=0;
-                bool tumble=false, slipRagdoll=false;
+                bool tumble=false, slipRagdoll=false, downed=false;
                 if(i<7 && bodies[i].TossTicks>0)
                 {
                     double t=1.0-Math.Min(1.0,bodies[i].TossTicks/(double)ShowdownTuning.AirTossTicks);
@@ -123,9 +123,11 @@ namespace OffDuty.Desktop
                 else if(i>=7 && showdown!=null && i-7<showdown.Count)
                 {
                     var kit=showdown.Kit(i-7);
-                    tumble=kit.Tumbling(state.Tick);
-                    slipRagdoll=kit.Slipping(state.Tick);
-                    if(tumble && !reduced) airY=.32+.52*Math.Abs(Math.Sin(state.Tick*.28+(i-7)));
+                    downed=kit.Downed(state.Tick);
+                    tumble=!downed && kit.Tumbling(state.Tick);
+                    slipRagdoll=!downed && kit.Slipping(state.Tick);
+                    if(downed) airY=.08;
+                    else if(tumble && !reduced) airY=.32+.52*Math.Abs(Math.Sin(state.Tick*.28+(i-7)));
                 }
                 var leg=V3.At(marks[i],OfficeScene.FloorY(marks[i])+airY);
                 if (i<7 && m.Seat>=0 && m.Sit>.99)
@@ -140,12 +142,14 @@ namespace OffDuty.Desktop
                 var model=models[i<7?bodies[i].Id:"Q"][lod];
                 double eye=i<7?0:players[i-7].Pitch;
                 var rig=Joint.At(leg,m.Yaw);
-                if(tumble && !reduced)
+                if(downed)
+                    rig=rig.Move(0,.16,0).Nod(Math.PI*.46).Lean(reduced?0:Math.Sin(state.Tick*.24)*.15).Move(0,-.16,0);
+                else if(tumble && !reduced)
                     rig=rig.Move(0,.55,0).Nod(state.Tick*.36+(i-7)).Lean(state.Tick*.24).Move(0,-.55,0);
                 else if(slipRagdoll && !reduced)
                     rig=rig.Move(0,.28,0).Nod(-.66).Lean(Math.Sin(state.Tick*.55)*.45).Move(0,-.28,0);
                 poses[i]=Solve(model,rig,state.Tick,i,m,cart,eye,reduced);
-                poses[i].RagdollTumble=tumble;
+                poses[i].RagdollTumble=tumble || downed;
                 poses[i].RagdollSlip=slipRagdoll;
                 if(i<7)
                 {

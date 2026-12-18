@@ -235,19 +235,34 @@ namespace OffDuty.Desktop.Tests
                     };
                     game.Room.Step(look);
                 }
-                // Give Microwave & throw it so Microwave + towering CeoMech + Stage 5 Finale Quest Banner render together!
+                // Give Microwave -> capture 1st-Person 3D Microwave held in left hand + towering CeoMech + Stage 5 Finale!
                 sim.GiveSupply(0, Supply.Microwave);
-                game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1) { Kit = KitKeys.Tool });
-                Check.That(window.Render(), "Failed to render 50F CeoMech closeup");
+                game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1));
+                Check.That(sim.BossKeycardLocked, "Campaign Stage 5 Green Exit must be keycard-locked while CeoMech is alive");
+                Check.That(window.Render(), "Failed to render 50F CeoMech + 1st-person Microwave");
                 using (FrameCapture.Read(window, "REL10-ceo-mech-closeup.png")) { }
 
-                // Advance until Microwave detonates -> capture Paper-Storm explosion + Camera Shake!
-                for (int t = 0; t < ShowdownTuning.MicrowaveFuseTicks + 5; ++t)
+                // Test [T] Drop/Share Supply -> spawns emerald Shared Crate on floor, then re-give & throw Microwave!
+                game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1) { DropPressed = true });
+                Check.That(sim.Effects.Showdown.PropCount >= 1 && sim.Effects.Showdown.Prop(0).Kind == ChaosPropKind.DeliveryCrate &&
+                    Math.Abs(sim.Effects.Showdown.Prop(0).Target.Y - 777.0) < 0.5, "DropPressed should spawn a Shared Supply Crate");
+                Check.That(window.Render(), "Failed to render Shared Supply Crate");
+                using (FrameCapture.Read(window, "REL10-shared-crate.png")) { }
+
+                // Throw Microwave at CeoMech -> detonate for Paper-Storm + 3D Floating Damage/BOOM Popups + Hit-Stop Flash!
+                sim.GiveSupply(0, Supply.Microwave);
+                game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1) { Kit = KitKeys.Tool });
+                for (int t = 0; t < ShowdownTuning.MicrowaveFuseTicks + 2; ++t)
+                {
                     game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1));
-                Check.That(window.Render(), "Failed to render Paper-Storm Explosion");
+                    if (t == ShowdownTuning.MicrowaveFuseTicks - 1 || t == ShowdownTuning.MicrowaveFuseTicks)
+                        window.Render(); // Prime popup HP tracking across exact detonation tick
+                }
+                Check.That(window.Render(), "Failed to render Paper-Storm Explosion + 3D Popups");
                 using (FrameCapture.Read(window, "REL10-paper-storm.png")) { }
 
-                // Also turn toward the 3D Cart to inspect the equipped 996 Crimson Turbo 3D Cart Paint Skin!
+                // Turn toward Green Exit & 3D Cart to inspect Keycard Laser Barrier + 996 Crimson Turbo Cart + 1st-person Grapple!
+                sim.GiveSupply(0, Supply.Grapple);
                 for (int t = 0; t < 25; ++t)
                 {
                     var me = sim.Player(0);
@@ -257,12 +272,22 @@ namespace OffDuty.Desktop.Tests
                     game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1)
                     {
                         YawDelta = Math.Max(-0.32, Math.Min(0.32, turn)),
-                        PitchDelta = Math.Max(-0.08, Math.Min(0.08, -0.18 - me.Pitch)),
+                        PitchDelta = Math.Max(-0.08, Math.Min(0.08, -0.10 - me.Pitch)),
                         Forward = delta.Length > 3.2 ? 1 : 0
                     });
                 }
-                Check.That(window.Render(), "Failed to render 3D Cart Paint Skin");
+                Check.That(window.Render(), "Failed to render 3D Cart Paint Skin + Keycard Barrier + 1st-person Grapple");
                 using (FrameCapture.Read(window, "REL10-cart-skin-3d.png")) { }
+
+                // Verify 5-Stage Run Carryover preserves Weapon, WeaponTier, Mods & Coins into Stage 2!
+                var carrySim = OfficeSimulation.Open(TowerPlan.Campaign(2, 1), 9952);
+                carrySim.ApplyCampaignLoadout(new[] {
+                    new CampaignLoadout { Weapon = Weapon.Pan, WeaponTier = 2, Mods = ComboMod.RocketChair | ComboMod.JetCart, Coins = 450, Item = Supply.CoffeeSpill }
+                });
+                var carried = carrySim.Effects.Showdown.Kit(0);
+                Check.That(carried.Weapon == Weapon.Pan && carried.WeaponTier == 2 && carried.Coins == 450 &&
+                    carried.HasMod(ComboMod.RocketChair) && carried.Item == Supply.CoffeeSpill,
+                    "5-Stage CampaignLoadout carryover failed to apply into Stage 2");
 
                 // 5. Verify Dynamic Procedural BGM + Cartoon Vocal Blips
                 Check.That(game.Mixer.MusicEnabled, "Desktop window must enable procedural Tower BGM");
@@ -278,7 +303,7 @@ namespace OffDuty.Desktop.Tests
                 Check.That(W4bPcm.Peak(TowerSounds.VocalHelp) > 500 && W4bPcm.Peak(TowerSounds.VocalSlip) > 500 &&
                     W4bPcm.Peak(TowerSounds.AbyssFall) > 500 && W4bPcm.Peak(TowerSounds.VocalCelebrate) > 500,
                     "Procedural cartoon vocal SFX clips must be non-silent");
-                Console.WriteLine("OK Phases 1-4 verified: CeoMech 3D, PaperStorm, Co-op Stage 5, FF toggle, 3D Gear/Cart, BGM peak=" + bgmPeak);
+                Console.WriteLine("OK Phases 1-4 + Carryover/Keycard/Drop/Popups/1P-Props verified, BGM peak=" + bgmPeak);
                 FrameCapture.CheckGl();
             }
         }

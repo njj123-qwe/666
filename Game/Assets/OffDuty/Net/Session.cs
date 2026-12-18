@@ -56,13 +56,13 @@ namespace OffDuty.Net
             if (Started && voluntary) VoluntaryMask |= 1 << slot;
         }
 
-        internal OfficeSimulation Open(LocalSession local, int campaignStage = 0)
+        internal OfficeSimulation Open(LocalSession local, int campaignStage = 0, CampaignLoadout[] carry = null)
         {
             if (Started || local.Stage != SessionStage.Door) return null;
             Shift shift;
             if (IsTower && campaignStage >= 1 && campaignStage <= 5)
             {
-                local.StartCampaign(campaignStage, Count);
+                local.StartCampaign(campaignStage, Count, carry);
                 shift = local.Shift;
             }
             else

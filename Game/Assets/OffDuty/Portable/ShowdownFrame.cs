@@ -50,6 +50,31 @@ namespace OffDuty.Play
         CeoPhase2, CeoPhase3, CeoDown, WorkaholicBolt, ClingerPop
     }
 
+    public struct CampaignLoadout
+    {
+        public Weapon Weapon;
+        public byte WeaponTier;
+        public Workwear Wear;
+        public Supply Item;
+        public ComboMod Mods;
+        public int Coins, StylePoints, Album;
+
+        public static CampaignLoadout FromKit(StaffKit kit)
+        {
+            return new CampaignLoadout
+            {
+                Weapon = kit.Weapon,
+                WeaponTier = kit.WeaponTier,
+                Wear = kit.Wear,
+                Item = kit.Item,
+                Mods = kit.Mods,
+                Coins = kit.Coins,
+                StylePoints = kit.StylePoints,
+                Album = kit.Album
+            };
+        }
+    }
+
     // All times are on the 50 Hz host clock. Values returned to a renderer are copies.
     public struct StaffKit
     {
@@ -69,6 +94,7 @@ namespace OffDuty.Play
         public bool Hurt(int tick) { return SlowUntil > tick; }
         public bool Tumbling(int tick) { return TumbleUntil > tick; }
         public bool Slipping(int tick) { return SlipUntil > tick; }
+        public bool Downed(int tick) { return SlowUntil > tick && TumbleUntil - tick > 65; }
         public bool EmoteActive(int tick) { return Emote != EmoteKind.None && EmoteAt > 0 && tick - EmoteAt < ShowdownTuning.EmoteDurationTicks; }
         public bool Recovering(int tick) { return SlowUntil > 0 && tick >= SlowUntil && tick < SlowUntil + ShowdownTuning.RecoveryTicks; }
         public int StyleGrade()
@@ -127,6 +153,7 @@ namespace OffDuty.Play
         internal double Stride(int tick)
         {
             if (RailAt > 0) return 0;
+            if (Downed(tick)) return .18;
             double scale = Wear == Workwear.Shoes ? 1.19 : 1;
             if (RushUntil > tick) scale += .37;
             if (BoostUntil > tick) scale += .20;

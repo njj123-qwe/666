@@ -23,6 +23,7 @@ namespace OffDuty.Net
         public bool AllowPublic { get { return allowPublic; } }
         private bool hostReady = true;
         internal int CampaignStage;
+        internal CampaignLoadout[] CampaignCarry;
         internal bool ChaosFriendlyFire = true;
         private long lastRound;
         private bool roomChanged, closed;
@@ -276,7 +277,7 @@ namespace OffDuty.Net
         {
             Pump();
             if (localGame == null || !ReadyToOpen) return false;
-            var sim = lobby.Open(localGame, CampaignStage);
+            var sim = lobby.Open(localGame, CampaignStage, CampaignStage > 1 ? CampaignCarry : null);
             if (sim == null) return false;
             sim.SetChaosFriendlyFire(ChaosFriendlyFire);
             lastRound = localGame.Simulation.Current.RoundId;

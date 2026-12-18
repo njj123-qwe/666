@@ -20,7 +20,7 @@ namespace OffDuty.Play
         private readonly bool[] blocked;
         private readonly LiftRide[] rides;
         private readonly bool[] travelling;
-        private readonly bool[] lastSlide, lastToss, lastReroll;
+        private readonly bool[] lastSlide, lastToss, lastReroll, lastDrop;
         private readonly KitKeys[] lastKit;
         private readonly ShowdownPlay showdown;
         private readonly int[] floors;
@@ -32,6 +32,13 @@ namespace OffDuty.Play
         public PlayerBody Player(int slot) { return people[slot]; }
         public PassengerBody Passenger(int index) { return riders[index]; }
         public void SetChaosFriendlyFire(bool enabled) { if (showdown != null) showdown.ChaosFriendlyFire = enabled; }
+        public bool BossKeycardLocked { get { return showdown != null && showdown.BossKeycardLocked(); } }
+        public void ApplyCampaignLoadout(CampaignLoadout[] carry)
+        {
+            if (showdown == null || carry == null) return;
+            showdown.ApplyLoadout(carry);
+            Effects = new OfficeEffects(Current, Effects.Gear, Cart, riders, null, Effects.Tower, null, showdown.Frame());
+        }
         internal void GiveSupply(int slot, Supply item) { if (showdown != null) showdown.GiveSupply(slot, item); }
         internal bool TapMode(int slot) { return commands[slot].TapMode; }
 
@@ -82,6 +89,7 @@ namespace OffDuty.Play
             lastSlide = new bool[people.Length];
             lastToss = new bool[people.Length];
             lastReroll = new bool[people.Length];
+            lastDrop = new bool[people.Length];
             lastKit = new KitKeys[people.Length];
             var offsets = new[] { new PlanPoint(), new PlanPoint(-.75, 0),
                                   new PlanPoint(.75, 0), new PlanPoint(0, .75) };
@@ -312,6 +320,12 @@ namespace OffDuty.Play
                     commands[slot].TapMode, reserved, active, frame.Tick - Current.Tick,
                     Map(people[slot].Floor), Effects.IncidentFloor);
                 var action = Reach.Request(commands[slot], focus, held, blocked[slot], Layout != null);
+                if (action.UseHeld && showdown != null && showdown.BossKeycardLocked() &&
+                    Current.Delivered.Count >= Current.Need && people[slot].Position.DistanceTo(Panel) <= 2.4)
+                {
+                    action.UseHeld = false;
+                    showdown.NoteKeycardLocked(slot);
+                }
                 if (action.Hand == HandAction.Seat) reserved |= 1 << action.Seat;
                 frame.Inputs.Add(action);
             }
@@ -341,6 +355,7 @@ namespace OffDuty.Play
                 if (commands[slot].BeforeCut.Known) lastSlide[slot] = commands[slot].BeforeCut.Slide;
                 if (commands[slot].BeforeCut.Known) lastToss[slot] = commands[slot].BeforeCut.Toss;
                 if (commands[slot].BeforeCut.Known) lastReroll[slot] = commands[slot].BeforeCut.Reroll;
+                if (commands[slot].BeforeCut.Known) lastDrop[slot] = commands[slot].BeforeCut.Drop;
                 if (commands[slot].BeforeCut.Known) lastKit[slot] = commands[slot].BeforeCut.Kit;
                 var buttons = commands[slot].Kit;
                 commands[slot].Kit &= ~lastKit[slot];
@@ -354,6 +369,9 @@ namespace OffDuty.Play
                 bool rerolled = commands[slot].RerollPressed;
                 commands[slot].RerollPressed = rerolled && !lastReroll[slot];
                 lastReroll[slot] = rerolled;
+                bool dropped = commands[slot].DropPressed;
+                commands[slot].DropPressed = dropped && !lastDrop[slot];
+                lastDrop[slot] = dropped;
             }
         }
     }
