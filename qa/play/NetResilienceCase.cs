@@ -325,7 +325,7 @@ namespace OffDuty.Play.Tests
         {
             const int players = 4;
             const int tick = 500;
-            var floorNums = new[] { 23, 3, 8, 16 };
+            var floorNums = new[] { 23, 28, 1, 50 };
             var maps = new FloorMap[4];
             for (int f = 0; f < 4; ++f)
             {
@@ -365,16 +365,21 @@ namespace OffDuty.Play.Tests
                     SlideMetres = launchingNow ? 0 : 1.5
                 };
             }
+            var allMods = ComboMod.StunStapler | ComboMod.RicochetPan | ComboMod.RocketChair | ComboMod.JetCart;
             var kits = new StaffKit[players];
             var strips = new TapeStrip[players];
             for (int i = 0; i < players; ++i)
             {
                 kits[i] = new StaffKit {
                     Weapon = Weapon.Pan, Wear = Workwear.Gloves, Item = Supply.Coffee,
+                    Mods = allMods,
                     Album = StampBook.Valid, FiredAt = 490, ReadyAt = 510, HurtAt = 480,
                     GuardUntil = 600, RushUntil = 600, SlowUntil = 520, ArmorReady = 650,
-                    StoryAt = 495, HitAt = 492, FoundAt = 300, Story = Bulletin.Dash,
-                    RailAt = playerFloors[i] == 0 ? tick : 0
+                    StoryAt = 495, HitAt = 492, FoundAt = 300, Story = Bulletin.Taped,
+                    RailAt = playerFloors[i] == 0 ? tick : 0,
+                    Coins = 1234 + i * 100, StylePoints = 5678 + i * 50,
+                    JetUntil = tick + ShowdownTuning.JetCartDurationTicks,
+                    BoostUntil = tick + ShowdownTuning.CrossFloorHelpTicks
                 };
                 strips[i] = new TapeStrip {
                     Floor = i, Until = tick + 200, Yaw = .25, Center = new PlanPoint(12, 12)
@@ -407,17 +412,35 @@ namespace OffDuty.Play.Tests
                     Left = new Deputy { Role = Role.Monitor, Until = 600, Body = depBody },
                     Right = new Deputy { Role = Role.Overtime, Until = 600, Body = depBody },
                     SignedAt = 400, Forged = true,
-                    ClashAt = 490, Clash = Mishap.Disguise, Instigator = Role.Boss, Victim = Role.Snitch,
-                    ClashHere = new PlanPoint(12, 12)
+                    ClashAt = 490, Clash = Mishap.Director, Instigator = Role.Director, Victim = Role.Boss,
+                    ClashHere = new PlanPoint(12, 12),
+                    ChuteAt = floorNums[f] == 28 ? 485 : 0
                 };
             }
+            var director = new Manager {
+                Maximum = ShowdownTuning.DirectorBaseHealth + (players - 1) * 2, Health = 10,
+                Attack = Strike.Audit, Walking = true,
+                Wakes = 320, WindUp = 470, Stunned = 450, Ready = 550, HitAt = 460, OutAt = 0, Impact = 420,
+                Position = new PlanPoint(12, 12), Aim = new PlanPoint(12, 5), Yaw = .4
+            };
             var shots = new PaperShot[ShowdownFrame.Limit];
             for (int i = 0; i < shots.Length; ++i)
+            {
+                int kind = i % 4;
                 shots[i] = new PaperShot {
-                    Floor = i % 4, Owner = i % players, Weapon = Weapon.Pan, Pie = false,
+                    Floor = i % 4,
+                    Owner = kind >= 2 ? 0 : i % players,
+                    Weapon = kind == 0 ? Weapon.Stapler : kind == 1 ? Weapon.Pan : Weapon.Paper,
+                    Pie = kind == 3,
+                    Stun = kind == 0,
+                    Ricochet = kind == 1,
+                    Laser = kind == 2,
                     Born = tick - 5, Position = new PlanPoint(12, 12), Yaw = .1 * i
                 };
-            var showdown = new ShowdownFrame(kits, rooms, strips, shots, shots.Length, false);
+            }
+            var showdown = new ShowdownFrame(kits, rooms, strips, shots, shots.Length, false,
+                BigEventKind.YearEndAudit, 300, tick + ShowdownTuning.EventAuditTicks,
+                1, director, HighlightKind.DirectorDown, 3);
 
             var chairs = new List<ChairAction> {
                 new ChairAction(tick, riders[0], -1),
@@ -471,9 +494,40 @@ namespace OffDuty.Play.Tests
             Check.Eq(ShowdownFrame.Limit, decoded.Effects.Showdown.ShotCount);
             Check.Eq(4, decoded.Effects.ChairActions.Count);
             Check.Eq(TowerWire.MaxFeedback, decoded.Effects.Tower.Feedback.Count);
-            Check.Eq(500, decoded.Effects.Showdown.Kit(0).RailAt);
-            Check.Eq(Mishap.Disguise, decoded.Effects.Showdown.Floor(0).Clash);
-            Check.Eq(Role.Monitor, decoded.Effects.Showdown.Floor(0).Left.Role);
+            var sd = decoded.Effects.Showdown;
+            var allMods = ComboMod.StunStapler | ComboMod.RicochetPan | ComboMod.RocketChair | ComboMod.JetCart;
+            for (int i = 0; i < 4; ++i)
+            {
+                var k = sd.Kit(i);
+                Check.Eq(allMods, k.Mods, "Mods round-trip " + i);
+                Check.Eq(1234 + i * 100, k.Coins, "Coins round-trip " + i);
+                Check.Eq(5678 + i * 50, k.StylePoints, "StylePoints round-trip " + i);
+                Check.Eq(500 + ShowdownTuning.JetCartDurationTicks, k.JetUntil, "JetUntil round-trip " + i);
+                Check.Eq(500 + ShowdownTuning.CrossFloorHelpTicks, k.BoostUntil, "BoostUntil round-trip " + i);
+                Check.Eq(Bulletin.Taped, k.Story, "Bulletin.Taped round-trip " + i);
+            }
+            Check.Eq(500, sd.Kit(0).RailAt);
+            Check.Eq(0, sd.Floor(0).ChuteAt);
+            Check.Eq(485, sd.Floor(1).ChuteAt);
+            Check.Eq(Mishap.Director, sd.Floor(0).Clash);
+            Check.Eq(Role.Director, sd.Floor(0).Instigator);
+            Check.Eq(Role.Boss, sd.Floor(0).Victim);
+            Check.Eq(Role.Monitor, sd.Floor(0).Left.Role);
+            Check.Eq(BigEventKind.YearEndAudit, sd.BigEvent);
+            Check.Eq(300, sd.EventAt);
+            Check.Eq(500 + ShowdownTuning.EventAuditTicks, sd.EventUntil);
+            Check.Eq(1, sd.DirectorFloor);
+            Check.Eq(ShowdownTuning.DirectorBaseHealth + 6, sd.Director.Maximum);
+            Check.Eq(10, sd.Director.Health);
+            Check.Eq(Strike.Audit, sd.Director.Attack);
+            Check.Eq(true, sd.Director.Walking);
+            Check.Eq(470, sd.Director.WindUp);
+            Check.Eq(HighlightKind.DirectorDown, sd.Highlight);
+            Check.Eq(3, sd.HighlightCount);
+            Check.Eq(true, sd.Shot(0).Stun && !sd.Shot(0).Pie && !sd.Shot(0).Ricochet && !sd.Shot(0).Laser);
+            Check.Eq(true, sd.Shot(1).Ricochet && !sd.Shot(1).Pie && !sd.Shot(1).Stun && !sd.Shot(1).Laser);
+            Check.Eq(true, sd.Shot(2).Laser && !sd.Shot(2).Pie && !sd.Shot(2).Stun && !sd.Shot(2).Ricochet);
+            Check.Eq(true, sd.Shot(3).Pie && !sd.Shot(3).Stun && !sd.Shot(3).Ricochet && !sd.Shot(3).Laser);
 
             // 2. Overflow resilience: 270 feedback entries (> 255 byte limit and > MaxFeedback 200)
             // must degrade gracefully without throwing OverflowException or InvalidOperationException.
@@ -488,7 +542,7 @@ namespace OffDuty.Play.Tests
             Check.Eq(true, clampedDecoded != null, "degraded overflow frame failed to decode");
             Check.Eq(TowerWire.MaxFeedback, clampedDecoded.Effects.Tower.Feedback.Count);
             Check.Eq(4, clampedDecoded.Effects.ChairActions.Count);
-            Console.WriteLine("OK worst-case 4p/7-rider/4-floor/32-shot/200-feedback frame: {0} bytes ({1} bytes headroom); 270-feedback overflow degraded cleanly",
+            Console.WriteLine("OK worst-case 0.9 4p/7-rider/4-floor(B1,23F,28F,50F)/32-shot/Director/200-feedback frame: {0} bytes ({1} bytes headroom); 270-feedback overflow degraded cleanly",
                 bodyLength, headroom);
         }
 
@@ -603,7 +657,11 @@ namespace OffDuty.Play.Tests
                 var kits = new StaffKit[4];
                 var strips = new TapeStrip[4];
                 for (int i = 0; i < 4; ++i) { kits[i] = frame.Effects.Showdown.Kit(i); strips[i] = frame.Effects.Showdown.Strip(i); }
-                var sd = new ShowdownFrame(kits, rooms, strips, new PaperShot[0], 0, false);
+                var director = frame.Effects.Showdown.Director;
+                director.Maximum = ShowdownTuning.DirectorBaseHealth + (k - 1) * 2;
+                director.Health = director.Maximum;
+                var sd = new ShowdownFrame(kits, rooms, strips, new PaperShot[0], 0, false,
+                    BigEventKind.YearEndAudit, 300, 1800, 1, director, HighlightKind.DirectorDown, 1);
                 var fx = new OfficeEffects(frame.State, "K", frame.Cart, frame.Riders, null,
                     frame.Effects.Tower, new List<ChairAction>(frame.Effects.ChairActions), sd);
                 var sample = new RoomFrame(frame.State, fx, frame.Cart, frame.People, frame.Riders, frame.Acknowledged, 0, 0);
@@ -615,8 +673,9 @@ namespace OffDuty.Play.Tests
                 Check.Eq(6 + (k - 1) * 2, decoded.Effects.Showdown.Floor(0).Boss.Maximum);
                 Check.Eq(2 + k / 3, decoded.Effects.Showdown.Floor(0).Snitch.Maximum);
                 Check.Eq(3 + k / 3, decoded.Effects.Showdown.Floor(0).Left.Body.Maximum);
+                Check.Eq(ShowdownTuning.DirectorBaseHealth + (k - 1) * 2, decoded.Effects.Showdown.Director.Maximum);
             }
-            // Invalid chief HP (odd 7) must still be rejected.
+            // Invalid chief HP (odd 7) and invalid Director HP (odd 9 / excess 16) must still be rejected.
             {
                 var frame = BuildWorstCaseTowerFrame(4);
                 var rooms = new DepartmentState[4];
@@ -635,7 +694,28 @@ namespace OffDuty.Play.Tests
                 Buffer.BlockCopy(pkt, 3, body, 0, body.Length);
                 Check.Eq(null, ViewWire.Read(body, null), "odd chief HP 7 must be rejected");
             }
-            Console.WriteLine("OK ShowdownWire accepts scaled boss/snitch/deputy HP for connected k in 1..4 and rejects invalid HP");
+            foreach (int badDirHp in new[] { 7, 9, 16 })
+            {
+                var frame = BuildWorstCaseTowerFrame(4);
+                var rooms = new DepartmentState[4];
+                for (int f = 0; f < 4; ++f) rooms[f] = frame.Effects.Showdown.Floor(f);
+                var kits = new StaffKit[4];
+                var strips = new TapeStrip[4];
+                for (int i = 0; i < 4; ++i) { kits[i] = frame.Effects.Showdown.Kit(i); strips[i] = frame.Effects.Showdown.Strip(i); }
+                var badDir = frame.Effects.Showdown.Director;
+                badDir.Maximum = badDirHp;
+                badDir.Health = badDirHp;
+                var sd = new ShowdownFrame(kits, rooms, strips, new PaperShot[0], 0, false,
+                    BigEventKind.YearEndAudit, 300, 1800, 1, badDir, HighlightKind.None, 0);
+                var fx = new OfficeEffects(frame.State, "K", frame.Cart, frame.Riders, null,
+                    frame.Effects.Tower, new List<ChairAction>(frame.Effects.ChairActions), sd);
+                var sample = new RoomFrame(frame.State, fx, frame.Cart, frame.People, frame.Riders, frame.Acknowledged, 0, 0);
+                byte[] pkt = ViewWire.Write(sample, frame.Acknowledged);
+                var body = new byte[pkt.Length - 3];
+                Buffer.BlockCopy(pkt, 3, body, 0, body.Length);
+                Check.Eq(null, ViewWire.Read(body, null), "invalid Director HP " + badDirHp + " must be rejected");
+            }
+            Console.WriteLine("OK ShowdownWire accepts scaled boss/snitch/deputy/director HP for connected k in 1..4 and rejects invalid HP");
         }
     }
 }
