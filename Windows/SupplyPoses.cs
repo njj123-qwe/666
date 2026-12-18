@@ -77,21 +77,21 @@ namespace OffDuty.Desktop
         private void ArmedHand(StaffKit kit,Joint camera,double fov,double aspect,double bob,
             int tick,bool reduce,ref Joint hand,ref V3 elbow,ref double grip,ref double thumb)
         {
-            double fire=kit.FiredAt>0?Math.Max(0,1-(tick-kit.FiredAt)/13.0):0;
-            double jump=fire*fire*(reduce?.19:1);
-            double reach=.53+(kit.Weapon==Weapon.Paper?.165:-.067)*jump+bob*.52;
+            double fire=kit.FiredAt>0?Math.Max(0,1-(tick-kit.FiredAt)/12.0):0;
+            double jump=fire*fire*(reduce?.18:1);
+            double reach=.53+(kit.Weapon==Weapon.Paper?.21:-.105)*jump+bob*.52;
             double forward=Math.Min(1,Math.Max(.64,fov));
-            var aim=camera.Move(-reach*fov*(.528-jump*.085),
-                -reach*fov/aspect*(.815-.122*jump)+bob*.72,reach);
-            var weapon=aim.Move(0,.086*forward,0).Turn(.257).Nod(-.06-.165*jump);
-            var size=forward*(kit.Weapon==Weapon.Paper?.75:.62)*Math.Min(1.0,1.87/aspect);
+            var aim=camera.Move(-reach*fov*(.528-jump*.10),
+                -reach*fov/aspect*(.815-.165*jump)+bob*.72,reach);
+            var weapon=aim.Move(0,.086*forward,0).Turn(.257+jump*.12).Nod(-.06-.28*jump);
+            var size=forward*(kit.Weapon==Weapon.Paper?.88:.66)*Math.Min(1.0,1.87/aspect);
             if(kit.Weapon==Weapon.Pan)
             {
                 if(kit.ReadyAt<=tick) weapon.Move(0,-.041,.014).Nod(-.67).Turn(-.096).Size(size,size,size).Place(matrix,pan);
             }
             else if(kit.Weapon!=Weapon.Paper || fire<.21)
                 weapon.Size(size,size,size).Place(matrix,stock[(int)kit.Weapon]);
-            hand=new Joint(aim.P,aim.X*(-1),aim.Z,aim.Y).Nod(.29).Lean(.17).Turn(.16);
+            hand=new Joint(aim.P,aim.X*(-1),aim.Z,aim.Y).Nod(.29+.18*jump).Lean(.17).Turn(.16);
             elbow=aim.Point(-.156,-.113,-.235);
             grip=.96;thumb=.92;
         }

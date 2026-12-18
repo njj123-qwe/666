@@ -146,6 +146,10 @@ namespace OffDuty.Desktop
                 Box(-155,-34,314,76,Deep,12,.42);
                 Box(-158,-38,314,76,Ink,12);
                 Box(-153,-33,304,66,flow.OnCampaignCard?0xffb585:0xff8254,9);
+                // Crisp gold "★ RECOMMENDED" ribbon badge pinning the marquee 5-Stage Campaign mode
+                Box(42,-49,112,21,0x141d26,7);
+                Box(44,-47,108,17,Gold,6);
+                Type(Loc.T("★ MAIN MODE","★ 主推战役"),98,-38.5,11,Ink,limit:102);
                 Key("K",-118,-1,38,34,Ink,Gold);
                 int nextStage=flow.NextCampaignStage;
                 Type(Loc.T("996 ESCAPE · "+flow.Career.CampaignClearedCount()+"/5","逃离大厂战役 · "+flow.Career.CampaignClearedCount()+"/5"),22,-10,20,Ink,limit:210);

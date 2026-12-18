@@ -44,10 +44,37 @@ namespace OffDuty.Play
                 Born = Math.Max(1, now - 40), // Instantly landed on floor for teammate pickup
                 FuseUntil = now + 880,
                 Position = spot,
-                Target = new PlanPoint((int)item, 777.0)
+                Target = new PlanPoint((int)item, 35.77) // Wire-safe sentinel inside [West..East]x[0..South]
             });
             Tell(slot, Bulletin.Placed);
             return true;
+        }
+
+        private void SpawnGreedRelic(int floor, FloorMap map)
+        {
+            PlanPoint[] spots = {
+                new PlanPoint(12.0, 22.8),
+                new PlanPoint(12.0, 19.6),
+                new PlanPoint(18.5, 16.5),
+                new PlanPoint(5.5, 16.5),
+                map.Annex.Form
+            };
+            var at = map.Annex.Form;
+            for (int i = 0; i < spots.Length; ++i)
+            {
+                if (map.CanStand(spots[i], 0.55)) { at = spots[i]; break; }
+            }
+            int relicKind = (campaignStage % 2 == 1) ? 1 : 2;
+            AddProp(new ChaosProp
+            {
+                Kind = ChaosPropKind.DeliveryCrate,
+                Floor = floor,
+                Owner = 0,
+                Born = 0,
+                FuseUntil = now + 600,
+                Position = at,
+                Target = new PlanPoint(relicKind, 35.88) // Wire-safe High-Risk Greed Relic sentinel
+            });
         }
 
         private void AddProp(ChaosProp prop)
@@ -303,11 +330,13 @@ namespace OffDuty.Play
                 }
                 else if (p.Kind == ChaosPropKind.DeliveryCrate)
                 {
-                    if (now >= p.FuseUntil) continue;
+                    bool shared = Math.Abs(p.Target.Y - 35.77) < 0.05;
+                    bool greed = Math.Abs(p.Target.Y - 35.88) < 0.05;
+                    if (greed) p.FuseUntil = now + 600; // Keep unclaimed Greed Relic alive & wire-safe (<= now+900)
+                    else if (now >= p.FuseUntil) continue;
                     int age = now - p.Born;
-                    bool shared = Math.Abs(p.Target.Y - 777.0) < 0.5;
                     // On landing tick (age == 40), bonk nearby rivals (airdrop crates only)!
-                    if (!shared && age == 40)
+                    if (!shared && !greed && age == 40)
                     {
                         for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
                         {
@@ -322,15 +351,52 @@ namespace OffDuty.Play
                             }
                         }
                     }
-                    // After landing, any player touching the crate grabs a Chaos Supply or Coins!
+                    // After landing, any player touching the crate grabs a Supply, Shared Tool, or High-Risk Greed Relic!
                     bool claimed = false;
-                    if (age >= 40)
+                    if (greed || age >= 40)
                     {
                         for (int slot = 0; slot < people.Length; ++slot)
                         {
                             if (!On(slot, p.Floor) || people[slot].Position.DistanceTo(p.Position) > 1.35) continue;
                             if (shared && slot == p.Owner && age < 75) continue; // 0.7s drop grace for sharer
-                            if (shared)
+                            if (greed)
+                            {
+                                int relicKind = (int)Math.Round(p.Target.X);
+                                if (relicKind == 1)
+                                {
+                                    // Chairman's Encrypted Gold Hard Drive: +250c team bonus + Overclock + Turbo,
+                                    // BUT wakes/enrages Boss immediately & leaves a slapstick spill behind!
+                                    AwardFloorCoins(p.Floor, slot, 250, 120);
+                                    kits[slot].Mods |= ComboMod.Overclock;
+                                    kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 450);
+                                    if (rooms[p.Floor].Boss.Alive)
+                                    {
+                                        rooms[p.Floor].Boss.Wakes = Math.Min(rooms[p.Floor].Boss.Wakes, now);
+                                        rooms[p.Floor].Boss.Ready = Math.Min(rooms[p.Floor].Boss.Ready, now + 18);
+                                    }
+                                    var behind = GroundMotion.Slide(p.Position, PlanPoint.Forward(people[slot].Yaw + Math.PI) * 1.1, 0.35, map);
+                                    AddProp(new ChaosProp { Kind = ChaosPropKind.CoffeeSpill, Floor = p.Floor, Owner = slot,
+                                        Born = now, FuseUntil = now + ShowdownTuning.CoffeeSpillDurationTicks, Position = behind, Target = behind });
+                                }
+                                else
+                                {
+                                    // Expired 996 Nitro Americano: +200c + 9s Super Rush + free Microwave,
+                                    // BUT triggers an immediate hilarious caffeine slip-lunge & floor spill!
+                                    AwardCoins(slot, 200, 100);
+                                    kits[slot].RushUntil = Math.Max(kits[slot].RushUntil, now + 400);
+                                    kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 450);
+                                    kits[slot].Item = Supply.Microwave;
+                                    kits[slot].SlipUntil = now + 140;
+                                    ApplyPlayerImpulse(slot, PlanPoint.Forward(people[slot].Yaw) * 8.5, 16);
+                                    AddProp(new ChaosProp { Kind = ChaosPropKind.CoffeeSpill, Floor = p.Floor, Owner = slot,
+                                        Born = now, FuseUntil = now + ShowdownTuning.CoffeeSpillDurationTicks, Position = p.Position, Target = p.Position });
+                                }
+                                AddProp(new ChaosProp { Kind = ChaosPropKind.BlastWave, Floor = p.Floor, Owner = slot,
+                                    Born = now, FuseUntil = now + ShowdownTuning.MicrowaveWaveTicks, Position = p.Position, Target = p.Position });
+                                Gag(p.Floor, -1, -1, Mishap.Explosion, p.Position);
+                                Tell(slot, Bulletin.CrateLoot);
+                            }
+                            else if (shared)
                             {
                                 int raw = (int)Math.Round(p.Target.X);
                                 if (raw >= 1 && raw <= (int)Supply.Grapple) kits[slot].Item = (Supply)raw;

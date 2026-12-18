@@ -35,25 +35,43 @@ namespace OffDuty.Desktop
             pan=Bake(false,GoldPan);
             handMicrowave=Bake(false,m=>{
                 var j=Joint.Identity;
-                m.SoftBox(j,0xeef2f6,.24,.15,.16,.022);
-                m.SoftBox(j.Move(-.03,0,.082),0xff9f2e,.14,.10,.016,.006);
-                m.SoftBox(j.Move(.075,.025,.082),0x1e293b,.042,.085,.014,.004);
-                m.Oval(j.Move(.075,-.03,.086),0xff2e3b,.016,.016,.012,8);
+                // Sleek metallic white-slate body with recessed dark frame
+                m.SoftBox(j,0xe2e8f0,.25,.16,.16,.020);
+                m.SoftBox(j.Move(0,.082,0),0x94a3b8,.22,.012,.12,.004);
+                // Recessed glowing warm-amber oven viewing window + mini lunchbox inside!
+                m.SoftBox(j.Move(-.032,0,.080),0x1e293b,.152,.112,.014,.005);
+                m.SoftBox(j.Move(-.032,0,.086),0xf59e0b,.134,.092,.008,.003);
+                m.SoftBox(j.Move(-.038,-.018,.091),0x7c2d12,.068,.032,.006,.002); // Sizzling lunchbox
+                m.Oval(j.Move(-.022,.018,.092),0xfef08a,.018,.018,.006,8);        // Microwave spark glow
+                // Chrome door handle bar
+                m.SoftBox(j.Move(.048,0,.090),0xcbd5e1,.012,.082,.012,.003);
+                // Digital LED control panel + glowing red "00:03" display + red start dial
+                m.SoftBox(j.Move(.084,0,.081),0x0f172a,.048,.116,.012,.004);
+                m.SoftBox(j.Move(.084,.034,.088),0xff2438,.034,.022,.006,.002);
+                m.Oval(j.Move(.084,-.028,.089),0xfacc15,.016,.016,.010,8);
             });
             handCoffee=Bake(false,m=>{
                 var j=Joint.Identity;
                 m.Loft(j,0xf8fafc,14,.92,.78,new Ring(-.08,.044,.044),new Ring(.07,.062,.062));
                 m.Loft(j,0xc48a52,14,.92,.78,new Ring(-.03,.053,.053),new Ring(.035,.060,.060));
+                m.SoftBox(j.Move(0,.005,.058),0xdc2626,.042,.038,.010,.003); // Red "996" cup sleeve badge
                 m.Rod(new V3(0,.07,0),new V3(0,.095,0),0x1e293b,.066,1,1,14);
                 m.SoftBox(j.Move(0,.10,.03),0x334155,.03,.02,.03,.005);
             });
             handGrapple=Bake(false,m=>{
                 var j=Joint.Identity;
-                m.SoftBox(j,0x1e293b,.09,.07,.16,.016);
-                m.SoftBox(j.Move(0,.042,0),0xf59e0b,.075,.02,.12,.006);
-                m.Rod(new V3(0,0,.07),new V3(0,0,.17),0x38bdf8,.024,1,1,10);
+                m.SoftBox(j,0x1e293b,.095,.075,.17,.015);
+                m.SoftBox(j.Move(0,.048,-.01),0xf59e0b,.080,.028,.11,.006);        // Gold lanyard spool housing
+                m.Rod(new V3(0,.048,.01),new V3(0,.048,.07),0x38bdf8,.020,1,1,10); // Glowing coil
+                m.Rod(new V3(0,0,.07),new V3(0,0,.185),0x0284c7,.026,1,1,10);
+                m.Rod(new V3(0,0,.16),new V3(0,0,.19),0x7df9ff,.032,1,1,10);       // Magnetic collar
                 for(int s=-1;s<=1;s+=2)
-                    m.Rod(new V3(0,0,.16),new V3(.065*s,.035,.22),0x7df9ff,.014,1,.7,8);
+                {
+                    m.Rod(new V3(0,0,.18),new V3(.062*s,.030,.23),0x7df9ff,.014,1,.7,8);
+                    m.Rod(new V3(.062*s,.030,.23),new V3(.036*s,.018,.26),0xfacc15,.011,1,.6,8);
+                }
+                // Hanging red corporate ID badge tag on side
+                m.SoftBox(j.Move(.056,-.042,.03),0xef4444,.012,.062,.042,.003);
             });
             for(int i=0;i<6;++i)
             {
@@ -70,11 +88,20 @@ namespace OffDuty.Desktop
             const int dark=0x192844, alloy=0xb3d4d7, gold=0xffbd2d, white=0xfff7ce;
             if(id==0)
             {
-                m.Loft(j,white,8,.95,.18,new Ring(-.069,.037,.031),
-                    new Ring(-.042,.078,.073,.018),new Ring(.012,.087,.089),
-                    new Ring(.053,.064,.071,-.011,.013),new Ring(.074,.042,.026,-.003,-.012));
-                m.SoftBox(j.Move(-.012,.059,.03).Lean(.64),0xfffcf0,.082,.046,.054,.009);
-                m.SoftBox(j.Move(.038,.021,-.064).Lean(-.51),0xb3d2ee,.04,.021,.017,.007);
+                // Crisp folded Red-Header KPI Origami Paper Dart (replaces plain white blob!)
+                m.SoftBox(j.Move(0,-.012,.02),0xe2e8f0,.028,.048,.22,.006); // Central fuselage keel
+                for(int s=-1;s<=1;s+=2)
+                {
+                    // Swept left & right folded paper wings
+                    var wing=j.Move(s*.058,.014,.01).Lean(-s*.26).Turn(s*.22);
+                    m.SoftBox(wing,0xf8fafc,.112,.014,.215,.004);
+                    // Bold crimson KPI corporate memo header stripe along wing
+                    m.SoftBox(wing.Move(0,.008,-.045),0xdc2626,.086,.007,.034,.002);
+                    // Subtle printed gray text lines on the dart wing
+                    m.SoftBox(wing.Move(0,.008,.025),0x94a3b8,.072,.006,.016,.002);
+                }
+                // Reinforced gold nose tip
+                m.SoftBox(j.Move(0,.006,-.092),gold,.036,.024,.048,.006);
                 return;
             }
             if(id==1)

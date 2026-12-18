@@ -17,7 +17,9 @@ namespace OffDuty.Desktop
         }
         private readonly FloatPop[] pops=new FloatPop[16];
         private int popNext, popLastTick=-1, popLastFloor=-1, popLastCoins;
-        private long popRoundId;
+        private long popRoundId, introRoundId;
+        private int introFloor=-1, introStartTick=-999;
+        private BossKind introKind;
         private readonly int[] popLastHp=new int[5];
 
         private void PushPop(PlanPoint at,double height,int floor,string text,int color,int duration,bool big)
@@ -40,11 +42,14 @@ namespace OffDuty.Desktop
                 for(int i=0;i<fx.Showdown.PropCount;++i)
                 {
                     var pr=fx.Showdown.Prop(i);
-                    if(pr.Kind==ChaosPropKind.DeliveryCrate && Math.Abs(pr.Target.Y-777.0)<0.5 &&
+                    if(pr.Kind==ChaosPropKind.DeliveryCrate && Math.Abs(pr.Target.Y-35.77)<0.05 &&
                         pr.Owner==slot && pr.Born==k.StoryAt-40)
                         return Loc.T("Dropped tool on floor — teammates can grab it!","已共享道具到地面 — 队友走近即可拾取！");
                 }
             }
+            if(k.Story==Bulletin.CrateLoot && fx.Showdown!=null && fx.Showdown.CampaignStage>0 &&
+                (k.HasMod(ComboMod.Overclock) || k.SlipUntil>state.Tick))
+                return Loc.T("★ GREED RELIC! +250c & OVERCLOCK — ALARM TRIGGERED!","★ 贪心外快到手！+250 币狂暴加速 — 警报已拉响！");
             return Loc.BulletinText(k.Story,k,fx.Showdown.Floor(player.Floor));
         }
 
@@ -82,6 +87,7 @@ namespace OffDuty.Desktop
             OvertimeLockdownOverlay();
             ImpactFlash(k,room);
             FloatingPopups(k,room);
+            BossIntroSplash(room);
             ModStrip(k);
             StyleRankBadge(k);
             FirstDayGuide(k,room);
@@ -150,6 +156,59 @@ namespace OffDuty.Desktop
             double frac=grade>=5?1.0:Math.Min(1.0,Math.Max(0,(k.StylePoints-prev)/(double)Math.Max(1,next-prev)));
             Box(Left+48,y+22,w-56,3.5,0x1d3b49,1.5);
             if(frac>0) Box(Left+48,y+22,(w-56)*frac,3.5,accent,1.5);
+        }
+
+        // Dramatic 1.3s comic letterbox Boss Entrance Splash for the 5 signature Campaign Bosses (non-blocking).
+        private void BossIntroSplash(DepartmentState room)
+        {
+            if(fx.Showdown==null || player.RideTicks>0 || room.BossArchetype==BossKind.Classic) return;
+            if(local!=null && (local.MapOpen || local.AlbumOpen || local.EmoteWheelOpen)) return;
+            if(!room.Boss.Alive || room.Boss.Maximum<=0) return;
+            if(state.RoundId!=introRoundId || player.Floor!=introFloor || room.BossArchetype!=introKind)
+            {
+                introRoundId=state.RoundId;
+                introFloor=player.Floor;
+                introKind=room.BossArchetype;
+                introStartTick=state.Tick;
+            }
+            int age=state.Tick-introStartTick;
+            const int duration=68;
+            if(age<0 || age>=duration) return;
+            double alpha=age<4?Math.Min(1.0,.86+age*.04):age>duration-16?(duration-age)/16.0:1.0;
+            if(alpha<=.02) return;
+            bool finale=room.BossArchetype==BossKind.CeoMech;
+            int stripeCol=finale?0xe62626:0xd97706;
+            // Subtle cinematic top/bottom accent bars
+            Box(0,0,W,8,stripeCol,0,.78*alpha);
+            Box(0,H-8,W,8,stripeCol,0,.78*alpha);
+            double slide=!options.ReducedMotion && age<10 ? 32*Math.Pow(1-age/10.0,2) : 0;
+            double bw=Math.Min(W-160,520), bh=56;
+            double bx=Mid-bw*.5-slide, by=H*.185;
+            Box(bx+4,by+5,bw,bh,0x040b14,12,.55*alpha);
+            Glass(bx,by,bw,bh,finale?0x380c15:0x102233,12,.92*alpha,finale?Gold:stripeCol);
+            Box(bx,by,7,bh,finale?Gold:stripeCol,3,alpha);
+            string title="★ "+Loc.BossArchetypeName(room.BossArchetype);
+            string sub;
+            switch(room.BossArchetype)
+            {
+                case BossKind.SecurityChief:
+                    sub=Loc.T("B2 GARAGE BOSS · RAM WITH TURBO FORKLIFT!","B2 物流仓 Boss · 启动暴走叉车破甲重击！");
+                    break;
+                case BossKind.HeadChef:
+                    sub=Loc.T("03F CANTEEN BOSS · STUN OR SLIP FOR 2× CRIT!","03F 食堂 Boss · 咖啡滑倒/电击触发 2 倍暴击！");
+                    break;
+                case BossKind.StreamProducer:
+                    sub=Loc.T("23F STUDIO BOSS · LURE ONTO PTO LEAVE FORM!","23F 直播间 Boss · 诱骗盖请假单短路反噬！");
+                    break;
+                case BossKind.KpiAuditor:
+                    sub=Loc.T("28F ATRIUM BOSS · MICROWAVE & STAPLER BREAK!","28F 中庭 Boss · 微波炉与定身枪破防加伤！");
+                    break;
+                default:
+                    sub=Loc.T("50F ROOFTOP FINALE · BREAK 996 SHIELD TO BOARD CHOPPER!","50F 天台终局决战 · 击碎 996 护盾召唤撤离直升机！");
+                    break;
+            }
+            Type(title,Mid-slide,by+20,21,finale?Gold:White,alpha:alpha,limit:bw-36);
+            Type(sub,Mid-slide,by+42,12.5,finale?0xffb8a0:0x93e2ff,bold:false,alpha:alpha,limit:bw-36);
         }
 
         // Non-intrusive Stage 1 First-Day Onboarding 4-Step Micro-Checklist (only on first Campaign run).

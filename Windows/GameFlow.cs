@@ -136,6 +136,8 @@ namespace OffDuty.Desktop
         {
             Client.Language=Client.Language==UiLang.En?UiLang.Zh:UiLang.En;
             Loc.Sync(Client);
+            Notice="";
+            WardrobeNotice="";
             clientDirty=true;
             Save();
             Mixer.Select(true);

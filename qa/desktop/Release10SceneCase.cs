@@ -211,12 +211,11 @@ namespace OffDuty.Desktop.Tests
                 Check.That(game.Notice.Length > 0, "Expected Steam Invite toast notice");
                 Check.That(window.Render(), "Failed to render Co-op Room Campaign UI EN");
                 using (FrameCapture.Read(window, "REL10-coop-room-en.png")) { }
-                game.Client.Language = UiLang.Zh;
-                Loc.Sync(game.Client);
+                game.ToggleLanguage();
+                Check.That(!Loc.IsEn && game.Notice.Length == 0, "ToggleLanguage should switch to Chinese and clear stale Notice");
                 Check.That(window.Render(), "Failed to render Co-op Room Campaign UI ZH");
                 using (FrameCapture.Read(window, "REL10-coop-room-zh.png")) { }
-                game.Client.Language = UiLang.En;
-                Loc.Sync(game.Client);
+                game.ToggleLanguage();
 
                 // 4. Open Co-op Stage 5 Campaign -> verify 50F towering CEO Mech + 3D Cart Skin + Microwave Paper-Storm + Dynamic BGM!
                 Check.That(game.Room.Open(), "Failed to open Co-op Stage 5 Campaign");
@@ -248,10 +247,17 @@ namespace OffDuty.Desktop.Tests
                 Check.That(window.Render(), "Failed to render 50F CeoMech + 1st-person Microwave");
                 using (FrameCapture.Read(window, "REL10-ceo-mech-closeup.png")) { }
 
-                // Test [T] Drop/Share Supply -> spawns emerald Shared Crate on floor, then re-give & throw Microwave!
+                // Test [T] Drop/Share Supply -> spawns wire-safe emerald Shared Crate (Target.Y == 35.77) on floor!
                 game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1) { DropPressed = true });
-                Check.That(sim.Effects.Showdown.PropCount >= 1 && sim.Effects.Showdown.Prop(0).Kind == ChaosPropKind.DeliveryCrate &&
-                    Math.Abs(sim.Effects.Showdown.Prop(0).Target.Y - 777.0) < 0.5, "DropPressed should spawn a Shared Supply Crate");
+                bool foundShared = false, foundGreed = false;
+                for (int pi = 0; pi < sim.Effects.Showdown.PropCount; ++pi)
+                {
+                    var pr = sim.Effects.Showdown.Prop(pi);
+                    if (pr.Kind == ChaosPropKind.DeliveryCrate && Math.Abs(pr.Target.Y - 35.77) < 0.05) foundShared = true;
+                    if (pr.Kind == ChaosPropKind.DeliveryCrate && Math.Abs(pr.Target.Y - 35.88) < 0.05) foundGreed = true;
+                }
+                Check.That(foundShared, "DropPressed should spawn a wire-safe Shared Supply Crate (Target.Y == 35.77)");
+                Check.That(foundGreed, "Campaign Stage 5 should spawn a High-Risk Greed Relic (Target.Y == 35.88)");
                 Check.That(window.Render(), "Failed to render Shared Supply Crate");
                 using (FrameCapture.Read(window, "REL10-shared-crate.png")) { }
 

@@ -132,7 +132,7 @@ namespace OffDuty.Desktop
             g.Pop();
             GL.glEnable(0x0be2);
             if(!rooftop) TowerSkyline(map);
-            g.TowerFloor(map,room.Tiles,.902);
+            g.TowerFloor(map,room.Tiles,rooftop?.978:.902);
             room.Shading.Draw();
             (rooftop?rooftopGlow:towerGlow).Draw();
             TowerSigns(map,fx.Tower,floor,state);

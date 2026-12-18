@@ -119,7 +119,12 @@ namespace OffDuty.Desktop
             else if(hints.StampTicks==0 && f.UseTarget==null && (!LocalCart || fx.SlipSide==0))
             {
                 string raw=hints.Prompt;
-                if(IsBeginnerGrabHint(raw) && local!=null && local.GrabbedCoworkerInSession && !local.Rehearsal)
+                bool bossDuel=local!=null && local.InCampaign && fx.Showdown!=null &&
+                    player.Floor>=0 && player.Floor<fx.Showdown.FloorCount &&
+                    fx.Showdown.Floor(player.Floor).Boss.Alive &&
+                    (fx.Showdown.Floor(player.Floor).Boss.Position.DistanceTo(player.Position)<10.5 ||
+                     (local.Career!=null && local.Career.CampaignClearedMask!=0));
+                if(IsBeginnerGrabHint(raw) && ((local!=null && local.GrabbedCoworkerInSession && !local.Rehearsal) || bossDuel))
                     action="";
                 else if(IsBeginnerGrabHint(raw))
                 {

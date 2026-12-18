@@ -146,6 +146,8 @@ namespace OffDuty.Play
                 room.Boss = Spawn(floor, true, bossKind);
             Cast(floor, mix, ref room);
             rooms[floor] = room;
+            if (campaignStage > 0 && floor == 0)
+                SpawnGreedRelic(floor, map);
         }
 
         internal ShowdownFrame Frame()

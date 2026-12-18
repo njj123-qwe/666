@@ -461,8 +461,8 @@ namespace OffDuty.Desktop
                             new V3(13.35,ly-.02,2.97),new V3(10.65,ly-.02,2.97),0xffd0d6,.92*pulse);
                     }
                     RingAt(new PlanPoint(12,3.15),1.25,.10,.05,0xff2438,.85*pulse,24,3,reduced?0:tick*.05);
-                    if(Range(new PlanPoint(12,3.0))<18)
-                        WorldTag(new PlanPoint(12,3.0),Loc.T("KEYCARD LOCKED · KO BOSS!","门禁锁定 · 干翻 Boss 夺卡！"),2.55,0xff3b3b,2.35,.38);
+                    if(Range(new PlanPoint(12,3.0))<14.5)
+                        WorldTag(new PlanPoint(12,3.0),Loc.T("KEYCARD LOCKED · KO BOSS!","门禁锁定 · 干翻 Boss 夺卡！"),2.05,0xff3b3b,2.15,.34);
                 }
                 if(room.Number==50) DrawEvacHelicopter(room,tick,reduced);
                 if(room.BossArchetype==BossKind.CeoMech && room.Boss.Alive)
@@ -489,7 +489,8 @@ namespace OffDuty.Desktop
                             g.Shadow(sp.X,sh,sp.Y,.10,.10,k%2==0?0xff4d2e:0xffe468,.80);
                         }
                     }
-                    if(Range(bp)<22)
+                    double ceoDist=Range(bp);
+                    if(ceoDist>10.5 && ceoDist<26)
                         WorldTag(bp,phase==3?Loc.T("CEO MECH · 996 SHIELD!","董事长机甲 · 996 护盾暴走！"):
                             phase==2?Loc.T("CEO MECH · SHIELD UP!","董事长机甲 · 开启 996 护盾！"):
                             Loc.T("CHAIRMAN MECH (996)","终极加班董事长机甲"),3.55,auraCol,2.35,.40);
@@ -597,7 +598,42 @@ namespace OffDuty.Desktop
                 else if(pr.Kind==ChaosPropKind.DeliveryCrate)
                 {
                     int age=Math.Max(0,tick-pr.Born);
-                    bool shared=Math.Abs(pr.Target.Y-777.0)<0.5;
+                    bool shared=Math.Abs(pr.Target.Y-35.77)<0.05;
+                    bool greed=Math.Abs(pr.Target.Y-35.88)<0.05;
+                    if(greed)
+                    {
+                        bool goldDrive=(int)Math.Round(pr.Target.X)==1;
+                        double gy=.72+(reduced?0:Math.Sin(tick*.12)*.14);
+                        double spin=reduced?0:tick*.07;
+                        RingAt(p,1.35,.10,.045,goldDrive?0xfacc15:0xff5a2c,.95,32,4,spin);
+                        RingAt(p,.92,.08,.055,0xff2438,.90,28,3,-spin*1.4);
+                        g.Push();
+                        g.Move(p.X,gy,p.Y);
+                        g.RotateY(spin);
+                        if(goldDrive)
+                        {
+                            // Floating Chairman's Encrypted Gold Vault Hard Drive
+                            HeliBox(0,0,0,.64,.40,.42,0xfef08a,0xf59e0b,0xb45309);
+                            HeliBox(0,.02,0,.68,.10,.46,0xff2438,0xdc2626,0x991b1b);
+                            HeliBox(0,.25,0,.28,.08,.08,0x1e293b,0x0f172a,0x090f18);
+                        }
+                        else
+                        {
+                            // Floating Overclocked 996 Nitro Americano Canister
+                            HeliBox(0,0,0,.44,.64,.44,0xffa638,0xd9480f,0x7c2d12);
+                            HeliBox(0,.06,0,.48,.18,.48,0xfef08a,0xfacc15,0xb45309);
+                            HeliBox(0,.38,0,.32,.12,.32,0x38bdf8,0x0284c7,0x0369a1);
+                        }
+                        g.Pop();
+                        if(Range(p)>1.4 && Range(p)<18)
+                        {
+                            string gtag=goldDrive
+                                ?Loc.T("★ GREED: +250c (RISKY!)","★ 加密金砖 +250 币（高危！）")
+                                :Loc.T("★ 996 NITRO: +200c (CHAOS!)","★ 过期冰美式 +200 币（暴走！）");
+                            WorldTag(p,gtag,1.55,goldDrive?0xfacc15:0xff6b3d,2.15,.36);
+                        }
+                        continue;
+                    }
                     bool falling=!shared && age<40;
                     double cy=falling?5.2*(1.0-age/40.0)+.34:.30+(reduced?0:Math.Sin(tick*.16)*.05);
                     if(falling)

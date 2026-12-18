@@ -292,13 +292,16 @@ namespace OffDuty.Desktop
             switch (b.Kind)
             {
                 case BlockKind.Archive:
-                    FilingWall(t,width,depth,b.Height,color);
+                    if(map.Number==50) HelipadCargoBank(t,width,depth,b.Height,seed);
+                    else FilingWall(t,width,depth,b.Height,color);
                     break;
                 case BlockKind.Crate:
-                    StackFreight(t,width,depth,b.Height,color);
+                    if(map.Number==50) HelipadCargoBank(t,width,depth,b.Height,seed+7);
+                    else StackFreight(t,width,depth,b.Height,color);
                     break;
                 case BlockKind.Cabinet:
-                    WallStorage(t,width,depth,b.Height,color,seed);
+                    if(map.Number==50) HelipadGearBank(t,width,depth,b.Height,seed);
+                    else WallStorage(t,width,depth,b.Height,color,seed);
                     break;
                 case BlockKind.Partition:
                     if(map.Number==1) art.ParkingBarrier(t,width,depth);
@@ -326,7 +329,8 @@ namespace OffDuty.Desktop
                     else CounterTop(t,width,depth,b.Height,color,seed,map.Number);
                     break;
                 case BlockKind.Rack:
-                    Stockroom(t,width,depth,b.Height,color,seed);
+                    if(map.Number==50) HelipadCargoBank(t,width,depth,b.Height,seed+13);
+                    else Stockroom(t,width,depth,b.Height,color,seed);
                     break;
                 case BlockKind.Bench:
                     if (depth>2)
@@ -340,10 +344,12 @@ namespace OffDuty.Desktop
                     MeetingRoom(t.Scale(width/5.7,1,depth/2.5));
                     break;
                 case BlockKind.Workstation:
-                    ConsoleBank(t,width,depth,color,seed);
+                    if(map.Number==50) HelipadOpsDesk(t,width,depth,seed);
+                    else ConsoleBank(t,width,depth,color,seed);
                     break;
                 case BlockKind.Planter:
-                    FlowerBox(t,width,depth,b.Height,color,seed);
+                    if(map.Number==50) HelipadBeaconPod(t,width,depth,seed);
+                    else FlowerBox(t,width,depth,b.Height,color,seed);
                     break;
                 case BlockKind.VoidGap:
                     VoidWell(t,width,depth,b.Height,map.Number);
@@ -355,6 +361,104 @@ namespace OffDuty.Desktop
                     ServiceBank(t,width,depth,b.Height,color,seed);
                     break;
             }
+        }
+
+        private static void HelipadGearBank(OfficeMesh t,double w,double d,double h,int seed)
+        {
+            // Rugged rooftop aviation equipment lockers & generator housings (zero indoor plants/drawers!)
+            double bodyH=Math.Min(1.22,Math.Max(.78,h));
+            int bays=Math.Max(2,(int)Math.Round(w/1.35));
+            double span=(w-.08)/bays;
+            t.SoftBox(0,.07,0,w-.06,.14,d-.06,0x0f172a,.02);
+            t.Box(0,bodyH*.5+.04,0,w-.04,bodyH-.10,d-.06,0x1e293b);
+            t.SoftBox(0,bodyH-.02,0,w,.06,d,0x334155,.02);
+            // Yellow-black aviation hazard safety band along top front lip
+            t.Panel(0,bodyH-.055,d*.5+.002,w-.04,.045,0xf59e0b);
+            for (int i=0;i<bays;++i)
+            {
+                var bay=t.Place((i+.5-bays*.5)*span,0,0);
+                int panelCol=(seed+i)%3==0?0x27364c:0x1e2b3d;
+                bay.Box(0,bodyH*.5+.02,d*.5-.02,span-.06,bodyH-.24,.04,panelCol);
+                // Louvered cooling vents + status LED
+                for (int v=0;v<3;++v)
+                    bay.Panel(0,.28+v*.13,d*.5+.004,span*.66,.035,0x0f172a);
+                bay.Panel(span*.28,bodyH-.20,d*.5+.005,.12,.05,(seed+i)%2==0?0x38bdf8:0xfacc15);
+                // Top mounted rugged tool chest or amber aviation marker
+                if ((seed+i)%3==0)
+                {
+                    bay.SoftBox(0,bodyH+.14,0,span*.58,.24,d*.62,0xd97706,.02);
+                    bay.Panel(0,bodyH+.14,d*.31+.003,span*.46,.04,0x0f172a);
+                }
+                else if ((seed+i)%4==1)
+                {
+                    bay.Rod(new V3(0,bodyH,0),new V3(0,bodyH+.32,0),.026,0x64748b,6);
+                    bay.Box(0,bodyH+.35,0,.11,.10,.11,0xff2438);
+                }
+            }
+        }
+
+        private static void HelipadCargoBank(OfficeMesh t,double w,double d,double h,int seed)
+        {
+            // Heavy riveted steel air-freight containers & aviation fuel drums for 50F rooftop deck
+            int cols=Math.Max(1,(int)Math.Round(w/1.45));
+            double span=(w-.06)/cols;
+            double bh=Math.Min(1.55,Math.Max(.95,h));
+            t.Box(0,.05,0,w,.10,d,0x0f172a);
+            for (int i=0;i<cols;++i)
+            {
+                var unit=t.Place((i+.5-cols*.5)*span,0,0);
+                bool fuel=(seed+i)%3==0 && span>=1.0;
+                if (fuel)
+                {
+                    // Twin industrial aviation fuel drums strapped to pallet
+                    unit.Box(0,.10,0,span-.08,.12,d-.08,0x334155);
+                    for (int s=-1;s<=1;s+=2)
+                    {
+                        double dx=s*Math.Min(.30,span*.24);
+                        unit.Rod(new V3(dx,.16,0),new V3(dx,Math.Min(1.18,bh),0),Math.Min(.26,d*.36),
+                            s<0?0xd97706:0x1d4ed8,10);
+                        unit.Rod(new V3(dx,.52,0),new V3(dx,.64,0),Math.Min(.27,d*.37),0xfacc15,10);
+                    }
+                }
+                else
+                {
+                    int col=(seed+i)%2==0?0x263448:0x1f2d3f;
+                    unit.SoftBox(0,bh*.5+.04,0,span-.07,bh-.08,d-.06,col,.03);
+                    // Corner steel bumpers & high-vis amber cargo band
+                    unit.Box(0,bh-.06,0,span-.04,.07,d-.04,0x475569);
+                    unit.Panel(0,bh*.55,d*.5-.028,span-.16,.11,0xf59e0b);
+                    unit.Panel(0,bh*.55,-(d*.5-.028),span-.16,.11,0xf59e0b);
+                    unit.Panel(0,bh*.32,d*.5-.028,span*.48,.05,0x38bdf8);
+                }
+            }
+        }
+
+        private static void HelipadBeaconPod(OfficeMesh t,double w,double d,int seed)
+        {
+            // Aviation rooftop hazard barrier & twin safety cones (replaces indoor flower boxes on 50F!)
+            t.SoftBox(0,.22,0,w-.06,.40,d-.06,0x1e293b,.03);
+            t.Panel(0,.24,d*.5-.026,w-.10,.10,0xf59e0b);
+            t.Panel(0,.24,-(d*.5-.026),w-.10,.10,0xf59e0b);
+            int cones=Math.Max(1,(int)Math.Round(w/1.1));
+            for (int i=0;i<cones;++i)
+            {
+                double cx=(i+.5-cones*.5)*(w*.65/cones);
+                t.Rod(new V3(cx,.42,0),new V3(cx,.84,0),.12,0xff5a1f,8);
+                t.Rod(new V3(cx,.56,0),new V3(cx,.66,0),.13,0xf8fafc,8);
+            }
+        }
+
+        private static void HelipadOpsDesk(OfficeMesh t,double w,double d,int seed)
+        {
+            // Rugged steel flight-ops terminal with radar display & comms antenna
+            t.SoftBox(0,.44,0,w-.08,.82,d-.08,0x1e293b,.03);
+            t.Box(0,.88,0,w,.07,d,0x334155);
+            t.Panel(0,.84,d*.5+.002,w-.06,.04,0xf59e0b);
+            t.Box(-.22,1.16,-.06,.62,.42,.08,0x0f172a);
+            t.Panel(-.22,1.16,-.018,.54,.34,0x0c4a6e,0x075985);
+            t.Panel(-.22,1.16,-.015,.36,.04,0x38bdf8);
+            t.Rod(new V3(.35,.90,-.10),new V3(.35,1.62,-.10),.022,0x94a3b8,6);
+            t.Box(.35,1.64,-.10,.09,.09,.09,(seed%2==0)?0x34d399:0xff2438);
         }
 
         private static void VoidWell(OfficeMesh t,double w,double d,double h,int number)
