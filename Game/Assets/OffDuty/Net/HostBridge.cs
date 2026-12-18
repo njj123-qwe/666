@@ -240,18 +240,24 @@ namespace OffDuty.Net
         {
             int tick = Simulation.Current.Tick + 1;
             int riding = 0;
+            int floorsBefore = 0;
             for (int i = 0; i < inbox.Step.Length; ++i)
             {
-                if (Simulation.Player(i).RideTicks > 0) riding |= 1 << i;
+                var p = Simulation.Player(i);
+                floorsBefore |= (p.Floor & 3) << (i * 2);
+                if (p.RideTicks > 0) riding |= 1 << i;
                 inbox.Step[i] = ReadStep(i, streams == null ? null : streams[i]);
                 inbox.Step[i].Cancel = inbox.Votes.Take(i, tick);
             }
             var leaving = inbox.Leaving.Drain(tick);
             var state = local == null ? Simulation.Tick(inbox.Step, leaving) : local.Tick(inbox.Step, leaving);
-            if (riding != 0)
-                foreach (int i in state.Connected)
-                    if ((riding & (1 << i)) != 0 && Simulation.Player(i).RideTicks == 0)
-                        Arrived(i, streams == null ? null : streams[i]);
+            foreach (int i in state.Connected)
+            {
+                var nowP = Simulation.Player(i);
+                int prevFloor = (floorsBefore >> (i * 2)) & 3;
+                if (nowP.RideTicks == 0 && ((riding & (1 << i)) != 0 || nowP.Floor != prevFloor))
+                    Arrived(i, streams == null ? null : streams[i]);
+            }
             Array.Clear(inbox.Step, 0, inbox.Step.Length);
             return state;
         }

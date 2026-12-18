@@ -15,8 +15,8 @@ namespace OffDuty.Play.Tests
     internal static class ProtocolGuardCase
     {
         private const byte ExpectedClassicProtocol = 3;
-        private const byte ExpectedTowerProtocol = 6;
-        private const string ExpectedSignature = "46110DCAEE419EC49787ED94DE8ECBC4484AE4672290A446B2E201D11F590DAB";
+        private const byte ExpectedTowerProtocol = 7;
+        private const string ExpectedSignature = "03C24789413F8F6035433890BB0484E5ECD7F5357030E6986C3B5FE6E6B11FBC";
 
         private const string FixedCsv =
             "key,near,west,east,north,hazard\n" +
@@ -38,7 +38,7 @@ namespace OffDuty.Play.Tests
             Check.Eq(ExpectedClassicProtocol, Wire.Protocol(classic), "classic Protocol() mismatch");
             Check.Eq(ExpectedTowerProtocol, Wire.Protocol(tower), "tower Protocol() mismatch");
 
-            // Verify named wire constants match expected v3/v6 framing sizes.
+            // Verify named wire constants match expected v3/v7 framing sizes.
             Check.Eq(1, Wire.FrameHeaderBytes);
             Check.Eq(3, Wire.ExtendedHeaderBytes);
             Check.Eq(1, Wire.PulseBodyBytes);
@@ -48,10 +48,15 @@ namespace OffDuty.Play.Tests
             Check.Eq(4, Wire.RoomBodyBytes);
             Check.Eq(2, Wire.HelloHeaderBytes);
             Check.Eq(64, Wire.ContentHashBytes);
+            Check.Eq(8, Wire.PasscodeTokenBytes);
             Check.Eq(32, Wire.MaxRevisionBytes);
             Check.Eq(66, Wire.HelloFixedBytes);
+            Check.Eq(74, Wire.TowerHelloFixedBytes);
             Check.Eq(67, Wire.MinHelloBodyBytes);
-            Check.Eq(98, Wire.MaxBody);
+            Check.Eq(75, Wire.MinTowerHelloBodyBytes);
+            Check.Eq(98, Wire.MaxClassicHelloBodyBytes);
+            Check.Eq(106, Wire.MaxTowerHelloBodyBytes);
+            Check.Eq(106, Wire.MaxBody);
             Check.Eq(46, Wire.ClassicInputBodyBytes);
             Check.Eq(49, Wire.TowerInputBodyBytes);
             Check.Eq(18, Wire.HandsBodyBytes);
@@ -60,14 +65,17 @@ namespace OffDuty.Play.Tests
             // Build canonical serialized packets for both protocols.
             byte[] classicHello = Wire.Greeting(classic);
             byte[] towerHello = Wire.Greeting(tower);
+            byte[] towerCodeHello = Wire.Greeting(tower, "ABCD");
             Check.Eq(Wire.FrameHeaderBytes + Wire.HelloFixedBytes + classic.Revision.Length, classicHello.Length);
-            Check.Eq(Wire.FrameHeaderBytes + Wire.HelloFixedBytes + tower.Revision.Length, towerHello.Length);
+            Check.Eq(Wire.FrameHeaderBytes + Wire.TowerHelloFixedBytes + tower.Revision.Length, towerHello.Length);
+            Check.Eq(towerHello.Length, towerCodeHello.Length);
 
             var sampleInput = new PlayerIntent(12345, 1, 7) {
                 Forward = 0.5, Strafe = -0.25, YawDelta = 0.125, PitchDelta = -0.0625,
                 GrabPressed = true, GrabHeld = true, TapMode = true, UseHeld = true,
                 Brake = true, RecoverHeld = true, Cancel = true,
-                LiftPressed = true, SlidePressed = true, Kit = KitKeys.Tool | KitKeys.Weapon
+                LiftPressed = true, SlidePressed = true,
+                Kit = KitKeys.Tool | KitKeys.Weapon | KitKeys.Shop1 | KitKeys.Shop2 | KitKeys.Shop3
             };
             byte[] classicControls = Wire.Controls(sampleInput, false, 0);
             byte[] towerControls = Wire.Controls(sampleInput, true, 42);
@@ -97,16 +105,21 @@ namespace OffDuty.Play.Tests
                 Wire.TowerView, Wire.TowerInput, Wire.TowerRoom, Wire.TowerReady, Wire.TowerHands,
                 "sizes", Wire.FrameHeaderBytes, Wire.ExtendedHeaderBytes, Wire.PulseBodyBytes, Wire.GoodbyeBodyBytes,
                 Wire.RefusedBodyBytes, Wire.ReadyBodyBytes, Wire.RoomBodyBytes, Wire.HelloHeaderBytes,
-                Wire.ContentHashBytes, Wire.MaxRevisionBytes, Wire.ClassicInputBodyBytes, Wire.TowerInputBodyBytes,
+                Wire.ContentHashBytes, Wire.PasscodeTokenBytes, Wire.MaxRevisionBytes,
+                Wire.HelloFixedBytes, Wire.TowerHelloFixedBytes, Wire.MinHelloBodyBytes, Wire.MinTowerHelloBodyBytes,
+                Wire.MaxClassicHelloBodyBytes, Wire.MaxTowerHelloBodyBytes,
+                Wire.ClassicInputBodyBytes, Wire.TowerInputBodyBytes,
                 Wire.HandsBodyBytes, Wire.MaxBody, Wire.MaxView,
                 TowerWire.MaxFeedback, TowerWire.ChairEntryBytes, TowerWire.FeedbackEntryBytes,
                 ShowdownWire.ShotEntryBytes, ShowdownFrame.Limit,
                 "targets", string.Join(",", Wire.Targets),
-                "enums", (int)RoundEnd.HostLeft, (int)IncidentPhase.Done, (int)Effect.Done,
-                (int)ToyKind.Sofa, (int)ToyCue.BounceStamp, (int)Weapon.Pan, (int)Workwear.Gloves,
-                (int)Supply.Coffee, (int)Strike.Trick, (int)Bulletin.Dash, (int)Trait.Slacker,
-                (int)Detour.Meeting, (int)Mishap.Disguise, (int)Role.Boss, (int)RoundEvents.Story.Catch,
-                "lens", classicHello.Length, towerHello.Length, classicControls.Length, towerControls.Length,
+                "enums", (int)Refusal.Passcode, (int)RoundEnd.HostLeft, (int)IncidentPhase.Done, (int)Effect.Done,
+                (int)ToyKind.Sofa, (int)ToyCue.BounceStamp, (int)KitKeys.Shop3, (int)Weapon.Pan, (int)Workwear.Gloves,
+                (int)Supply.Coffee, (int)ComboMod.JetCart, (int)BigEventKind.YearEndAudit, (int)HighlightKind.Shopaholic,
+                (int)Strike.Audit, (int)Bulletin.Taped, (int)Trait.Slacker,
+                (int)Detour.Meeting, (int)Mishap.Director, (int)Role.Director, (int)RoundEvents.Story.Catch,
+                "lens", classicHello.Length, towerHello.Length, towerCodeHello.Length,
+                classicControls.Length, towerControls.Length,
                 classicHands.Length, towerHands.Length, classicView.Length, fullTowerView.Length
             });
 
@@ -117,6 +130,7 @@ namespace OffDuty.Play.Tests
                 WriteChunk(ms, Encoding.UTF8.GetBytes(metadata));
                 WriteChunk(ms, classicHello);
                 WriteChunk(ms, towerHello);
+                WriteChunk(ms, towerCodeHello);
                 WriteChunk(ms, classicControls);
                 WriteChunk(ms, towerControls);
                 WriteChunk(ms, classicHands);

@@ -7,18 +7,61 @@ using OffDuty.Rules;
 
 namespace OffDuty.Net
 {
-    // Tower protocol 6. ViewWire owns the shared clock, score, incident,
+    // Tower protocol 7. ViewWire owns the shared clock, score, incident,
     // ownership and pose format. No shift, ticket, future map or bag is needed.
     internal sealed class TowerWire
     {
         internal const int MaxFeedback = 200;
         internal const int ChairEntryBytes = 5;
         internal const int FeedbackEntryBytes = 6;
+        private const int ChuteFloorNumber = 28;
+        private const int FireDrillLiftDuration = 18;
+        private const int FireDrillMinTransfer = FireDrillLiftDuration - LiftRide.Opening;
         private static readonly string[] Notices = { null, "", LiftRide.Outside, LiftRide.Occupied,
             LiftRide.Loaded, LiftRide.Recovering, LiftRide.Gripping, LiftRide.Moving, LiftRide.Blocked };
         private readonly FloorMap[] maps = new FloorMap[4];
         private readonly int[] headCount = new int[4];
         private readonly int mask;
+
+        private bool IsChuteFloor(int floor)
+        {
+            return floor >= 0 && floor < 4 && maps[floor] != null && maps[floor].Number == ChuteFloorNumber;
+        }
+
+        private bool HasChuteAbove(int floor)
+        {
+            return IsChuteFloor((floor + 3) % 4);
+        }
+
+        private int ChuteFloor()
+        {
+            for (int i = 0; i < 4; ++i)
+                if (IsChuteFloor(i)) return i;
+            return -1;
+        }
+
+        internal bool CanHideViaChute(int oldFloor)
+        {
+            return IsChuteFloor(oldFloor) && maps[(oldFloor + 1) % 4] == null;
+        }
+
+        private static bool HopIncludes(int start, int stops, int target)
+        {
+            if (target < 0 || stops <= 0) return false;
+            for (int k = 0; k < stops; ++k)
+                if ((start + k) % 4 == target) return true;
+            return false;
+        }
+
+        private static bool FireDrillPossible(RoomFrame previous, ShowdownFrame showdown)
+        {
+            if (showdown != null && showdown.BigEvent == BigEventKind.FireDrill)
+                if (previous == null || showdown.EventUntil > previous.State.Tick) return true;
+            if (previous != null && previous.Effects.Showdown != null &&
+                previous.Effects.Showdown.BigEvent == BigEventKind.FireDrill &&
+                previous.Effects.Showdown.EventUntil > previous.State.Tick) return true;
+            return false;
+        }
 
         internal static void WriteDirectory(BinaryWriter w, RoomFrame frame)
         {
@@ -79,18 +122,20 @@ namespace OffDuty.Net
             // The ring always opens at 0 and advances one stop at a time.
             ViewWire.Require((mask == 1 || mask == 3 || mask == 7 || mask == 15) &&
                 (known == null || (mask & known.VisitedMask) == known.VisitedMask));
-            for (int i = 0; i < 4; ++i) headCount[i] = ViewWire.Byte(r, 2);
+            for (int i = 0; i < 4; ++i) headCount[i] = ViewWire.Byte(r, 4);
             for (int i = 0; i < 4; ++i)
             {
                 if ((mask & (1 << i)) == 0) continue;
                 maps[i] = ReadMap(r, known == null ? null : known.Map(i));
                 for (int j = 0; j < i; ++j) ViewWire.Require(maps[j].Number != maps[i].Number);
             }
+            for (int i = 0; i < 4; ++i)
+                ViewWire.Require(headCount[i] <= (HasChuteAbove(i) ? 4 : 2));
             cart.Floor = Floor(r);
             cart.Riding = ViewWire.Flag(r);
-            cart.RuleSpeed = ViewWire.Number(r, 16);
+            cart.RuleSpeed = ViewWire.Number(r, 20);
             ViewWire.Require(maps[cart.Floor].CanStand(cart.Position, OfficeLayout.CartRadius) &&
-                cart.Velocity.Length <= 16 && Math.Abs(cart.Yaw) <= Math.PI);
+                cart.Velocity.Length <= 20 && Math.Abs(cart.Yaw) <= Math.PI);
             for (int i = 0; i < people.Length; ++i)
             {
                 var p = people[i];
@@ -98,7 +143,7 @@ namespace OffDuty.Net
                 p.RideTicks = ViewWire.Byte(r, LiftRide.Duration - 1);
                 p.LiftReason = Notices[ViewWire.Byte(r, Notices.Length - 1)];
                 ViewWire.Require(maps[p.Floor].CanStand(p.Position, OfficeLayout.PlayerRadius) &&
-                    p.Velocity.Length <= 16 && Math.Abs(p.Pitch) <= 1.22);
+                    p.Velocity.Length <= 20 && Math.Abs(p.Pitch) <= 1.22);
                 if (p.RideTicks > 0) ViewWire.Require(p.RecoveryTicks == 0 && p.LiftReason == "" && p.Velocity.Length == 0);
                 people[i] = p;
             }
@@ -123,11 +168,16 @@ namespace OffDuty.Net
         internal void ReadRider(BinaryReader r, ref PassengerBody p, int index, int players, int tick, RoomFrame previous)
         {
             p.Floor = Floor(r);
-            ViewWire.Require(index < 4 ? p.Floor == index && p.Id.Length == 1 : p.Id == "N" + (index - 3));
-            ViewWire.Require(previous == null || previous.Riders[index].Id == null ||
-                previous.Riders[index].Floor == p.Floor);
+            bool chutedFromPrimary = index < 4 && IsChuteFloor(index) && p.Floor == (index + 1) % 4;
+            ViewWire.Require(index < 4 ? (p.Floor == index || chutedFromPrimary) && p.Id.Length == 1 : p.Id == "N" + (index - 3));
+            if (previous != null && previous.Riders[index].Id != null)
+            {
+                int oldFloor = previous.Riders[index].Floor;
+                bool chuted = IsChuteFloor(oldFloor) && p.Floor == (oldFloor + 1) % 4;
+                ViewWire.Require(oldFloor == p.Floor || chuted);
+            }
             ViewWire.Require(maps[p.Floor].CanStand(p.Position, OfficeLayout.PassengerRadius) &&
-                p.Velocity.Length <= 13 && Math.Abs(p.Yaw) <= Math.PI + .05);
+                p.Velocity.Length <= 22 && Math.Abs(p.Yaw) <= Math.PI + .05);
             p.Trait = (Trait)ViewWire.Byte(r, (int)Trait.Slacker);
             p.TraitAt = r.ReadUInt16();
             p.RailAt = r.ReadUInt16();
@@ -142,7 +192,7 @@ namespace OffDuty.Net
             if (p.SlideTick == 0) return;
             ViewWire.Require(p.Active && p.SlideTick <= tick);
             p.SlideSlot = ViewWire.Byte(r, players - 1);
-            p.SlideMetres = ViewWire.Number(r, .26 * (tick - p.SlideTick));
+            p.SlideMetres = ViewWire.Number(r, .44 * (tick - p.SlideTick));
             ViewWire.Require(p.SlideMetres >= 0);
         }
 
@@ -206,9 +256,21 @@ namespace OffDuty.Net
             for (int i = 0; i < kept.Count; ++i) WriteFeedbackEntry(w, fx.Tick, kept[i]);
         }
 
+        private static bool TryFind(PassengerBody[] riders, string id, out PassengerBody found)
+        {
+            if (id != null)
+            {
+                for (int i = 0; i < riders.Length; ++i)
+                    if (riders[i].Id == id) { found = riders[i]; return true; }
+            }
+            found = default(PassengerBody);
+            return false;
+        }
+
         private static PassengerBody Find(PassengerBody[] riders, string id)
         {
-            foreach (var p in riders) if (p.Id == id && id != null) return p;
+            PassengerBody found;
+            if (TryFind(riders, id, out found)) return found;
             throw new InvalidDataException("Unknown passenger");
         }
 
@@ -281,7 +343,14 @@ namespace OffDuty.Net
                 ViewWire.Require(tick > 0 && tick >= lastTick && maps[floor] != null && pad < 2 &&
                     sender < players && catcher < players && start <= tick && (sender < 0) == (start == 0));
                 if (id == Reach.Handle) ViewWire.Require(start == 0);
-                else ViewWire.Require(Find(riders, id).Floor == floor);
+                else
+                {
+                    PassengerBody rider;
+                    if (TryFind(riders, id, out rider))
+                        ViewWire.Require(rider.Floor == floor || (IsChuteFloor(floor) && rider.Floor == (floor + 1) % 4));
+                    else
+                        ViewWire.Require(CanHideViaChute(floor));
+                }
                 bool action = kind == ToyCue.Launch || kind == ToyCue.Catch;
                 ViewWire.Require(action == (pad == -1) && (kind == ToyCue.Catch) == (catcher >= 0));
                 if (action)
@@ -362,27 +431,59 @@ namespace OffDuty.Net
         // Minimum elapsed steps from idle. A floor changes when the doors
         // start opening, but another trip must wait for the full countdown.
         // End of round or departure clears any unfinished countdown.
-        private static int FromIdle(int floor, PlayerBody now, bool interrupted)
+        // Stepping down the 28F chute advances one floor in a single step;
+        // FireDrill shortens lift rides from 35 ticks to 18 ticks.
+        private static int PriorHopCost(int floor, int stops, int chuteFloor, int dur)
         {
+            if (stops == 0) return 0;
+            return HopIncludes(floor, stops, chuteFloor) ? 1 + (stops - 1) * dur : stops * dur;
+        }
+
+        private static int FromIdle(int floor, PlayerBody now, bool interrupted, int chuteFloor, bool drill)
+        {
+            int dur = drill ? FireDrillLiftDuration : LiftRide.Duration;
             int stops = (now.Floor - floor + 4) % 4;
             if (now.RideTicks == 0)
-                return stops * LiftRide.Duration - (interrupted && stops > 0 ? LiftRide.Opening : 0);
-            if (now.RideTicks <= LiftRide.Opening) stops = (stops + 3) % 4;
-            return (stops + 1) * LiftRide.Duration - now.RideTicks;
+            {
+                if (stops == 0) return 0;
+                if (HopIncludes(floor, stops, chuteFloor))
+                {
+                    int liftStops = stops - 1;
+                    bool lastIsLift = liftStops > 0 && (floor + stops - 1) % 4 != chuteFloor;
+                    return 1 + liftStops * dur - (interrupted && lastIsLift ? LiftRide.Opening : 0);
+                }
+                return stops * dur - (interrupted ? LiftRide.Opening : 0);
+            }
+            int currentElapsed = drill
+                ? (now.RideTicks < FireDrillLiftDuration
+                    ? Math.Max(1, (FireDrillLiftDuration - now.RideTicks + 1) / 2)
+                    : Math.Max(1, (LiftRide.Duration - now.RideTicks + 1) / 2))
+                : LiftRide.Duration - now.RideTicks;
+            if (now.RideTicks <= LiftRide.Opening)
+            {
+                int shifted = (stops + 3) % 4;
+                int shiftedCost = PriorHopCost(floor, shifted, chuteFloor, dur) + currentElapsed;
+                if (!drill) return shiftedCost;
+                int unshiftedCost = PriorHopCost(floor, stops, chuteFloor, dur) + currentElapsed;
+                return Math.Min(shiftedCost, unshiftedCost);
+            }
+            return PriorHopCost(floor, stops, chuteFloor, dur) + currentElapsed;
         }
 
         private static bool PossibleRide(RoomFrame previous, int slot, PlayerBody now, int elapsed,
-            bool departed, bool finished)
+            bool departed, bool finished, int chuteFloor, bool drill)
         {
             bool interrupted = finished || departed;
-            if (previous == null) return FromIdle(0, now, interrupted) <= elapsed;
+            if (previous == null) return FromIdle(0, now, interrupted, chuteFloor, drill) <= elapsed;
             var old = previous.People[slot];
             if (!previous.State.Connected.Contains(slot)) return old.Floor == now.Floor;
             if (old.RideTicks == 0)
             {
-                int minimum = FromIdle(old.Floor, now, interrupted);
+                int minimum = FromIdle(old.Floor, now, interrupted, chuteFloor, drill);
                 if (minimum == 0 || elapsed > minimum) return true;
                 if (elapsed < minimum) return false;
+                // Stepping into the 28F chute changes floors directly without being at the blue lift.
+                if (old.Floor == chuteFloor && now.Floor != old.Floor) return true;
                 // No spare step to walk to a gate or let go of a passenger.
                 string held;
                 previous.State.Holders.TryGetValue(slot, out held);
@@ -398,22 +499,35 @@ namespace OffDuty.Net
             {
                 int floor = elapsed < transfer ? old.Floor : destination;
                 if (floor == now.Floor && (interrupted || now.RideTicks == old.RideTicks - elapsed)) return true;
+                if (drill)
+                {
+                    if (interrupted && (now.Floor == old.Floor || now.Floor == destination)) return true;
+                    if (now.RideTicks > 0 && now.RideTicks < old.RideTicks &&
+                        (now.Floor == old.Floor || now.Floor == destination)) return true;
+                    int fastFinish = (old.RideTicks + 1) / 2;
+                    if (elapsed >= fastFinish &&
+                        FromIdle(destination, now, interrupted, chuteFloor, true) <= elapsed - fastFinish)
+                        return true;
+                }
             }
-            else if (FromIdle(destination, now, interrupted) <= elapsed - old.RideTicks) return true;
+            else if (FromIdle(destination, now, interrupted, chuteFloor, drill) <= elapsed - old.RideTicks) return true;
 
             // A blocked berth ends a ride at its origin, exactly on the
             // transfer step. A later frame may already show a fresh attempt.
-            if (transfer <= 0 || elapsed < transfer) return false;
-            if (elapsed == transfer && now.LiftReason != LiftRide.Blocked) return false;
-            if (!interrupted && now.RideTicks == 0 && elapsed - transfer < LiftRide.NoticeDuration &&
+            int minTransfer = drill ? Math.Max(1, (transfer + 1) / 2) : transfer;
+            if (transfer <= 0 || elapsed < minTransfer) return false;
+            if (!drill && elapsed == transfer && now.LiftReason != LiftRide.Blocked) return false;
+            if (!drill && !interrupted && now.RideTicks == 0 && elapsed - transfer < LiftRide.NoticeDuration &&
                 string.IsNullOrEmpty(now.LiftReason)) return false;
-            return FromIdle(old.Floor, now, interrupted) <= elapsed - transfer;
+            return FromIdle(old.Floor, now, interrupted, chuteFloor, drill) <= elapsed - minTransfer;
         }
 
         private void CheckTravel(Snapshot state, PlayerBody[] people, CartBody cart, int driver,
-            RoomFrame previous)
+            RoomFrame previous, ShowdownFrame showdown)
         {
             int gap = state.Tick - (previous == null ? 0 : previous.State.Tick);
+            int chuteFloor = ChuteFloor();
+            bool drill = FireDrillPossible(previous, showdown);
             int present = 0;
             for (int i = 0; i < people.Length; ++i)
             {
@@ -425,25 +539,35 @@ namespace OffDuty.Net
                 // Disconnection and host exit happen before motion. Other
                 // endings happen after the final movement has been resolved.
                 int steps = gap - (departed || state.Reason == RoundEnd.HostLeft ? 1 : 0);
-                ViewWire.Require(PossibleRide(previous, i, p, steps, departed, state.Finished));
+                ViewWire.Require(PossibleRide(previous, i, p, steps, departed, state.Finished, chuteFloor, drill));
             }
             if (previous == null) return;
             // In one ride's worth of steps a visitor cannot already have
             // continued to the next stop. Departed slots keep their floor.
-            if (gap <= LiftRide.Duration)
+            int oneRide = drill ? FireDrillMinTransfer
+                : chuteFloor >= 0 ? LiftRide.Duration - LiftRide.Opening
+                : LiftRide.Duration;
+            if (gap <= oneRide)
                 ViewWire.Require((mask & ~(previous.Effects.Tower.VisitedMask | present)) == 0);
             int oldDriver = Reach.Owner(previous.State, Reach.Handle);
-            if (cart.Riding && gap <= LiftRide.Duration - people[driver].RideTicks)
+            int minStartedAgo = (drill ? FireDrillLiftDuration : LiftRide.Duration) - (driver >= 0 ? people[driver].RideTicks : 0);
+            if (cart.Riding && minStartedAgo >= 0 && gap <= minStartedAgo)
                 ViewWire.Require(oldDriver == driver);
             if (cart.Floor == previous.Cart.Floor) return;
 
             // A cart crosses with a driver. The driver may release it on a
             // later step, even while the doors are opening. Another player
             // can then drive it, so do not insist on a single driver in a gap.
+            int stops = (cart.Floor - previous.Cart.Floor + 4) % 4;
+            if (drill)
+            {
+                ViewWire.Require(gap >= 1 && (previous.Cart.Riding ||
+                    gap >= (stops - 1) * FireDrillLiftDuration + FireDrillMinTransfer));
+                return;
+            }
             int first = LiftRide.Duration - LiftRide.Opening;
             if (previous.Cart.Riding && previous.People[oldDriver].RideTicks > LiftRide.Opening)
                 first = previous.People[oldDriver].RideTicks - LiftRide.Opening;
-            int stops = (cart.Floor - previous.Cart.Floor + 4) % 4;
             ViewWire.Require(gap >= first + (stops - 1) * (LiftRide.Duration - LiftRide.Opening));
             if (gap <= LiftRide.Duration - LiftRide.Opening)
                 ViewWire.Require(oldDriver >= 0 && people[oldDriver].Floor == cart.Floor);
@@ -453,6 +577,7 @@ namespace OffDuty.Net
         internal TowerState Finish(BinaryReader r, Snapshot state, PlayerBody[] people, PassengerBody[] riders,
             CartBody cart, RoomFrame previous, out List<ChairAction> chairs, out ShowdownFrame showdown)
         {
+            showdown = ShowdownWire.Read(r, maps, people.Length, state.Tick, previous, state.Reason == RoundEnd.HostLeft);
             CheckIncident(state);
             var slip = state.Slip;
             if (slip.DroppedId != null)
@@ -477,12 +602,12 @@ namespace OffDuty.Net
             if (cart.Riding) ViewWire.Require(state.Seats[0] == null && state.Seats[1] == null &&
                 cart.Speed == 0 && cart.Velocity.Length == 0 && cart.Position.DistanceTo(
                     people[driver].Position + PlanPoint.Forward(cart.Yaw) * CartBody.TrailOffset) <= .011);
-            CheckTravel(state, people, cart, driver, previous);
+            CheckTravel(state, people, cart, driver, previous, showdown);
             int[] visible = new int[4], active = new int[4];
             for (int i = 0; i < riders.Length; ++i)
             {
                 var p = riders[i];
-                if (i < 4) ViewWire.Require((p.Id != null) == (maps[i] != null));
+                if (i < 4) ViewWire.Require(maps[i] == null ? p.Id == null : p.Id != null || CanHideViaChute(i));
                 if (p.Id == null) continue;
                 ++visible[p.Floor];
                 if (p.Active) ++active[p.Floor];
@@ -494,22 +619,43 @@ namespace OffDuty.Net
                 if (returning) ViewWire.Require(owner < 0 && !seated && p.Active);
                 if (p.OnChair) ViewWire.Require(owner < 0 && !seated && !returning);
             }
+            int chuteFloor = ChuteFloor();
+            int chuteDest = chuteFloor >= 0 ? (chuteFloor + 1) % 4 : -1;
+            bool drill = FireDrillPossible(previous, showdown);
+            int chutedCount = 0;
+            if (previous != null && chuteFloor >= 0)
+            {
+                for (int k = 0; k < riders.Length; ++k)
+                {
+                    var prevR = previous.Riders[k];
+                    if (prevR.Id == null || prevR.Floor != chuteFloor) continue;
+                    if (riders[k].Id == null ? maps[chuteDest] == null : riders[k].Floor == chuteDest)
+                        ++chutedCount;
+                }
+            }
             int total = state.Delivered.Count;
             for (int i = 0; i < 4; ++i)
             {
                 total += headCount[i];
+                int maxRiders = HasChuteAbove(i) ? 4 : 2;
+                int liftsNeeded = i - (chuteFloor >= 0 && chuteFloor < i ? 1 : 0);
+                int minVisitTick = i == 0 ? 0
+                    : liftsNeeded <= 0 ? 1
+                    : drill ? (liftsNeeded - 1) * FireDrillLiftDuration + FireDrillMinTransfer
+                    : liftsNeeded * LiftRide.Duration - LiftRide.Opening;
                 if (maps[i] == null) ViewWire.Require(headCount[i] > 0);
-                else ViewWire.Require(active[i] == headCount[i] && visible[i] <= 2 &&
-                    state.Tick >= i * LiftRide.Duration - LiftRide.Opening);
+                else ViewWire.Require(active[i] == headCount[i] && visible[i] <= maxRiders &&
+                    state.Tick >= minVisitTick);
                 if (previous != null)
                 {
                     int before = previous.Effects.Tower.Remaining(i);
                     foreach (var id in state.Stamped) if (Find(riders, id).Floor == i) --before;
+                    if (i == chuteFloor) before -= chutedCount;
+                    if (i == chuteDest) before += chutedCount;
                     ViewWire.Require(headCount[i] == before);
                 }
             }
             ViewWire.Require(total == riders.Length);
-            showdown = ShowdownWire.Read(r, maps, people.Length, state.Tick, previous, state.Reason == RoundEnd.HostLeft);
             for (int i = 0; i < people.Length; ++i)
             {
                 int rail = showdown.Kit(i).RailAt;

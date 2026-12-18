@@ -126,6 +126,24 @@ namespace OffDuty.Net
             }
         }
 
+        public static bool TryParseInvite(string text, bool allowPublic, out IPAddress address, out int port, out string passcode)
+        {
+            address = null;
+            port = 0;
+            passcode = "";
+            if (string.IsNullOrEmpty(text) || text.Length > 80 ||
+                text.IndexOfAny(new[] { '\n', '\r', '\0' }) >= 0) return false;
+            string addrText;
+            string code;
+            InviteCode.Split(text.Replace('：', ':'), out addrText, out code);
+            IPEndPoint endpoint;
+            if (!LanAddress.TryRead(addrText, allowPublic, out endpoint)) return false;
+            address = endpoint.Address;
+            port = endpoint.Port;
+            passcode = code;
+            return true;
+        }
+
         public static LanRoom Host(Session content, LocalSession local, IPAddress address, int port,
             string passcode = "", bool allowPublic = false)
         {
@@ -147,12 +165,12 @@ namespace OffDuty.Net
             local = game;
             if (game != null)
             {
-                host = new LanHost(content, address, port, game);
+                host = new LanHost(content, address, port, game, Passcode, allowPublic);
                 Port = host.Port;
             }
             else
             {
-                guest = LanClient.Connect(content, address, port);
+                guest = LanClient.Connect(content, address, port, Passcode, allowPublic);
                 Port = port;
                 buffer = new ViewBuffer();
                 guest.Received += Receive;

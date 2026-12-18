@@ -284,7 +284,7 @@ namespace OffDuty.Net
 
             var cart = new CartBody {
                 Position = Position(r, tower), Velocity = Speed(r), Yaw = Number(r, 7),
-                YawRate = Number(r, 400), Nudge = Number(r, 7), Speed = Number(r, 12),
+                YawRate = Number(r, 400), Nudge = Number(r, 7), Speed = Number(r, 18),
                 RecoveryCooldown = Byte(r, CartRecovery.CooldownTicks)
             };
             var people = new PlayerBody[players];
@@ -301,7 +301,8 @@ namespace OffDuty.Net
                 string id = Id(r);
                 if (tower && id == null)
                 {
-                    Require(previous == null || previous.Riders[i].Id == null);
+                    Require(previous == null || previous.Riders[i].Id == null ||
+                        directory.CanHideViaChute(previous.Riders[i].Floor));
                     riders[i].Floor = -1;
                     continue;
                 }
