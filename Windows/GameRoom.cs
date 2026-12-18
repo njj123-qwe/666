@@ -1,6 +1,9 @@
 using System;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 using OffDuty.Net;
 using OffDuty.Play;
@@ -17,51 +20,186 @@ namespace OffDuty.Desktop
         private Snapshot observed;
         private bool grabPending;
         private string address = "";
+        private string hostPasscode = "";
+        private bool hostPasscodeFocused;
+        private bool allowPublicHost;
+        private bool allowPublicJoin;
+        private readonly Random codeRng = new Random();
+        private const string PasscodeChars = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
         public string Address { get { return address; } }
+        public string HostPasscode { get { return hostPasscode; } }
+        internal bool HostPasscodeFocused { get { return hostPasscodeFocused; } }
+        public bool AllowPublicHost { get { return allowPublicHost; } }
+        public bool AllowPublicJoin { get { return allowPublicJoin; } }
         public string Notice { get; private set; }
-        public LanRoom Room { get; private set; }
+        public LanRoom Room { get { return room; } private set { room = value; } }
+        private LanRoom room;
         internal IPAddress LocalAddress { get { return interfaces.Length == 0 ? null : interfaces[nic]; } }
         internal int AdapterCount { get { return interfaces.Length; } }
         internal RoundSummary Summary { get { return Room == null ? Session.Summary : Room.Summary; } }
 
-        public bool Host(IPAddress ip, int port) { return Connect(ip, port, true); }
-        public bool Join(IPAddress ip, int port) { return Connect(ip, port, false); }
+        public bool Host(IPAddress ip, int port) { return Connect(ip, port, true, hostPasscode, allowPublicHost); }
+        public bool Host(IPAddress ip, int port, string passcode, bool allowPublic) { return Connect(ip, port, true, passcode, allowPublic); }
+        public bool Join(IPAddress ip, int port) { return Connect(ip, port, false, "", allowPublicJoin); }
+        public bool Join(IPAddress ip, int port, string passcode, bool allowPublic) { return Connect(ip, port, false, passcode, allowPublic); }
 
-        private bool Connect(IPAddress ip, int port, bool hosting)
+        internal void GenerateHostPasscode()
+        {
+            var sb = new StringBuilder(4);
+            for (int i = 0; i < 4; ++i)
+                sb.Append(PasscodeChars[codeRng.Next(PasscodeChars.Length)]);
+            hostPasscode = sb.ToString();
+            hostPasscodeFocused = false;
+            Notice = "已生成 4 位房间口令 #" + hostPasscode;
+            Mixer.Select(false);
+        }
+
+        internal void ClearHostPasscode()
+        {
+            hostPasscode = "";
+            hostPasscodeFocused = false;
+            Notice = "已清空房间口令（免口令房间）";
+            Mixer.Select(false);
+        }
+
+        internal void ToggleAllowPublicHost()
+        {
+            allowPublicHost = !allowPublicHost;
+            hostPasscodeFocused = false;
+            Notice = allowPublicHost ? "已开启跨网直连（公网/穿透可用）" : "已切换为仅局域网（默认）";
+            Mixer.Select(false);
+        }
+
+        internal void ToggleAllowPublicJoin()
+        {
+            allowPublicJoin = !allowPublicJoin;
+            Notice = allowPublicJoin ? "已开启跨网直连，请确认房主地址可信" : "已切换为仅允许局域网地址";
+            Mixer.Select(false);
+        }
+
+        internal void CopyInviteCode()
+        {
+            if (Room == null) return;
+            string invite = Room.InviteString;
+            try { Clipboard.SetText(invite); }
+            catch (ExternalException) { }
+            catch (System.Threading.ThreadStateException) { }
+            Notice = "已复制邀请码：" + invite;
+            Mixer.Select(true);
+        }
+
+        private bool Connect(IPAddress ip, int port, bool hosting, string passcode, bool allowPublic)
         {
             if (Room != null || Session.Stage != SessionStage.Door || Exiting) return false;
             try
             {
+                string cleanCode = InviteCode.NormalizePasscode(passcode);
                 var content = Tower ? OffDuty.Net.Session.ForTower(csv) : new Session(csv, OfficeAssets.Revision);
-                Room = hosting ? LanRoom.Host(content, Session, ip, port) : LanRoom.Join(content, ip, port);
+                Room = hosting ? LanRoom.Host(content, Session, ip, port, cleanCode, allowPublic)
+                    : LanRoom.Join(content, ip, port, cleanCode, allowPublic);
+                hostPasscodeFocused = false;
                 Switch(hosting ? GamePage.Room : GamePage.Connecting);
                 return true;
             }
             catch (FormatException) { Notice = "班表缺失或损坏，只能单人练习，请重新完整解压"; }
-            catch (ArgumentException) { Notice = "仅支持同一局域网的 IPv4 地址和端口"; }
+            catch (ArgumentException) { Notice = allowPublic ? "请输入有效的 IPv4 地址和端口" : "仅支持同一局域网的 IPv4 地址和端口"; }
             catch (SocketException) { Notice = hosting ? "无法建房，请检查网络或切换地址" : "连接失败，请检查房间地址"; }
             return false;
+        }
+
+        internal static bool TryReadEndpoint(string text, bool allowPublic, out IPEndPoint endpoint, out bool isPublic)
+        {
+            isPublic = false;
+            if (LanAddress.TryRead(text, out endpoint)) return true;
+            endpoint = null;
+            if (string.IsNullOrEmpty(text) || text.Length > 64) return false;
+            var parts = text.Trim().Split(':');
+            IPAddress ip;
+            int port;
+            if (parts.Length != 2 || !IPAddress.TryParse(parts[0], out ip) ||
+                ip.AddressFamily != AddressFamily.InterNetwork || ip.ToString() != parts[0] ||
+                ip.Equals(IPAddress.Any) ||
+                !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out port) ||
+                port < 1 || port > 65535) return false;
+            isPublic = true;
+            if (!allowPublic) return false;
+            endpoint = new IPEndPoint(ip, port);
+            return true;
         }
 
         public void Paste(string text)
         {
             if (!focused || Page != GamePage.Join || text == null) return;
             address = "";
-            text = text.Trim().Replace('：', ':');
-            if (text.Length > 21 || text.IndexOfAny(new[] { '\n', '\r', '\0' }) >= 0)
+            text = text.Trim().Replace('：', ':').Replace('＃', '#');
+            if (text.Length == 0 || text.Length > 34 || text.IndexOfAny(new[] { '\n', '\r', '\0' }) >= 0)
             {
-                Notice = "请粘贴完整的地址和端口";
+                Notice = "请粘贴完整的地址、端口或邀请码";
                 return;
             }
-            foreach (char c in text)
+            int hash = text.IndexOf('#');
+            if (hash >= 0 && text.IndexOf('#', hash + 1) >= 0)
+            {
+                Notice = "邀请码格式应为 IP:端口 或 IP:端口#口令";
+                return;
+            }
+            string addrPart, passPart;
+            InviteCode.Split(text, out addrPart, out passPart);
+            if (addrPart.Length == 0 || addrPart.Length > 21)
+            {
+                Notice = "地址只含数字、点和冒号";
+                return;
+            }
+            foreach (char c in addrPart)
                 if ((c < '0' || c > '9') && c != ':' && c != '.')
                 {
                     Notice = "地址只含数字、点和冒号";
                     return;
                 }
-            address = text;
+            if (hash >= 0)
+            {
+                string rawCode = text.Substring(hash + 1).Trim();
+                if (rawCode.Length > InviteCode.MaxPasscodeLength)
+                {
+                    Notice = "口令最多 8 位字母或数字";
+                    return;
+                }
+                foreach (char c in rawCode)
+                    if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
+                    {
+                        Notice = "口令只能包含字母和数字";
+                        return;
+                    }
+            }
+            address = InviteCode.Format(addrPart, passPart);
             Select(0);
             Notice = "";
+        }
+
+        private bool HostPasscodeKey(Keys key)
+        {
+            if (!hostPasscodeFocused) return false;
+            if (key == Keys.Escape || key == Keys.Enter)
+            {
+                hostPasscodeFocused = false;
+                return true;
+            }
+            if (key == Keys.Delete) hostPasscode = "";
+            else if (key == Keys.Back)
+            {
+                if (hostPasscode.Length > 0) hostPasscode = hostPasscode.Substring(0, hostPasscode.Length - 1);
+            }
+            else
+            {
+                string add = null;
+                if (key >= Keys.D0 && key <= Keys.D9) add = (key - Keys.D0).ToString();
+                else if (key >= Keys.NumPad0 && key <= Keys.NumPad9) add = (key - Keys.NumPad0).ToString();
+                else if (key >= Keys.A && key <= Keys.Z) add = ((char)('A' + (key - Keys.A))).ToString();
+                else return false;
+                if (hostPasscode.Length < InviteCode.MaxPasscodeLength) hostPasscode += add;
+            }
+            Notice = "";
+            return true;
         }
 
         private bool AddressKey(Keys key)
@@ -73,13 +211,21 @@ namespace OffDuty.Desktop
             }
             else
             {
-                string add;
-                if (key >= Keys.D0 && key <= Keys.D9) add = (key - Keys.D0).ToString();
+                int hash = address.IndexOf('#');
+                bool inCode = hash >= 0;
+                string add = null;
+                if (shiftHeld && key == Keys.D3 && !inCode) add = "#";
+                else if (key >= Keys.D0 && key <= Keys.D9) add = (key - Keys.D0).ToString();
                 else if (key >= Keys.NumPad0 && key <= Keys.NumPad9) add = (key - Keys.NumPad0).ToString();
-                else if (key == Keys.OemPeriod || key == Keys.Decimal) add = ".";
-                else if (key == Keys.OemSemicolon || key == Keys.Divide) add = ":";
+                else if (!inCode && (key == Keys.OemPeriod || key == Keys.Decimal)) add = ".";
+                else if (!inCode && (key == Keys.OemSemicolon || key == Keys.Divide)) add = ":";
+                else if (inCode && key >= Keys.A && key <= Keys.Z) add = ((char)('A' + (key - Keys.A))).ToString();
                 else return false;
-                if (address.Length < 21) address += add;
+                if (inCode)
+                {
+                    if (address.Length - hash - 1 < InviteCode.MaxPasscodeLength) address += add;
+                }
+                else if (add == "#" ? address.Length < 22 : address.Length < 21) address += add;
             }
             Select(0);
             Notice = "";
@@ -113,9 +259,14 @@ namespace OffDuty.Desktop
                     if (Selection == 2) Switch(GamePage.Lan, 1);
                     else
                     {
+                        string addrPart, passPart;
+                        InviteCode.Split(address, out addrPart, out passPart);
                         IPEndPoint endpoint;
-                        if (!LanAddress.TryRead(address, out endpoint)) Notice = "请输入局域网地址和端口，中间用冒号隔开";
-                        else Join(endpoint.Address, endpoint.Port);
+                        bool isPublic;
+                        if (!TryReadEndpoint(addrPart, allowPublicJoin, out endpoint, out isPublic))
+                            Notice = isPublic ? "该地址为跨网/公网 IP，请先开启下方“跨网直连”后再加入" :
+                                "请输入有效的地址和端口（支持 #口令），中间用冒号隔开";
+                        else Join(endpoint.Address, endpoint.Port, passPart, allowPublicJoin);
                     }
                     break;
                 case GamePage.Connecting: Leave(GamePage.Join); break;

@@ -15,8 +15,14 @@ namespace OffDuty.Desktop
             if(d.ClashAt>=first && d.Clash!=Mishap.Bubble && d.Clash!=Mishap.Disguise)
             {
                 double gain=Direction(d.ClashHere,out pan);
-                var hit=d.Clash==Mishap.Photo?TowerSounds.Shutter:d.Clash==Mishap.Credit?
-                    TowerSounds.Tells[0]:TowerSounds.Bonk;
+                var hit=d.Clash==Mishap.Photo?TowerSounds.Shutter:
+                    d.Clash==Mishap.Credit?TowerSounds.Tells[0]:
+                    d.Clash==Mishap.Chute?TowerSounds.ChuteSwoosh:
+                    d.Clash==Mishap.Foam?TowerSounds.FoamJet:
+                    d.Clash==Mishap.Director?TowerSounds.AuditAlarm:
+                    d.Clash==Mishap.Ricochet?TowerSounds.Tools[4]:
+                    d.Clash==Mishap.Rocket?TowerSounds.Power:
+                    d.Clash==Mishap.Taped?TowerSounds.Thwack:TowerSounds.Bonk;
                 Start(hit,.54*gain,pan);
             }
             TrickSignal(d.Left,first);

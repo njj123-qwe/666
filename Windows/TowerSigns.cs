@@ -51,6 +51,7 @@ namespace OffDuty.Desktop
 
             switch(Number)
             {
+                case 1: ParkingGantry(t,b.Width); break;
                 case 3: KitchenAwning(t,b.Width); break;
                 case 8: Returns(t); break;
                 case 12:
@@ -64,7 +65,9 @@ namespace OffDuty.Desktop
                     break;
                 case 16: Pennants(t,b.Width); break;
                 case 23: ControlRoom(t,b.Width); break;
+                case 28: AtriumSkybridge(t,b.Width); break;
                 case 38: RoofIntake(t,b.Width); break;
+                case 50: HelipadDeckLights(t,b.Width); break;
             }
         }
 
@@ -112,6 +115,7 @@ namespace OffDuty.Desktop
                 g.RotateY(DepartmentArt.Front);
                 switch(map.Number)
                 {
+                    case 1: Halo(0,2.28,.12,1.45,.68,0x4ae8ff,.22); Halo(0,1.25,.65,1.25,.35,0xffb636,.24); break;
                     case 3: Halo(.162,1.104,.982,1.228,.235,0xff963a,.264);break;
                     case 8: Halo(-.092,1.216,.491,1.123,.322,0xffbe45,.19);break;
                     case 12: Halo(-.528,1.699,.261,1.317,1.309,0xffbf54,.249);break;
@@ -121,7 +125,9 @@ namespace OffDuty.Desktop
                             Halo(.135+.896*Math.Cos(i*Math.PI/6),1.789+.896*Math.Sin(i*Math.PI/6),
                                 .166,.478,.478,0xff8461,.218);
                         break;
+                    case 28: Halo(.05,1.95,.25,1.65,1.15,0x88f7ff,.24); break;
                     case 38: Halo(.129,2.241,.416,1.41,.655,0xffbf4b,.118);break;
+                    case 50: Halo(.08,2.10,.25,1.55,.88,0xff9a38,.25); break;
                 }
                 g.Pop();
             }

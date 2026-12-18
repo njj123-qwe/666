@@ -167,6 +167,7 @@ namespace OffDuty.Desktop
                 WorldTag(p,name,a.Role==Role.Meeting?2.54:2.22,stun?0xa9d2fa:sign?0xffafa3:color,1.43*size,.344*size);
             }
             if(range<24) RingAt(p,.55,.051,.056,stun?0x82b9ff:color,.9,28,4,reduce?0:tick*.024);
+            if(stun) StunTapeCoils(p,.70,.35,tick,reduce);
             if(stun || !sign && !action) return;
             int red=0xff4a43;
             if(camera || a.Role==Role.Meeting)

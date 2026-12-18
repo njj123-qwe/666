@@ -213,6 +213,22 @@ namespace OffDuty.Desktop
             double gap=117.0/state.Need;
             for(int i=0;i<state.Need;i++)
                 Box(x+64+i*gap,y+47,gap-4,5,i<state.Delivered.Count?accent:0x507176,2.4);
+            bool explore=local!=null && local.FreeExplore;
+            if(explore)
+            {
+                double ex=Right-214;
+                int totalFloors=fx.Tower!=null?fx.Tower.FloorCount:TowerFloor.Numbers.Count;
+                int visited=0;
+                if(fx.Tower!=null)
+                {
+                    int mask=fx.Tower.VisitedMask;
+                    for(;mask!=0;mask&=mask-1) ++visited;
+                }
+                Plate(ex,y,214,58,0x0b4c49,17);
+                Type("自由探索 · "+totalFloors+"层全开",ex+107,y+20,17,Green,limit:198);
+                Type("已探访  "+visited+" / "+totalFloors+" 层",ex+107,y+42,16,Gold,limit:198);
+                return;
+            }
             x=Right-164;
             bool low=state.Remaining<=30*Round.TicksPerSecond;
             int digits=low?0xffad81:White;

@@ -22,6 +22,32 @@ namespace OffDuty.Desktop
             if(kit.StoryAt>=first && kit.Story>=Bulletin.Armory && kit.Story<=Bulletin.Found ||
                kit.StoryAt>=first && (kit.Story==Bulletin.Archive || kit.Story==Bulletin.Jackpot))
                 Start(TowerSounds.Find,.62,.18);
+            if(kit.StoryAt>=first)
+            {
+                switch(kit.Story)
+                {
+                    case Bulletin.BuyMod:
+                    case Bulletin.BuyMobility:
+                    case Bulletin.BuySupply: Start(TowerSounds.Vending,.66,.08,true); break;
+                    case Bulletin.ComboStun:
+                    case Bulletin.ComboPan:
+                    case Bulletin.ComboChair:
+                    case Bulletin.ComboCart:
+                    case Bulletin.DirectorDown: Start(TowerSounds.ComboUnlock,.72,0,true); break;
+                    case Bulletin.JetBoost: Start(TowerSounds.FoamJet,.66,0); break;
+                    case Bulletin.DriftPad: Start(TowerSounds.Power,.62,0); break;
+                    case Bulletin.ChuteSend:
+                    case Bulletin.ChuteDrop: Start(TowerSounds.ChuteSwoosh,.66,0); break;
+                    case Bulletin.RotorWind: Start(TowerSounds.RotorWind,.64,0); break;
+                    case Bulletin.DirectorIn: Start(TowerSounds.AuditAlarm,.72,0,true); break;
+                }
+            }
+            if(view.EventAt>=first && view.BigEvent!=BigEventKind.None)
+            {
+                short[] clip=view.BigEvent==BigEventKind.TeamBuilding?TowerSounds.EventFanfare:
+                    view.BigEvent==BigEventKind.FireDrill?TowerSounds.EventSiren:TowerSounds.AuditAlarm;
+                Start(clip,.68,0,true);
+            }
             double pan;
             ComedySignals(room,kit,bodies,first);
             if(room.DoorTick>=first && room.DoorTick!=room.SignedAt)
@@ -32,21 +58,52 @@ namespace OffDuty.Desktop
             if(room.FeatureAt>=first)
             {
                 double d=Direction(fx.Tower.Map(ear.Floor).Annex.Feature(room.FeatureAt),out pan);
-                Start(TowerSounds.Power,.54*d,pan);
+                Start(room.Number==50?TowerSounds.RotorWind:TowerSounds.Power,.54*d,pan);
+            }
+            if(room.ChuteAt>=first)
+            {
+                double d=Direction(fx.Tower.Map(ear.Floor).Annex.Chute,out pan);
+                Start(TowerSounds.ChuteSwoosh,.64*d,pan);
             }
             RivalSignal(room.Snitch,false,first);
             RivalSignal(room.Boss,true,first);
+            if(view.DirectorFloor==ear.Floor && view.Director.Maximum>0)
+                DirectorSignal(view.Director,first);
             // A spread is one shot, regardless of pellet count. Preserve
             // direction for nearby teammates without using their inventory.
             int heard=1<<slot;
+            bool laserHeard=false;
             for(int i=0;i<view.ShotCount;++i)
             {
                 var shot=view.Shot(i);
-                if(shot.Pie || shot.Born<first || shot.Floor!=ear.Floor || (heard&(1<<shot.Owner))!=0) continue;
+                if(shot.Born<first || shot.Floor!=ear.Floor) continue;
+                if(shot.Laser)
+                {
+                    if(laserHeard) continue;
+                    laserHeard=true;
+                    double d=Direction(shot.Position,out pan);
+                    Start(TowerSounds.DirectorLaser,.54*d,pan);
+                    continue;
+                }
+                if(shot.Pie || (heard&(1<<shot.Owner))!=0) continue;
                 heard|=1<<shot.Owner;
-                double d=Direction(shot.Position,out pan);
-                Start(TowerSounds.Tools[(int)shot.Weapon],.35*d,pan);
+                double d2=Direction(shot.Position,out pan);
+                Start(TowerSounds.Tools[(int)shot.Weapon],.35*d2,pan);
             }
+        }
+
+        private void DirectorSignal(Manager actor,int first)
+        {
+            double pan;
+            double gain=Direction(actor.Position,out pan);
+            if(actor.WindUp>=first && actor.Attack!=Strike.Waiting)
+                Start(actor.Attack==Strike.Audit?TowerSounds.Seal:TowerSounds.AuditAlarm,.72*gain,pan,true);
+            if(actor.Impact>=first)
+            {
+                bool wave=actor.Impact-actor.WindUp==Manager.Duration(Strike.Audit);
+                Start(wave?TowerSounds.AuditWave:TowerSounds.DirectorLaser,.72*gain,pan,true);
+            }
+            if(actor.OutAt>=first) Start(TowerSounds.ComboUnlock,.65+.12*gain,pan*.5,true);
         }
 
         private void RivalSignal(Manager actor,bool boss,int first)
@@ -95,5 +152,25 @@ namespace OffDuty.Desktop
             .58*Chime(t,392,.066)+.83*Chime(t-.109,185,.073));
         internal static readonly short[] Leave=Clip(538,23,(t,l,a,g)=>.36*l*Decay(t,.119)+.75*Chime(t,698,.065)+
             .7*Chime(t-.09,523,.061)+.62*Chime(t-.178,659,.083)+.75*Chime(t-.261,1047,.078));
+        internal static readonly short[] Vending=Clip(390,411,(t,l,a,g)=>.52*Chime(t,1319,.042)+
+            .58*Chime(t-.055,1760,.048)+.35*(g+a)*Decay(t-.12,.025)+.64*Chime(t-.15,1047,.082));
+        internal static readonly short[] ComboUnlock=Clip(560,619,(t,l,a,g)=>.48*Chime(t,523,.07)+
+            .52*Chime(t-.07,659,.07)+.58*Chime(t-.14,784,.08)+.72*Chime(t-.22,1047,.14));
+        internal static readonly short[] FoamJet=Clip(480,733,(t,l,a,g)=>(.55*g+.42*a)*Decay(t,.185)+
+            .28*l*Decay(t,.22)+.32*Math.Sin(Tau*t*(340-410*t))*Decay(t,.14));
+        internal static readonly short[] ChuteSwoosh=Clip(460,829,(t,l,a,g)=>.34*a*Decay(t,.18)+
+            .64*Math.Sin(Tau*t*(920-1280*t))*Decay(t,.21)+.32*Chime(t-.21,440,.065));
+        internal static readonly short[] RotorWind=Clip(520,907,(t,l,a,g)=>
+            (.48*l+.36*a)*Decay(t,.24)*(.68+.55*Math.Cos(Tau*t*16))+.26*Math.Sin(Tau*t*98)*Decay(t,.22));
+        internal static readonly short[] EventFanfare=Clip(640,941,(t,l,a,g)=>.56*Chime(t,587,.09)+
+            .56*Chime(t-.09,740,.09)+.62*Chime(t-.18,880,.11)+.70*Chime(t-.28,1175,.16));
+        internal static readonly short[] EventSiren=Clip(620,977,(t,l,a,g)=>
+            .62*Math.Sin(Tau*t*(620+260*Math.Sin(Tau*t*5.5)))*Decay(t,.29)+.22*a*Decay(t,.15));
+        internal static readonly short[] AuditAlarm=Clip(580,997,(t,l,a,g)=>.68*Chime(t,294,.13)+
+            .58*Chime(t,415,.11)+.68*Chime(t-.22,294,.14)+.62*Chime(t-.22,587,.12));
+        internal static readonly short[] DirectorLaser=Clip(290,1013,(t,l,a,g)=>
+            .68*Math.Sin(Tau*t*(1680-3900*t))*Decay(t,.092)+.32*g*Decay(t,.045));
+        internal static readonly short[] AuditWave=Clip(490,1031,(t,l,a,g)=>
+            .74*Math.Sin(Tau*t*(155-220*t))*Decay(t,.21)+.44*l*Decay(t,.18)+.48*Chime(t-.08,523,.14));
     }
 }

@@ -74,15 +74,30 @@ namespace OffDuty.Desktop
             }
         }
 
+        private static string FeatureTitle(int number)
+        {
+            int dept=StampBook.Department(number);
+            if(dept>=0) return StampBook.Title(11+dept);
+            return number==1?"漂移充电桩":number==28?"跨层滑道":number==50?"停机坪强风":"部门机关";
+        }
+
         private void ShowFeature(DepartmentState d,FloorMap map,int tick,bool reduce)
         {
             var p=map.Annex.Feature(tick);
             bool on=d.Ready(tick);
-            int tint=d.Number==3?0xffb03f:d.Number==8?0xff9148:d.Number==12?0x9ea0ff:
-                d.Number==16?0xff514a:d.Number==23?0xff74ab:0x42f1b1;
+            int tint=d.Number==1?0x4aefff:d.Number==3?0xffb03f:d.Number==8?0xff9148:d.Number==12?0x9ea0ff:
+                d.Number==16?0xff514a:d.Number==23?0xff74ab:d.Number==28?0x58f7ff:d.Number==50?0xffc448:0x42f1b1;
             int color=on||d.Wind(tick)?tint:0x6a8491;
             double spin=reduce?0:tick*.026;
-            double radius=d.Number==23?1.88:d.Number==8?1.38:1.215;
+            double radius=d.Number==23?1.88:d.Number==28?1.45:d.Number==8?1.38:1.215;
+            if(d.Number==1) DrawDriftCharger(map,d,tick,reduce);
+            if(d.Number==28)
+            {
+                DrawChuteProp(map,d,tick,reduce);
+                if(Range(p)>1.85 && Range(p)<13)
+                    WorldTag(p,!on?"滑道冷却中":"跨层滑道 · 滑椅直降",1.65,on?0x89f9ff:0xb8c3c0,2.24,.40);
+                return;
+            }
             if(d.Number==3)
             {
                 var last=new PlanPoint(18.75,15.6);
@@ -141,7 +156,7 @@ namespace OffDuty.Desktop
             }
             else GroundChevron(p,0,.625,.057,color,.94);
             if(Range(p)>1.85 && Range(p)<11)
-                WorldTag(p,!on&&!d.Wind(tick)?"冷却中":StampBook.Title(11+StampBook.Department(d.Number)),
+                WorldTag(p,!on&&!d.Wind(tick)?"冷却中":FeatureTitle(d.Number),
                     d.Number==3?1.19:.528,on||d.Wind(tick)?0xffefb5:0xb8c3c0,1.62,.407);
         }
 
@@ -173,20 +188,138 @@ namespace OffDuty.Desktop
             g.Pop();
         }
 
-        private void Threat(FloorMap map,Manager foe,bool boss,int tick,bool reduced,int signedAt=0)
+        private void StunTapeCoils(PlanPoint p,double baseHeight,double radius,int tick,bool reduced)
         {
-            if(boss && signedAt!=foe.Impact) OvertimePrint(foe,tick,reduced);
+            double spin=reduced?0:tick*.09;
+            for(int k=0;k<3;++k)
+            {
+                double h=baseHeight+k*.27;
+                double r=radius+.025*Math.Sin(k*1.6+spin);
+                RingAt(p,r,.075,h,0xffdf40,.96,22,0,spin+k*.7);
+                RingAt(p,r+.012,.024,h+.012,0x203244,.88,22,3,-spin);
+            }
+            if(reduced) return;
+            for(int i=0;i<4;++i)
+            {
+                double a=spin*1.4+i*Math.PI*.5;
+                var q=p+PlanPoint.Forward(a)*(radius+.14);
+                g.Shadow(q.X,baseHeight+.32+.12*Math.Sin(tick*.2+i),q.Y,.065,.065,i%2==0?0x66f7ff:0xffe454,.86);
+            }
+        }
+
+        private void DrawShotEffects(ShowdownFrame scene,int floor,int tick,bool reduced)
+        {
+            for(int i=0;i<scene.ShotCount;++i)
+            {
+                var ball=scene.Shot(i);
+                if(ball.Floor!=floor) continue;
+                if(!ball.Stun && !ball.Ricochet && !ball.Laser) continue;
+                var p=ball.Position;
+                var dir=PlanPoint.Forward(ball.Yaw);
+                var side=PlanPoint.Right(ball.Yaw);
+                double y=ball.Laser?1.36:1.34;
+                if(ball.Laser)
+                {
+                    var head=p+dir*.58;
+                    var tail=p-dir*.95;
+                    g.Quad(V3.At(tail-side*.095,y),V3.At(tail+side*.095,y),
+                        V3.At(head+side*.075,y),V3.At(head-side*.075,y),0xff1f68,.88);
+                    g.Quad(V3.At(tail-side*.04,y+.012),V3.At(tail+side*.04,y+.012),
+                        V3.At(head+side*.03,y+.012),V3.At(head-side*.03,y+.012),0xffd8f4,.98);
+                    g.Shadow(p.X,y,p.Y,.28,.28,0xff2b7d,.72);
+                }
+                else if(ball.Stun)
+                {
+                    var head=p+dir*.36;
+                    var tail=p-dir*.78;
+                    g.Quad(V3.At(tail-side*.065,y),V3.At(tail+side*.065,y),
+                        V3.At(head+side*.045,y),V3.At(head-side*.045,y),0x5cf7ff,.86);
+                    g.Quad(V3.At(tail-side*.026,y+.01),V3.At(tail+side*.026,y+.01),
+                        V3.At(head+side*.02,y+.01),V3.At(head-side*.02,y+.01),0xffe957,.96);
+                    g.Shadow(p.X,y,p.Y,.22,.22,0x63f5ff,.68);
+                }
+                else if(ball.Ricochet)
+                {
+                    var tail=p-dir*1.15;
+                    g.Quad(V3.At(tail-side*.05,y),V3.At(tail+side*.05,y),
+                        V3.At(p+side*.13,y),V3.At(p-side*.13,y),0xffd94a,.74);
+                    RingAt(p,.32,.055,y,0xffe878,.9,18,3,reduced?0:tick*.26);
+                    if(!reduced)
+                    {
+                        for(int s=0;s<3;++s)
+                        {
+                            double a=tick*.42+s*2.09;
+                            var sp=p+PlanPoint.Forward(a)*.26;
+                            g.Shadow(sp.X,y+.06*Math.Sin(a),sp.Y,.06,.06,0xfff3a1,.84);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void Threat(FloorMap map,Manager foe,bool boss,int tick,bool reduced,int signedAt=0,bool director=false)
+        {
+            if(boss && !director && signedAt!=foe.Impact) OvertimePrint(foe,tick,reduced);
+            if(director && foe.Impact>0 && tick-foe.Impact>=0 && tick-foe.Impact<28 &&
+                foe.Impact-foe.WindUp==Manager.Duration(Strike.Audit))
+            {
+                double f=(tick-foe.Impact)/28.0;
+                RingAt(foe.Aim,.6+f*4.2,.18*(1-f*.5),.09,0xff2e86,1-f,40);
+                RingAt(foe.Aim,.4+f*3.6,.09,.095,0xffdf6a,(1-f)*.9,36,4);
+            }
             if(!foe.Alive) return;
             var p=foe.Position;
-            int tint=boss?0xff502e:0xf052ab;
+            int tint=director?0xff2e76:boss?0xff502e:0xf052ab;
             bool asleep=foe.Stunned>tick;
             if(asleep) tint=0x94cfff;
-            RingAt(p,boss?.829:.571,.066,.059,tint,.86,32,4,reduced?0:tick*.019);
-            if(asleep && Range(p)>1.75)
-                WorldTag(p,"Z z z",boss?2.54:1.94,tint,.72,.338);
+            RingAt(p,director?.92:boss?.829:.571,.066,.059,tint,.86,32,4,reduced?0:tick*.019);
+            if(asleep)
+            {
+                StunTapeCoils(p,.74,director?.46:boss?.44:.36,tick,reduced);
+                if(Range(p)>1.75) WorldTag(p,"定身中！",boss?2.54:1.94,0xffe354,.96,.338);
+            }
             if(foe.Attack==Strike.Waiting) return;
             double time=Math.Min(1,(tick-foe.WindUp)/(double)Manager.Duration(foe.Attack));
             double pulse=reduced?.83:.79+.2*Math.Cos(tick*.346);
+            if(foe.Attack==Strike.Audit)
+            {
+                double rad=4.2;
+                RingAt(foe.Aim,rad,rad-.01,.067,0x9c1c7e,.24,44);
+                RingAt(foe.Aim,rad,.14,.071,0xff2a85,1,44);
+                RingAt(foe.Aim,rad-.22,.06,.073,0xffdf6a,pulse,44,4,reduced?0:tick*.035);
+                RingAt(foe.Aim,Math.Max(.2,rad*(1-time)),.13,.075,0xfff0b2,.94,40);
+                if(Range(foe.Aim)>1.6 && Range(foe.Aim)<16)
+                    WorldTag(foe.Aim,"KPI 审计冲击波！",1.2,0xff62ab,2.1,.38);
+                return;
+            }
+            if(foe.Attack==Strike.Laser)
+            {
+                for(int i=-1;i<=1;++i)
+                {
+                    double yaw=foe.Yaw+.24*i;
+                    var dir=PlanPoint.Forward(yaw);
+                    var side=PlanPoint.Right(yaw);
+                    double len=18;
+                    if(!map.Visible(p,p+dir*len))
+                    {
+                        double lo=0,hi=len;
+                        for(int j=0;j<10;j++)
+                        {
+                            double m=(lo+hi)*.5;
+                            if(map.Visible(p,p+dir*m)) lo=m; else hi=m;
+                        }
+                        len=lo;
+                    }
+                    var end=p+dir*len;
+                    g.Quad(V3.At(p-side*.28,.07),V3.At(p+side*.28,.07),V3.At(end+side*.34,.07),
+                        V3.At(end-side*.34,.07),0xff1e6c,.24);
+                    g.Quad(V3.At(p-side*.06,.075),V3.At(p+side*.06,.075),V3.At(end+side*.06,.075),
+                        V3.At(end-side*.06,.075),0xff9be2,pulse);
+                    for(double u=1.1+(reduced?0:tick%15*.11);u<len;u+=1.9)
+                        GroundChevron(p+dir*u,yaw,.38,.077,0xffd86b,pulse);
+                }
+                return;
+            }
             if(foe.Attack==Strike.Seal)
             {
                 RingAt(foe.Aim,2.45,2.449,.067,0xfe251c,.22);

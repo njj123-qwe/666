@@ -71,7 +71,7 @@ namespace OffDuty.Desktop.Tests
             using(var surface=new WglSurface(window))
             using(var canvas=new Canvas3D(assets))
             using(screen=new GameScreen(canvas))
-            using(game=new GameFlow(Deck.ForTower(assets.Roster,14),new PlayerProfile(path),new GameMixer(assets),assets.Csv))
+            using(game=new GameFlow(Deck.ForTower(assets.Roster,263),new PlayerProfile(path),new GameMixer(assets),assets.Csv))
             {
                 FrameCapture.CheckContext();
                 Picture("door");

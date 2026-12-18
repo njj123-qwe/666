@@ -195,7 +195,7 @@ namespace OffDuty.Desktop.Tests
             recorder=sample;
             try
             {
-                using(game=new GameFlow(Deck.ForTower(assets.Roster,14),new PlayerProfile(Path.GetFullPath(path)),
+                using(game=new GameFlow(Deck.ForTower(assets.Roster,263),new PlayerProfile(Path.GetFullPath(path)),
                     new GameMixer(assets),assets.Csv))
                 {
                     Step(62);

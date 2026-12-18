@@ -8,55 +8,96 @@ namespace OffDuty.Desktop
         private void LanMenu()
         {
             if (flow.Page == GamePage.Room) { Room(); return; }
-            PaperSheet(280, 110, 720, 493, Ink);
-            Symbol("team", 346, 167, 40, Gold);
+            bool tall = flow.Page == GamePage.Host || flow.Page == GamePage.Join;
+            double topY = tall ? 66 : 110;
+            double sheetH = tall ? 566 : 493;
+            PaperSheet(280, topY, 720, sheetH, Ink);
+            Symbol("team", 346, topY + 57, 40, Gold);
             string title = flow.Page == GamePage.Host ? "建个房间" :
                 flow.Page == GamePage.Join ? "加入房间" : flow.Page == GamePage.Connecting ? "正在连接" : "一起玩";
-            Type(title, 386, 166, 33, White, 0);
-            Type(flow.Tower?"四层随机局  /  1–4 人":"局域网  /  1–4 人", 952, 168, 20, Green, 1);
+            Type(title, 386, topY + 56, 33, White, 0);
+            Type(flow.Tower?"四层随机局  /  1–4 人":"局域网  /  1–4 人", 952, topY + 58, 20, Green, 1);
             string note = "Esc 返回";
             if (flow.Page == GamePage.Lan)
             {
-                Type("和朋友连上同一个可信的局域网", 640, 253, 22, Ink);
+                Type("局域网或跨网直连，和朋友一起捞同事下班", 640, 253, 22, Ink);
                 Button(0, "创建房间", "badge");
                 Button(1, "加入房间", "team");
                 Button(2, "回门外", "back");
             }
             else if (flow.Page == GamePage.Host)
             {
-                Type("选择和队友同一网络的本机地址", 640, 253, 22, Ink);
-                Box(340, 288, 600, 69, Ink, 15);
-                Type(flow.LocalAddress == null ? "未找到局域网地址" : flow.LocalAddress.ToString(), 640, 321, 29, Green);
+                Type("选择本机网络地址 · 可选房间口令与跨网直连", 640, 190, 20, Ink);
+                Box(340, 212, 600, 56, Ink, 14);
+                Type(flow.LocalAddress == null ? "未找到局域网地址" : flow.LocalAddress.ToString(), 640, 240, 27, Green);
+
+                var passRect = MenuLayout.HostPasscodeRect();
+                bool editPass = flow.HostPasscodeFocused;
+                Box(passRect.X - 3, passRect.Y - 3, passRect.Width + 6, passRect.Height + 6, editPass ? Gold : 0xceb689, 13);
+                Box(passRect.X, passRect.Y, passRect.Width, passRect.Height, Deep, 11);
+                string passText = flow.HostPasscode.Length == 0 ? "可选口令（点此输入或留空）" : "口令  #" + flow.HostPasscode;
+                Type(passText, passRect.X + 16, passRect.Y + 23, 18, flow.HostPasscode.Length == 0 ? 0x92abaa : Gold, 0, limit: passRect.Width - 28);
+                if (editPass && (flow.Settings.ReducedMotion || time % 1 < .64))
+                {
+                    double cx = passRect.X + 18 + (flow.HostPasscode.Length > 0 ? Width(passText, 18) : 0);
+                    Box(Math.Min(passRect.Right - 10, cx), passRect.Y + 11, 2.5, 24, Gold);
+                }
+
+                var genRect = MenuLayout.HostGenerateRect();
+                Box(genRect.X, genRect.Y, genRect.Width, genRect.Height, 0x1a5e63, 11);
+                Type("生成口令", genRect.X + genRect.Width * .5, genRect.Y + 23, 17, White);
+
+                var clrRect = MenuLayout.HostClearRect();
+                Box(clrRect.X, clrRect.Y, clrRect.Width, clrRect.Height, 0x5c4743, 11);
+                Type("清空口令", clrRect.X + clrRect.Width * .5, clrRect.Y + 23, 16, Paper);
+
+                var pubRect = MenuLayout.HostPublicRect();
+                bool pub = flow.AllowPublicHost;
+                Box(pubRect.X, pubRect.Y, pubRect.Width, pubRect.Height, pub ? 0x4f341b : 0x17444b, 11);
+                Type("联机范围：", pubRect.X + 18, pubRect.Y + 23, 17, Paper, 0);
+                Type(pub ? "允许跨网直连（穿透/公网）" : "仅局域网（默认）", pubRect.X + 112, pubRect.Y + 23, 17, pub ? Gold : Green, 0, limit: 380);
+                Box(pubRect.Right - 72, pubRect.Y + 10, 54, 26, pub ? 0xd98a1e : 0x10867c, 13);
+                Disk(pubRect.Right - 59 + (pub ? 28 : 0), pubRect.Y + 23, 9, White);
+
                 Button(0, "创建房间", "play");
                 Button(1, "切换地址", "repeat");
                 Button(2, "仅限本机", "badge");
                 Button(3, "返回", "back");
-                note = "建房后，把房间地址和端口告诉朋友";
+                note = "建房后，把邀请码（地址:端口 或 #口令）发给朋友";
             }
             else if (flow.Page == GamePage.Join)
             {
-                Type("输入房主给你的地址和端口", 640, 259, 23, Ink);
+                Type("输入房主邀请码（IP:端口 或 IP:端口#口令）", 640, 224, 21, Ink);
                 var field = layout.Item(0);
                 bool focus = flow.Selection == 0;
                 Box(field.X - 5, field.Y - 5, field.Width + 10, field.Height + 10, focus ? Gold : 0xceb689, 18);
                 Box(field.X, field.Y, field.Width, field.Height, Deep, 14);
-                string display = flow.Address.Length == 0 ? "例如 192.168.1.20:51234" : flow.Address;
-                Type(display, 363, 345, 30, flow.Address.Length == 0 ? 0x92abaa : Green, 0);
+                string display = flow.Address.Length == 0 ? "例如 192.168.1.20:51234#A4K9" : flow.Address;
+                Type(display, 363, field.Y + 34, 26, flow.Address.Length == 0 ? 0x92abaa : Green, 0, limit: field.Width - 40);
                 if (focus && (flow.Settings.ReducedMotion || time % 1 < .64))
-                    Box(365 + (flow.Address.Length > 0 ? Width(display, 30) : 0), 327, 3, 36, Gold);
-                Type("Ctrl + V 粘贴    ·    Delete 清空    ·    Enter 加入", 640, 425, 19, 0x3c6563);
+                    Box(Math.Min(field.Right - 14, 365 + (flow.Address.Length > 0 ? Width(display, 26) : 0)), field.Y + 16, 3, 36, Gold);
+                Type("Ctrl + V 粘贴邀请码  ·  Shift+3 输入 #  ·  Delete 清空  ·  Enter 加入", 640, 358, 16, 0x3c6563);
+
+                var pubRect = MenuLayout.JoinPublicRect();
+                bool pub = flow.AllowPublicJoin;
+                Box(pubRect.X, pubRect.Y, pubRect.Width, pubRect.Height, pub ? 0x4f341b : 0x17444b, 11);
+                Type("跨网直连：", pubRect.X + 18, pubRect.Y + 24, 17, Paper, 0);
+                Type(pub ? "已允许公网/穿透直连（请确认房主可信）" : "仅局域网（默认）· 点击切换跨网", pubRect.X + 112, pubRect.Y + 24, 16, pub ? Gold : Green, 0, limit: 400);
+                Box(pubRect.Right - 72, pubRect.Y + 11, 54, 26, pub ? 0xd98a1e : 0x10867c, 13);
+                Disk(pubRect.Right - 59 + (pub ? 28 : 0), pubRect.Y + 24, 9, White);
+
                 Button(1, "加入房间", "team");
                 Button(2, "返回", "back");
-                note = "只连接可信的局域网房间";
+                note = pub ? "跨网直连已开启，只连接你信任的房主" : "默认只连接局域网房间，跨网需手动开启";
             }
             else
             {
                 Type("正在等房主回应", 640, 282, 24);
-                Type(flow.Address, 640, 345, 28, Teal);
+                Type(flow.Address, 640, 345, 26, Teal);
                 Button(0, "取消", "back");
             }
             bool message = flow.Notice.Length > 0;
-            Type(message ? flow.Notice : note, 640, 573, 18, message ? 0xa43d2d : 0x446465, limit: 660);
+            Type(message ? flow.Notice : note, 640, tall ? 604 : 573, 18, message ? 0xa43d2d : 0x446465, limit: 660);
         }
 
         private void Room()
@@ -65,11 +106,19 @@ namespace OffDuty.Desktop
             PaperSheet(280, 57, 720, 597, Ink);
             Type(flow.Tower?"四层随机局   /   等候开门":"十六楼   /   等候开门", 326, 115, 28, White, 0);
             Type(room.Count + " / 4 人", 949, 114, 24, Green, 1);
-            Type("房间地址", 337, 199, 20, 0x365856, 0);
-            Type(room.Address + ":" + room.Port, 940, 197, 28, Ink, 1);
-            string hint = IPAddress.IsLoopback(room.Address) ? "仅限本机，其他电脑无法加入" :
-                room.IsHost ? "朋友输入上面的完整地址就能加入" : "已连接到房主的局域网";
-            Type(hint, 640, 247, 18, 0x4c6763);
+            Type("邀请码", 337, 197, 20, 0x365856, 0);
+            Box(414, 175, 368, 44, Deep, 11);
+            Type(room.InviteString, 598, 197, 22, Gold, limit: 348);
+            var copyRect = MenuLayout.RoomCopyRect();
+            Box(copyRect.X, copyRect.Y, copyRect.Width, copyRect.Height, 0x11786b, 11);
+            Type("复制邀请码", copyRect.X + copyRect.Width * .5, copyRect.Y + 22, 17, White);
+            string scope = IPAddress.IsLoopback(room.Address) ? "仅限本机" :
+                room.AllowPublic ? "跨网直连已开" : "仅局域网";
+            string lockTag = string.IsNullOrEmpty(room.Passcode) ? "免口令" : "口令 #" + room.Passcode;
+            string hint = scope + "  ·  " + lockTag + "  ·  " +
+                (IPAddress.IsLoopback(room.Address) ? "其他电脑无法加入" :
+                 room.IsHost ? "朋友粘贴上方邀请码即可加入" : "已连接到房主房间");
+            Type(hint, 640, 247, 17, 0x4c6763, limit: 640);
             for (int i = 0; i < 4; ++i)
             {
                 bool joined = room.HasPlayer(i), me = i == room.Slot;

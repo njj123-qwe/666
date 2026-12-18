@@ -196,8 +196,9 @@ namespace OffDuty.Desktop
 
         private void TowerSigns(FloorMap map,TowerState tower,int floor)
         {
-            int next=(floor+1)%4;
-            string dest=tower.Visited(next)?tower.Number(next).ToString("00")+"F":"?";
+            int count=Math.Max(1,tower.FloorCount);
+            int next=(floor+1)%count;
+            string dest=tower.Visited(next)?DepartmentArt.For(tower.Number(next)).Code:"?";
             dest+="  "+tower.Remaining(next)+" 人";
             for (int i=0;i<2;i++)
             {

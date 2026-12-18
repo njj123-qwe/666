@@ -32,8 +32,12 @@ namespace OffDuty.Desktop
             if(d.Prize(tick) && !kit.Has(StampBook.Boss)) Pickup(d.Boss.Position,StampBook.Boss,tick,reduce);
             if(d.Found)
             {
-                int file=17+StampBook.Department(d.Number);
-                if(!kit.Has(file)) Pickup(a.File,file,tick,reduce);
+                int dept=StampBook.Department(d.Number);
+                if(dept>=0)
+                {
+                    int file=17+dept;
+                    if(!kit.Has(file)) Pickup(a.File,file,tick,reduce);
+                }
                 if((d.LockerMask&bit)==0) Pickup(a.Locker,3+(int)d.Wear,tick,reduce);
                 if((d.SpareMask&bit)==0) Pickup(a.Spare,6+(int)d.Spare,tick,reduce);
             }
@@ -52,6 +56,7 @@ namespace OffDuty.Desktop
                 var pos=V3.At(ball.Position,z);
                 int lod;
                 if(!InView(pos,false,out lod)) continue;
+                if(ball.Laser) continue;
                 var frame=Joint.At(pos,ball.Yaw);
                 var dir=frame.Turn(age*(reduce?.08:.36));
                 if(ball.Pie) dir.Nod(.49).Size(1.7,1.7,1.7).Place(matrix,dish);
@@ -59,7 +64,8 @@ namespace OffDuty.Desktop
                     dir.Nod(.34).Move(0,0,-.209).Size(1.38,1.38,1.38).Place(matrix,pan);
                 else if(ball.Weapon==Weapon.Cannon)
                     frame.Nod(-Math.PI*.5).Turn(age*.16).Size(.77,.77,.77).Place(matrix,bosses[1,1].Stamp);
-                else if(ball.Weapon==Weapon.Stapler) frame.Size(1.35,1.35,2.4).Place(matrix,pellet);
+                else if(ball.Weapon==Weapon.Stapler)
+                    frame.Size(ball.Stun?1.6:1.35,ball.Stun?1.6:1.35,ball.Stun?3.2:2.4).Place(matrix,pellet);
                 else
                 {
                     double size=ball.Weapon==Weapon.Shredder?.77:1.2;

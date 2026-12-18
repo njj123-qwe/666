@@ -32,16 +32,25 @@ namespace OffDuty.Desktop
         public bool Playing {get{return focused && Page==GamePage.Playing && !Exiting;}}
         public bool RetryGrip {get;private set;}
         public bool MapOpen {get;private set;}
-        public bool Rehearsal {get{return Tower && Session.Shift!=null && Session.Shift.Practice;}}
+        public bool Rehearsal {get{return Tower && Session.Shift!=null && Session.Shift.Practice && !Session.Shift.Explore;}}
+        public bool FreeExplore {get{return Tower && Session.Shift!=null && Session.Shift.Explore;}}
+        public CareerBook Career {get{return profile.Career;}}
+        public int EarnedCoins {get;private set;}
+        public HighlightKind RoundHighlight {get;private set;}
+        public int RoundHighlightCount {get;private set;}
         public bool AlbumOpen {get;private set;}
+        public int AlbumPage {get;private set;}
+        internal string WardrobeNotice {get;private set;}
+        private bool shiftHeld;
+        internal void SetShiftHeld(bool held) { shiftHeld=held; }
         public int AlbumMask {get{return profile.Album.Mask;}}
         public int NewStamps {get;private set;}
         internal int StampAt {get;private set;}
         internal int StampIds {get;private set;}
         internal int GradeAt {get;private set;}
         public bool AlbumUnsaved {get{return profile.Album.Unsaved;}}
-        private bool riding,bringingCart,gripped,explainedShot;
-        private int floor;
+        private bool riding,bringingCart,gripped,explainedShot,directorWasAlive;
+        private int floor,runVisitedMask,runModsMask,runApprovalsMask,runDirectorsDown;
         internal int FloorSince {get;private set;}
         public BestRun Best {get;private set;}
         internal bool SaveFailed {get;private set;}
@@ -50,6 +59,7 @@ namespace OffDuty.Desktop
         internal string StorageNotice {get;private set;}
         internal readonly bool PracticeOnly;
         internal bool OnLesson {get;private set;}
+        internal bool OnExploreCard {get;private set;}
         internal bool Pressing {get{return pressed>=0 && pressed==Selection;}}
         internal bool Touched {get{return touched;}}
         internal int PromptTick {get{return promptTick;}}
@@ -85,7 +95,9 @@ namespace OffDuty.Desktop
             if(profile.Album.Dirty) profile.Album.Save();
             pendingSlide=0;
             MapOpen=AlbumOpen=false;
-            OnLesson=false;
+            hostPasscodeFocused=false;
+            WardrobeNotice="";
+            OnLesson=OnExploreCard=false;
             Page=page;
             Notice="";
             Selection=selected;
@@ -126,8 +138,10 @@ namespace OffDuty.Desktop
             StorageNotice="";
             seatTick=recoverTick=bonusTick=-100;
             touched=release=RetryGrip=false;
-            riding=bringingCart=gripped=explainedShot=false;
-            floor=0;
+            riding=bringingCart=gripped=explainedShot=directorWasAlive=false;
+            floor=runVisitedMask=runModsMask=runApprovalsMask=runDirectorsDown=0;
+            EarnedCoins=RoundHighlightCount=0;
+            RoundHighlight=HighlightKind.None;
             FloorSince=0;
             prompt="";
             promptTick=0;
@@ -138,6 +152,11 @@ namespace OffDuty.Desktop
 
         private void Leave(GamePage next)
         {
+            if(FreeExplore && (runVisitedMask!=0 || runModsMask!=0))
+            {
+                profile.Career.RecordRun(0,0,0,0,runVisitedMask,runModsMask);
+                runVisitedMask=runModsMask=0;
+            }
             if(Room!=null) {Room.Dispose();Room=null;}
             Mixer.Stop();
             Subtitles.Clear();
@@ -213,10 +232,23 @@ namespace OffDuty.Desktop
             FlushAlbumIfDue();
         }
 
+        private static int CountBits(int mask)
+        {
+            int n=0;
+            for(;mask!=0;mask&=mask-1) ++n;
+            return n;
+        }
+
         private void SaveResult(Snapshot state)
         {
             var shift=Session.Shift;
             if(Rehearsal) {Best=null;return;}
+            if(FreeExplore)
+            {
+                profile.Career.RecordRun(0,0,0,0,runVisitedMask,runModsMask);
+                Best=null;
+                return;
+            }
             var history=profile.History;
             if(shift.Tower==null)
             {
@@ -241,6 +273,8 @@ namespace OffDuty.Desktop
                 StorageNotice="旧成绩损坏，下次正常通关后重新记录";
             else if(score==FileRead.Damaged || ticket==FileRead.Damaged)
                 StorageNotice="旧"+FilesAffected(score==FileRead.Damaged,ticket==FileRead.Damaged)+"损坏，已用本局数据重建";
+            profile.Career.RecordRun(EarnedCoins,state.Delivered.Count,
+                CountBits(runApprovalsMask),runDirectorsDown,runVisitedMask,runModsMask);
         }
 
         private static string FilesAffected(bool score,bool trip)
@@ -258,6 +292,25 @@ namespace OffDuty.Desktop
         private void Observe(Snapshot before,Snapshot state,OfficeEffects fx,PlayerBody p,CartBody cart,
             int slot,bool grab,bool slide,bool gripConfirmed=true,bool launched=false)
         {
+            if(fx.Showdown!=null)
+            {
+                var kit=fx.Showdown.Kit(slot);
+                EarnedCoins=kit.Coins;
+                runModsMask|=(int)kit.Mods & 15;
+                if(fx.Showdown.Highlight!=HighlightKind.None)
+                {
+                    RoundHighlight=fx.Showdown.Highlight;
+                    RoundHighlightCount=fx.Showdown.HighlightCount;
+                }
+                for(int fi=0;fi<fx.Showdown.FloorCount;++fi)
+                    if(fx.Showdown.Floor(fi).Approved) runApprovalsMask|=1<<fi;
+                if(fx.Showdown.Director.Alive) directorWasAlive=true;
+                else if(directorWasAlive && fx.Showdown.Director.OutAt>0)
+                {
+                    runDirectorsDown++;
+                    directorWasAlive=false;
+                }
+            }
             if(fx.Showdown!=null && !Rehearsal)
             {
                 // Trusted-LAN assumption: in multiplayer, a guest's permanent album
@@ -276,8 +329,15 @@ namespace OffDuty.Desktop
             }
             if(fx.Tower!=null)
             {
+                var currentMap=fx.Tower.Map(p.Floor);
+                if(currentMap!=null)
+                {
+                    int fbit=CareerBook.FloorBit(currentMap.Number);
+                    if(fbit>=0) runVisitedMask|=1<<fbit;
+                }
                 string held;
                 bringingCart=state.Holders.TryGetValue(slot,out held) && held==Reach.Handle;
+                if(!bringingCart) input.SetBoost(false);
                 // A slow client can skip the whole ride between two observations.
                 if(riding!=(p.RideTicks>0) || floor!=p.Floor)
                 {
@@ -376,19 +436,31 @@ namespace OffDuty.Desktop
             if(Playing && !riding && !AlbumOpen) input.Look(dx,dy,Settings.Sensitivity,Client.InvertY);
         }
 
+        private static bool IsShift(Keys key)
+        {
+            return key==Keys.ShiftKey || key==Keys.LShiftKey || key==Keys.RShiftKey;
+        }
+
         public void Key(Keys key,bool held)
         {
             if(!focused || Exiting) return;
             if(!held)
             {
+                if(IsShift(key)) shiftHeld=false;
                 if(key==Keys.Tab && !Client.ToggleOverlays) MapOpen=false;
                 if(key==Keys.B && !Client.ToggleOverlays) AlbumOpen=false;
                 if(key==Keys.F9 && Room!=null) Room.CancelExit();
-                if(down.Remove(key) && Playing) input.Key(key,false);
+                if(down.Remove(key) && Playing)
+                {
+                    if(IsShift(key)) input.SetBoost(false);
+                    else input.Key(key,false);
+                }
                 return;
             }
             if(!down.Add(key)) return;
+            if(IsShift(key)) shiftHeld=true;
             if(Page==GamePage.Join && AddressKey(key)) return;
+            if(Page==GamePage.Host && HostPasscodeKey(key)) return;
             // A press on an idle screen cannot veto a proposal that arrives
             // between this event and the next 20 ms input sample.
             if(key==Keys.Q && Room!=null) {Room.RequestContinue();return;}
@@ -401,12 +473,15 @@ namespace OffDuty.Desktop
                 // queued attacks as soon as the book covers the viewport.
                 if(Playing) input.ClearExceptGrip();
                 MapOpen=false;
+                WardrobeNotice="";
                 AlbumOpen=true;
                 return;
             }
             if(AlbumOpen)
             {
                 if(key==Keys.Escape) AlbumOpen=false;
+                else if(key==Keys.D1 || key==Keys.Left) { AlbumPage=0; WardrobeNotice=""; Mixer.Select(false); }
+                else if(key==Keys.D2 || key==Keys.Right) { AlbumPage=1; WardrobeNotice=""; Mixer.Select(false); }
                 else if(Client.ToggleOverlays && key==Keys.Tab && Playing && !riding)
                 {
                     AlbumOpen=false;
@@ -417,6 +492,13 @@ namespace OffDuty.Desktop
             if(key==Keys.V && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
             {
                 Session.Rehearse();
+                Begin(Session.Simulation.Current.RoundId);
+                Present(null);
+                return;
+            }
+            if(key==Keys.X && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
+            {
+                Session.Explore();
                 Begin(Session.Simulation.Current.RoundId);
                 Present(null);
                 return;
@@ -434,6 +516,10 @@ namespace OffDuty.Desktop
                 }
                 else if(riding && !(bringingCart && key==Keys.LButton)) return;
                 else if(key==Keys.Tab) MapOpen=Tower && !(Client.ToggleOverlays && MapOpen);
+                else if(IsShift(key))
+                {
+                    if(bringingCart) input.SetBoost(true);
+                }
                 else
                 {
                     if(key==Keys.LButton)
@@ -588,7 +674,8 @@ namespace OffDuty.Desktop
         {
             if(!focused || Playing || Exiting || AlbumOpen) return;
             var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost,SettingsTab);
-            OnLesson=Tower && !PracticeOnly && layout.OnRehearsal(x,y);
+            OnLesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
+            OnExploreCard=Tower && Room==null && !PracticeOnly && layout.OnExplore(x,y);
             if(dragging) {Drag(layout.LocalX(x));return;}
             int next=layout.Hit(x,y);
             if(next>=0 && pressed<0) Select(next);
@@ -597,17 +684,29 @@ namespace OffDuty.Desktop
         public void Click(bool held,int x,int y,int width,int height)
         {
             if(!focused || Exiting) return;
+            if(AlbumOpen)
+            {
+                if(!held)
+                {
+                    down.Remove(Keys.LButton);
+                    HandleAlbumClick(x,y,width,height);
+                }
+                else down.Add(Keys.LButton);
+                return;
+            }
             if(Playing) {Key(Keys.LButton,held);return;}
             if(!held) down.Remove(Keys.LButton);
-            if(AlbumOpen) return;
             var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost,SettingsTab);
             bool lesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
+            bool explore=Tower && Room==null && !PracticeOnly && layout.OnExplore(x,y);
             int tab=Page==GamePage.Settings?layout.SettingsTabAt(x,y):-1;
-            int next=lesson?-2:tab>=0?-3-tab:layout.Hit(x,y);
+            int lanExtra=layout.LanExtraAt(x,y);
+            int next=lesson?-2:explore?-6:tab>=0?-3-tab:lanExtra>=0?-lanExtra:layout.Hit(x,y);
             if(held)
             {
                 if(!down.Add(Keys.LButton)) return;
                 pressed=next;
+                if(Page==GamePage.Host && lanExtra!=10) hostPasscodeFocused=false;
                 if(next<0) return;
                 Selection=next;
                 double local=layout.LocalX(x);
@@ -620,11 +719,61 @@ namespace OffDuty.Desktop
             pressed=-1;
             if(dragging) {dragging=false; Drag(layout.LocalX(x));Mixer.Select(true);return;}
             if(lesson && from==next) {Key(Keys.V,true); Key(Keys.V,false); return;}
+            if(explore && from==next) {Key(Keys.X,true); Key(Keys.X,false); return;}
             if(tab>=0 && from==next) {SwitchSettingsTab(tab); return;}
+            if(lanExtra>=0 && from==next)
+            {
+                if(lanExtra==10) { hostPasscodeFocused=true; Notice=""; Mixer.Select(false); }
+                else if(lanExtra==11) GenerateHostPasscode();
+                else if(lanExtra==12) ClearHostPasscode();
+                else if(lanExtra==13) ToggleAllowPublicHost();
+                else if(lanExtra==14) ToggleAllowPublicJoin();
+                else if(lanExtra==15) CopyInviteCode();
+                return;
+            }
             if(next!=from || next<0) return;
             if(Page==GamePage.Settings && (next==0 || next==1 || next==4))
                 Adjust(layout.LocalX(x)<MenuLayout.BarX?-1:1);
             else if(Page!=GamePage.Join || next!=0) Confirm();
+        }
+
+        private void HandleAlbumClick(int x,int y,int width,int height)
+        {
+            int kind, index;
+            if(!ShiftHud.AlbumHit(x,y,width,height,AlbumPage,out kind,out index)) return;
+            if(kind==1)
+            {
+                AlbumPage=index;
+                WardrobeNotice="";
+                Mixer.Select(false);
+            }
+            else if(kind==2)
+            {
+                if(profile.Career.BuyOrEquipSkin(index))
+                {
+                    WardrobeNotice="已装备手套皮肤 · "+CareerBook.Skins[index].Name;
+                    Mixer.Select(true);
+                }
+                else
+                {
+                    WardrobeNotice="摸鱼币不足，解锁“"+CareerBook.Skins[index].Name+"”需要 "+CareerBook.Skins[index].Cost+" 币";
+                    Mixer.Select(false);
+                }
+            }
+            else if(kind==3)
+            {
+                if(profile.Career.BuyOrEquipTitle(index))
+                {
+                    string active=profile.Career.ActiveTitleOrNull();
+                    WardrobeNotice=active!=null?"已佩戴荣誉称号 · "+active:"已卸下荣誉称号";
+                    Mixer.Select(true);
+                }
+                else
+                {
+                    WardrobeNotice="摸鱼币不足，解锁“"+CareerBook.Titles[index].Name+"”需要 "+CareerBook.Titles[index].Cost+" 币";
+                    Mixer.Select(false);
+                }
+            }
         }
     }
 }

@@ -17,7 +17,7 @@ namespace OffDuty.Desktop
         private readonly PassengerBody[] riders=new PassengerBody[7];
         private FloorMap activeMap=OfficeLayout.Classic;
         private int activeFloor;
-        private bool disposed;
+        private bool disposed,hasRocketChair;
 
         private bool OnStage(PlayerBody p)
         {
@@ -115,6 +115,10 @@ namespace OffDuty.Desktop
                 map.Number!=activeMap.Number || map.Layout!=activeMap.Layout) Reset();
             activeFloor=floor;
             activeMap=map;
+            hasRocketChair=false;
+            if(effects.Showdown!=null)
+                for(int k=0;k<effects.Showdown.Count;++k)
+                    if(effects.Showdown.Kit(k).HasMod(ComboMod.RocketChair)) { hasRocketChair=true; break; }
             Advance(state,effects,cart,players,passengers);
             CharacterLights();
             try
@@ -127,6 +131,7 @@ namespace OffDuty.Desktop
                         state.Holders.ContainsKey(viewer));
                 if(activeMap.IsTower) PassingChairs(pose);
                 DrawContacts();
+                if(activeMap.IsTower && hasRocketChair) DrawRocketExhaust(state.Tick,reducedMotion);
             }
             finally { glPopAttrib(); }
         }

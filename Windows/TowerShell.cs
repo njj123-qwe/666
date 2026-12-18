@@ -143,16 +143,20 @@ namespace OffDuty.Desktop
                     WallStorage(t,width,depth,b.Height,color,seed);
                     break;
                 case BlockKind.Partition:
-                    if(map.Number==3) art.FoodHall(t,width,depth);
+                    if(map.Number==1) art.ParkingBarrier(t,width,depth);
+                    else if(map.Number==3) art.FoodHall(t,width,depth);
                     else if(map.Number==8) art.ParcelLine(t,width,depth);
                     else if(map.Number==23) art.StudioWall(t,width,depth,b.Height);
+                    else if(map.Number==28) art.AtriumBridge(t,width,depth);
                     else if(map.Number==38) art.Trellis(t,width,depth);
+                    else if(map.Number==50) art.HelipadFence(t,width,depth);
                     else Divider(t,width,depth,b.Height,color,seed,false);
                     break;
                 case BlockKind.Stage:
                     if(map.Number==12) art.LinenService(t,width,depth);
                     else if(map.Number==16) art.Dais(t,width,depth);
                     else if(map.Number==23) art.StudioWall(t,width,depth,b.Height);
+                    else if(map.Number==28) art.AtriumBridge(t,width,depth);
                     else Divider(t,width,depth,b.Height,color,seed,true);
                     break;
                 case BlockKind.Pod:

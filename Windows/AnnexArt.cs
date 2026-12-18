@@ -108,6 +108,15 @@ namespace OffDuty.Desktop
                     for(int d=-1;d<=1;d+=2)
                         m.Place(x+d*.133,.011,5+k*3.8,-d*.56).Tile(0,0,0,.096,.426,0xffdba8);
             }
+            VendingMachine(m);
+            if(map.Number==50) ExecutiveVault(m,a.Locker);
+        }
+
+        private static string ArchiveRoomTitle(int number)
+        {
+            int dept=StampBook.Department(number);
+            if(dept>=0) return StampBook.Title(17+dept);
+            return number==1?"车库机密档":number==28?"中庭蓝图库":number==50?"总裁保险柜":"内部档案室";
         }
 
         private void DrawAnnex(FloorMap map,OfficeEffects fx,int floor,int viewer,bool reduced)
@@ -128,7 +137,8 @@ namespace OffDuty.Desktop
                 }
             }
             Plaque(d.Found?"已解锁   /   员工专用":"内部资料   ·   闲人免进",p.X,2.969,27.92,.244,0xffde90,Math.PI,3.42);
-            Plaque(StampBook.Title(17+StampBook.Department(d.Number)),p.X,2.35,35.13,.492,0xffea9f,Math.PI,3.84);
+            Plaque(ArchiveRoomTitle(d.Number),p.X,2.35,35.13,.492,0xffea9f,Math.PI,3.84);
+            DrawVendingFloor(map,tick,reduced);
             if(!d.Found)
             {
                 for(int i=1;i<=3;i++)
@@ -144,8 +154,12 @@ namespace OffDuty.Desktop
                 SupplySign(d.Boss.Position,StampBook.Boss,0xffd238,tick,reduced);
             if(d.Found)
             {
-                int file=17+StampBook.Department(d.Number);
-                if(!kit.Has(file)) SupplySign(a.File,file,0xffbd9e,tick,reduced);
+                int dept=StampBook.Department(d.Number);
+                if(dept>=0)
+                {
+                    int file=17+dept;
+                    if(!kit.Has(file)) SupplySign(a.File,file,0xffbd9e,tick,reduced);
+                }
                 if((d.LockerMask&bit)==0) SupplySign(a.Locker,3+(int)d.Wear,0x77ffd1,tick,reduced);
                 if((d.SpareMask&bit)==0) SupplySign(a.Spare,6+(int)d.Spare,0xffcc48,tick,reduced);
             }
@@ -170,6 +184,9 @@ namespace OffDuty.Desktop
             }
             Threat(map,d.Snitch,false,tick,reduced);
             Threat(map,d.Boss,true,tick,reduced,d.SignedAt);
+            if(scene.DirectorFloor==floor && scene.Director.Maximum>0)
+                Threat(map,scene.Director,true,tick,reduced,0,true);
+            DrawShotEffects(scene,floor,tick,reduced);
             Burst(d.Effect,d.EffectAt,tick,0xffe684,reduced);
             Burst(d.Impact,d.ImpactAt,tick,0xff753d,reduced);
             if(viewer>=0 && viewer<scene.Count && scene.Kit(viewer).Item==Supply.Tape)

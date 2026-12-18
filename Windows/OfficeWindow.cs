@@ -349,20 +349,25 @@ namespace OffDuty.Desktop
             {
                 case Keys.W:case Keys.A:case Keys.S:case Keys.D:
                 case Keys.E:case Keys.R:case Keys.Q:case Keys.Space:case Keys.F9:case Keys.F:
-                case Keys.G:case Keys.D1:case Keys.D2:case Keys.B:case Keys.V:
+                case Keys.G:case Keys.D1:case Keys.D2:case Keys.D3:case Keys.D4:case Keys.D5:
+                case Keys.B:case Keys.V:case Keys.X:
+                case Keys.ShiftKey:case Keys.LShiftKey:case Keys.RShiftKey:
                 case Keys.Home:case Keys.End:case Keys.Tab:case Keys.Enter:case Keys.Escape:
                 case Keys.Up:case Keys.Down:case Keys.Left:case Keys.Right:break;
                 default:
-                    // Finish a number key that was pressed on the address
-                    // page even when Enter or Escape changed the menu first.
-                    if((Game.Page!=GamePage.Join && msg.Msg==0x100) || !((key>=Keys.D0 && key<=Keys.D9) ||
-                        (key>=Keys.NumPad0 && key<=Keys.NumPad9) || key==Keys.Back || key==Keys.Delete ||
-                        key==Keys.OemPeriod || key==Keys.OemSemicolon || key==Keys.Decimal || key==Keys.Divide))
+                    // Finish a key pressed on the Join or Host passcode field
+                    // even when Enter or Escape changed the menu first.
+                    bool editing=Game.Page==GamePage.Join || (Game.Page==GamePage.Host && Game.HostPasscodeFocused);
+                    bool textKey=(key>=Keys.D0 && key<=Keys.D9) || (key>=Keys.NumPad0 && key<=Keys.NumPad9) ||
+                        (key>=Keys.A && key<=Keys.Z) || key==Keys.Back || key==Keys.Delete ||
+                        key==Keys.OemPeriod || key==Keys.OemSemicolon || key==Keys.Decimal || key==Keys.Divide;
+                    if((!editing && msg.Msg==0x100) || !textKey)
                         return base.PreProcessMessage(ref msg);
                     break;
             }
             if(msg.Msg==0x100 && (msg.LParam.ToInt64() & 0x40000000)!=0) return true;
             var page=Game.Page;
+            Game.SetShiftHeld((modifiers & Keys.Shift)!=0);
             Game.Key(key,msg.Msg==0x100);
             if(Game.Page!=page || Game.Exiting) Transition();
             return true;

@@ -178,12 +178,13 @@ namespace OffDuty.Desktop
             public int Ink;
         }
 
-        private readonly Contact[] shadows=new Contact[11*3+7*5+20];
+        private readonly Contact[] shadows=new Contact[15*3+7*5+24];
         private int contacts;
 
         private void Shade(double x,double y,double z,double rx,double rz,int ink,double opacity)
         {
-            shadows[contacts++]=new Contact {X=x,Y=y,Z=z,Rx=rx,Rz=rz,Ink=ink,Opacity=opacity};
+            if(contacts<shadows.Length)
+                shadows[contacts++]=new Contact {X=x,Y=y,Z=z,Rx=rx,Rz=rz,Ink=ink,Opacity=opacity};
         }
 
         private void DrawContacts()
