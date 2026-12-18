@@ -25,7 +25,7 @@ namespace OffDuty.Desktop
         private readonly Sound[] voices=new Sound[16];
         private readonly Caster[] wheels=new Caster[7];
         private readonly Action<ToyFeedback> play;
-        private int next;
+        private int next,voiceGuard;
         private ToyReader reader;
         private PlayerBody ear;
         private OfficeEffects frame;
@@ -45,6 +45,19 @@ namespace OffDuty.Desktop
             Array.Clear(voices,0,voices.Length);
             Array.Clear(wheels,0,wheels.Length);
             next=0;
+            voiceGuard=0;
+        }
+
+        internal bool Speaking { get { return voiceGuard>0; } }
+
+        private void StartVoice(short[] zh,short[] en,double gain,double pan=0,bool flourish=true,bool interrupt=false)
+        {
+            if(gain<=0) return;
+            if(!interrupt && voiceGuard>0) return;
+            short[] clip=TowerSounds.Voice(zh,en);
+            if(clip==null || clip.Length==0) return;
+            voiceGuard=Math.Max(GameMixer.SampleRate*9/10,Math.Min(clip.Length,GameMixer.SampleRate*2));
+            Start(clip,gain,pan,flourish);
         }
 
         private void Start(short[] wave,double gain,double pan,bool flourish=false)
@@ -124,6 +137,7 @@ namespace OffDuty.Desktop
         // exactly one sample from each active source for each audio frame.
         internal void Add(int[] centre,int[] side,int n,double volume,int priority,int foreground)
         {
+            if(voiceGuard>0) voiceGuard=Math.Max(0,voiceGuard-n);
             for(int v=0;v<voices.Length;v++)
             {
                 var hit=voices[v];

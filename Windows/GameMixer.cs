@@ -303,7 +303,7 @@ namespace OffDuty.Desktop
             if(inTower)
             {
                 tower.Add(bus,side,n,volume,priority,foreground);
-                if(MusicEnabled) music.Add(bus,side,n,volume,priority,foreground);
+                if(MusicEnabled) music.Add(bus,side,n,volume,priority,tower.Speaking?n:foreground);
             }
             for(int i=0;i<n;++i)
             {

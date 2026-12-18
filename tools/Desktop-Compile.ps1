@@ -11,6 +11,8 @@ function Invoke-DesktopCompiler([string] $Out, [string] $Entry, [string[]] $Extr
     # A response file also supports many long absolute CJK paths under Windows PowerShell.
     $rsp = Join-Path $project ('tmp/desktop/compile-' + [Guid]::NewGuid().ToString('N') + '.rsp')
     $lines = foreach ($source in ($sources + $Extra)) { '"{0}"' -f $source }
+    $audioPack = Join-Path $project 'Windows/AudioPack.bin'
+    if (Test-Path -LiteralPath $audioPack) { $lines = @('/resource:"{0}",OffDuty.AudioPack' -f $audioPack) + $lines }
     if ($ShiftTrial) { $lines = @('/define:OFFDUTY_SHIFT_TRIAL') + $lines }
     if ($Windowed) {
         $iconTool = "$rsp.exe"

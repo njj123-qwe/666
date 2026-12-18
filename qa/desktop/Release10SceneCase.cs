@@ -371,21 +371,46 @@ namespace OffDuty.Desktop.Tests
                     carried.HasMod(ComboMod.RocketChair) && carried.Item == Supply.CoffeeSpill,
                     "5-Stage CampaignLoadout carryover failed to apply into Stage 2");
 
-                // 5. Verify Dynamic Procedural BGM + Cartoon Vocal Blips
-                Check.That(game.Mixer.MusicEnabled, "Desktop window must enable procedural Tower BGM");
-                var bgmPcm = new short[1920 * 10];
+                // 5. Verify Embedded Studio AudioPack (28 IMA-ADPCM clips), Bilingual Voices & 8-Bar Stereo BGM
+                Check.That(AudioPack.LoadedCount == 28, "Expected 28 embedded studio audio clips, loaded " + AudioPack.LoadedCount);
+                short[][] studioClips = {
+                    TowerSounds.Tools[0], TowerSounds.Tools[1], TowerSounds.Tools[2], TowerSounds.Tools[3], TowerSounds.Tools[4],
+                    TowerSounds.Explosion, TowerSounds.Vending, TowerSounds.BadgeBeep, TowerSounds.ImPing,
+                    TowerSounds.MicrowaveBeep, TowerSounds.CoffeeSplash, TowerSounds.ComboUnlock,
+                    TowerSounds.VoiceHelpZh, TowerSounds.VoiceHelpEn, TowerSounds.VoiceBossZh, TowerSounds.VoiceBossEn,
+                    TowerSounds.VoiceSlipZh, TowerSounds.VoiceSlipEn, TowerSounds.VoiceCelebrateZh, TowerSounds.VoiceCelebrateEn,
+                    TowerSounds.VoicePaZh, TowerSounds.VoicePaEn, TowerSounds.VoiceMicroZh, TowerSounds.VoiceMicroEn,
+                    TowerSounds.VoiceGachaZh, TowerSounds.VoiceGachaEn, TowerSounds.VoiceAbyssZh, TowerSounds.VoiceAbyssEn
+                };
+                for (int ci = 0; ci < studioClips.Length; ++ci)
+                {
+                    int pk = W4bPcm.Peak(studioClips[ci]);
+                    Check.That(pk > 2000 && pk < 31500, "Studio clip #" + ci + " peak out of safe studio range: " + pk);
+                }
+                game.Client.Language = UiLang.Zh; Loc.Sync(game.Client);
+                Check.That(ReferenceEquals(TowerSounds.Voice(TowerSounds.VoiceBossZh, TowerSounds.VoiceBossEn), TowerSounds.VoiceBossZh),
+                    "ZH language must select Chinese voice sample");
+                game.Client.Language = UiLang.En; Loc.Sync(game.Client);
+                Check.That(ReferenceEquals(TowerSounds.Voice(TowerSounds.VoiceBossZh, TowerSounds.VoiceBossEn), TowerSounds.VoiceBossEn),
+                    "EN language must select English voice sample");
+                Check.That(!ReferenceEquals(TowerSounds.VoiceBossZh, TowerSounds.VoiceBossEn),
+                    "ZH and EN voice samples must be distinct clips");
+
+                Check.That(game.Mixer.MusicEnabled, "Desktop window must enable studio Tower BGM");
+                var bgmPcm = new short[1920 * 16];
                 game.Mixer.Listen(sim.Current, sim.Effects, 0, false, true, sim.Player(0), sim.Cart, default(PassengerBody));
                 game.Mixer.MixStereo(bgmPcm);
                 int bgmPeak = W4bPcm.Peak(bgmPcm);
-                Check.That(bgmPeak > 200 && bgmPeak < 32000, "Procedural BGM peak out of expected range: " + bgmPeak);
+                int stereoDiff = 0;
+                for (int si = 0; si < bgmPcm.Length; si += 2)
+                    stereoDiff = Math.Max(stereoDiff, Math.Abs(bgmPcm[si] - bgmPcm[si + 1]));
+                Check.That(bgmPeak > 400 && bgmPeak < 32000, "Studio BGM peak out of expected range: " + bgmPeak);
+                Check.That(stereoDiff > 50, "Studio BGM should have stereo Rhodes/brass/room width, got diff=" + stereoDiff);
                 game.Mixer.Stop();
                 var silentPcm = new short[1920];
                 game.Mixer.MixStereo(silentPcm);
-                Check.That(silentPcm.All(v => v == 0), "Procedural BGM did not silence on Stop()");
-                Check.That(W4bPcm.Peak(TowerSounds.VocalHelp) > 500 && W4bPcm.Peak(TowerSounds.VocalSlip) > 500 &&
-                    W4bPcm.Peak(TowerSounds.AbyssFall) > 500 && W4bPcm.Peak(TowerSounds.VocalCelebrate) > 500,
-                    "Procedural cartoon vocal SFX clips must be non-silent");
-                Console.WriteLine("OK Phases 1-4 + Carryover/Keycard/Drop/Popups/1P-Props verified, BGM peak=" + bgmPeak);
+                Check.That(silentPcm.All(v => v == 0), "Studio BGM did not silence on Stop()");
+                Console.WriteLine("OK Studio AudioPack(28) + Bilingual Voices + 8-bar Stereo BGM verified, peak=" + bgmPeak + " stereoDiff=" + stereoDiff);
                 FrameCapture.CheckGl();
             }
         }
