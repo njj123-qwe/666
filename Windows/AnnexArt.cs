@@ -81,16 +81,15 @@ namespace OffDuty.Desktop
             m.Tile(p.X,.006,32.1,10.48,6.99,0x304355);
             m.Tile(p.X,.007,32.05,9.98,6.63,0x176563);
             m.Tile(p.X,.009,32.05,9.77,6.45,0x2d4556);
-            int[] campusCols={0x4285f4,0xea4335,0xfbbc05,0x34a853};
             for(int s=-1;s<=1;s+=2)
             {
-                m.Tile(p.X+2.06*s,.011,31.9,.044,6.7,0x34a853);
+                m.Tile(p.X+2.06*s,.011,31.9,.044,6.7,0x3a9e8c);
                 var sign=door.Place(s*3.48,2.32,-6.85);
-                sign.Box(0,0,0,2.04,.82,.072,0xd8e3ea);
-                sign.Panel(0,0,.04,1.92,.72,0x142230,0x1c3144);
-                for(int c=0;c<4;++c)
-                    sign.Panel((-1.5+c)*.47,.315,.043,.45,.052,campusCols[c]);
-                sign.Panel(0,-.315,.043,1.88,.028,color);
+                // Iconic red-and-gold Fortune-500 corporate culture wall slogan plaques
+                sign.Box(0,0,0,2.06,.82,.072,0x252c36);
+                sign.Panel(0,0,.04,1.94,.72,0x1a141c,0x2b1720);
+                sign.Panel(0,.315,.043,1.92,.062,0xd92626);
+                sign.Panel(0,-.315,.043,1.92,.032,0xf5a623);
             }
             var back=door.Place(0,2.341,-6.96);
             back.Box(0,0,0,4.299,.656,.137,Ink);

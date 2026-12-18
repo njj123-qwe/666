@@ -74,17 +74,19 @@ namespace OffDuty.Desktop
                 }
             }
 
-            // 4. Periodic Friday 17:57-17:59 Silicon Valley TeamChat office chatter.
+            // 4. Periodic Friday 17:57-17:59 high-pressure domestic Fortune-500 CorpDing / 飞钉 bombardment.
             int elapsed = state.Tick - PeriodicStart;
             int cycle = elapsed / PeriodicInterval;
             int phase = elapsed % PeriodicInterval;
             if (phase < PeriodicDuration)
             {
                 int kind = (cycle + Math.Abs(floorNum)) % PeriodicKinds;
-                int accent = kind == 1 || kind == 4 ? 0xea4335 : kind == 2 || kind == 6 ? 0x34a853 : kind == 3 || kind == 7 ? 0xfbbc05 : 0x4285f4;
-                string initial = kind == 0 ? "P" : kind == 1 ? "E" : kind == 2 ? "K" : kind == 3 ? "V" : kind == 4 ? "C" : kind == 5 ? "B" : kind == 6 ? "I" : "@";
+                int accent = kind == 0 || kind == 1 || kind == 4 ? 0xe63939 : kind == 2 || kind == 3 || kind == 7 ? 0xf59e0b : 0x3b82f6;
+                string initial = kind == 0 ? "P9" : kind == 1 ? "P0" : kind == 2 ? "行" : kind == 3 ? "HR" : kind == 4 ? "PM" : kind == 5 ? "门" : kind == 6 ? "急" : "会";
+                if (Loc.IsEn)
+                    initial = kind == 0 ? "P9" : kind == 1 ? "P0" : kind == 2 ? "AD" : kind == 3 ? "HR" : kind == 4 ? "PM" : kind == 5 ? "ID" : kind == 6 ? "!!" : "MT";
                 int keyTick = PeriodicStart + cycle * PeriodicInterval;
-                return Make(kind, false, accent, phase, PeriodicDuration, keyTick, floorNum, bigEvent, clock, initial);
+                return Make(kind, kind == 1 || kind == 4, accent, phase, PeriodicDuration, keyTick, floorNum, bigEvent, clock, initial);
             }
 
             return ping;

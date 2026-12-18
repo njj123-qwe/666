@@ -251,30 +251,29 @@ namespace OffDuty.Desktop
             x=Right-192;
             bool low=state.Remaining<=30*Round.TicksPerSecond;
             int digits=low?0xffad81:White;
-            Glass(x,y,192,54,low?0x5c1f24:Deep,14,.90,low?Red:0);
+            Glass(x,y,192,54,low?0x57181e:0x0c1a26,14,.92,low?Red:0xf59e0b);
             if(!low)
             {
-                // Iconic 4-color Silicon Valley tech campus top accent bar (Blue / Red / Yellow / Green)
-                int[] gbar={0x4285f4,0xea4335,0xfbbc05,0x34a853};
-                double segW=(192-20)/4.0;
-                for(int c=0;c<4;++c) Box(x+10+c*segW,y+1,segW-1.5,2.4,gbar[c],1,.90);
+                // Sharp Fortune-500 corporate amber/crimson warning bar along the top of the punch clock.
+                Box(x+12,y+1,118,2.4,0xf59e0b,1,.92);
+                Box(x+132,y+1,48,2.4,0xe63939,1,.92);
             }
-            Symbol("clock",x+26,y+28,26,low?Gold:0x66e8ff);
+            Symbol("clock",x+26,y+28,26,low?Gold:0xffc24d);
             int seconds=(state.Remaining+49)/50;
             string remainStr="-"+(seconds/60).ToString("00")+":"+(seconds%60).ToString("00");
-            Type(low?Loc.T("SHUTTLE LOCK!","班车封门!"):Loc.T("6PM SHUTTLE","18:00 班车"),
-                x+48,y+15,11,low?Gold:0x8be9ff,0,limit:88);
+            Type(low?Loc.T("OVERTIME LOCK!","强制加班锁定!"):Loc.T("FRI · 18:00 LOCK","周五 · 18:00 锁梯"),
+                x+48,y+15,11,low?Gold:0xffcf73,0,limit:88);
             Type(remainStr,x+182,y+15,11,low?0xffb894:Paper,1,bold:false,limit:52);
             Type(Loc.CorporateClock(state.Remaining),x+115,y+37,24,digits,limit:132);
             bool inCampaign=local!=null && local.InCampaign && local.Session.Shift!=null;
             if((practice || inCampaign) && (local==null || !local.MapOpen))
             {
                 double tip=Top+60+(Driving?76:0);
-                Glass(Right-192,tip,192,30,inCampaign?0x18304a:Deep,10,.90,inCampaign?0x4285f4:0);
+                Glass(Right-192,tip,192,30,inCampaign?0x3b151a:Deep,10,.92,inCampaign?0xe63939:0);
                 string tag=inCampaign
-                    ?Loc.T("CAMPUS RUN "+local.Session.Shift.CampaignStage+"/5","硅谷逃离 "+local.Session.Shift.CampaignStage+"/5")
+                    ?Loc.T("996 ESCAPE "+local.Session.Shift.CampaignStage+"/5","逃离大厂 "+local.Session.Shift.CampaignStage+"/5")
                     :Loc.T("PRACTICE","练习模式");
-                Type(tag,Right-96,tip+15,14,inCampaign?0x8cc8ff:Gold,limit:180);
+                Type(tag,Right-96,tip+15,14,inCampaign?0xffa088:Gold,limit:180);
             }
         }
 

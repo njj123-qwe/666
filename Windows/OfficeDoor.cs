@@ -113,12 +113,10 @@ namespace OffDuty.Desktop
             }
             t.Panel(0,1.141,.163,.028,2.258,0xffdf8a,0xffe0a4);
             t.SoftBox(0,2.522,.205,.817,.276,.063,0x153844);
-            t.Panel(0,2.524,.239,.783,.245,0x296060,0x174349);
-            // Subtle 4-color Silicon Valley campus accent strip framing the lift header sign.
-            int[] gbar={0x4285f4,0xea4335,0xfbbc05,0x34a853};
-            for(int c=0;c<4;++c)
-                t.Panel(-.286+c*.191,2.408,.241,.185,.018,gbar[c]);
-            t.Panel(0,2.642,.24,.763,.013,0xffc779);
+            t.Panel(0,2.524,.239,.783,.245,0x223845,0x14222c);
+            // High-pressure Fortune-500 corporate crimson-amber LED header accent bar.
+            t.Panel(0,2.408,.241,.763,.016,0xd93232);
+            t.Panel(0,2.642,.24,.763,.014,0xf5a623);
             var side=t.Place(1.399,0,.041);
             WallClock(side.Place(0,2.087,.043).Scale(.411,.411,.411));
             side.SoftBox(0,1.26,.032,.24,.407,.132,0x153540);

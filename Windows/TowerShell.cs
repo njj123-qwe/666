@@ -22,74 +22,68 @@ namespace OffDuty.Desktop
             Glass(m.Place(left,0,south,Math.PI*.5),map.Depth,(int)map.Depth/2,true);
             Glass(m.Place(right,0,north,-Math.PI*.5),map.Depth,(int)map.Depth/2,false);
             double h=OfficeLayout.Ceiling;
-            // Airy Silicon Valley exposed-truss campus ceiling (bright slate/aluminum beams with colorful conduit runs).
+            // Cold, high-pressure Fortune-500 skyscraper exposed steel ceiling with sterile fluorescent light runs.
             for (double x=left;x<right;x+=4)
             {
                 double d=x-left;
-                int a=OfficeMesh.Mix(0xb58678,0x496170,Math.Min(1,d*.081));
-                int b=OfficeMesh.Mix(0xb58678,0x496170,Math.Min(1,(d+4)*.081));
+                int a=OfficeMesh.Mix(0x7c554d,0x1e2c38,Math.Min(1,d*.081));
+                int b=OfficeMesh.Mix(0x7c554d,0x1e2c38,Math.Min(1,(d+4)*.081));
                 m.Quad(new V3(x,h,north),new V3(x+4,h,north),new V3(x+4,h,south),
                     new V3(x,h,south),a,b,b,a);
                 double start=x>=8 && x<=20 ? 5.86 : north;
                 double length=south-start,center=(start+south)*.5;
-                m.Box(x,h-.087,center,.174,.174,length,0x8da0ab);
-                m.Box(x,h-.176,center,.211,.041,length,0xd8e2e8);
-                m.Box(x+2,h-.029,center,.048,.048,length,0x99a6ae);
+                m.Box(x,h-.087,center,.174,.174,length,0x4c5c6b);
+                m.Box(x,h-.176,center,.211,.041,length,0x7e8c96);
+                m.Box(x+2,h-.029,center,.048,.048,length,0x5e6973);
                 if (d%8!=0) continue;
-                int pipeCol = ((int)(d/8))%4==0 ? 0x4285f4 : ((int)(d/8))%4==1 ? 0x34a853 : ((int)(d/8))%4==2 ? 0xfbbc05 : 0xea4335;
-                m.Rod(new V3(x+.233,3.073,start),new V3(x+.233,3.073,south),.051,pipeCol,8);
+                // Industrial red fire-sprinkler pipe running overhead across every bay
+                m.Rod(new V3(x+.233,3.073,start),new V3(x+.233,3.073,south),.051,0xb0302c,8);
                 for (double z=start+1;z<south;z+=4)
-                    m.Box(x+.233,3.092,z,.118,.181,.052,0xdce4ea);
+                    m.Box(x+.233,3.092,z,.118,.181,.052,0x919ba3);
             }
-            m.Box(14,3.105,5.864,12.67,.184,.131,0x8fa1ac);
-            // Suspended Silicon Valley Tech Campus overhead LED shuttle-clock & zone slogan board with 4-color brand bar.
+            m.Box(14,3.105,5.864,12.67,.184,.131,0x556470);
+            // Iconic domestic Fortune-500 glowing red-trimmed LED propaganda & KPI clock board above the main lobby.
             var ticker=m.Place(14.4,2.85,5.864);
             for (int s=-1;s<=1;s+=2)
-                ticker.Box(s*1.08,.18,0,.036,.24,.036,0x334756);
-            ticker.SoftBox(0,0,0,2.82,.36,.11,0x162533,.025);
-            int[] brandCols = {0x4285f4, 0xea4335, 0xfbbc05, 0x34a853};
+                ticker.Box(s*1.08,.18,0,.036,.24,.036,0x1c2733);
+            ticker.SoftBox(0,0,0,2.86,.36,.11,0x121922,.025);
             for (int s=-1;s<=1;s+=2)
             {
                 var face=ticker.Place(0,0,s*.058,s<0?Math.PI:0);
-                face.Panel(0,0,0,2.72,.28,0x0f1c29,0x16293b);
-                for (int c=0;c<4;++c)
-                {
-                    double segW=2.70/4.0;
-                    double cx=-1.35+(c+.5)*segW;
-                    face.Panel(cx,.132,.003,segW-.01,.026,brandCols[c]);
-                    face.Panel(cx,-.132,.003,segW-.01,.020,brandCols[3-c]);
-                }
+                face.Panel(0,0,0,2.76,.28,0x0c0a0e,0x1a0e12);
+                face.Panel(0,.132,.003,2.74,.026,0xe62e2e);
+                face.Panel(0,-.132,.003,2.74,.022,0xf59e0b);
             }
             for (double z=north;z<south;z+=2)
             {
-                m.Box(midX,z<6?3.14:3.047,z,map.Width,.072,.062,0xa2adb5);
+                m.Box(midX,z<6?3.14:3.047,z,map.Width,.072,.062,0x6e7880);
                 if ((z-north)%8==0)
-                    m.Box(midX,3.114,z+.235,map.Width,.119,.311,0x738794);
+                    m.Box(midX,3.114,z+.235,map.Width,.119,.311,0x455360);
             }
             for (double x=left+2;x<right;x+=4)
             for (double z=north+2;z<south;z+=4)
             {
                 if (z<6.2 && x>9 && x<20) continue;
                 var lamp=m.Place(x,0,z);
-                // Crisp daylight-white architectural campus linear LED pendants contrasting against warm Bay Area sunset glass.
-                int trim=x<1?0xffcc80:0x8be2ff;
+                // Cold sterile white-blue office fluorescent tubes contrasting starkly against Friday dusk sunset outside.
+                int trim=x<1?0xf2ae6b:0x8ad8f0;
                 for (int s=-1;s<=1;s+=2)
                 {
-                    lamp.Box(0,3.058,s*.622,.036,.265,.036,0xbac6ce);
-                    lamp.Box(0,2.911,s*.797,.29,.109,.056,0x334756);
+                    lamp.Box(0,3.058,s*.622,.036,.265,.036,0x7d8994);
+                    lamp.Box(0,2.911,s*.797,.29,.109,.056,0x1f2b36);
                 }
-                lamp.Box(0,2.921,0,.276,.099,1.552,0xdce6ed);
+                lamp.Box(0,2.921,0,.276,.099,1.552,0x556b78);
                 lamp.Tile(0,2.867,0,.26,1.534,trim);
-                lamp.Tile(0,2.864,0,.208,1.497,x<1?0xfff6d8:0xf2fbff,0xffffff);
+                lamp.Tile(0,2.864,0,.208,1.497,x<1?0xfff0c4:0xd8f4ff,0xf0fbff);
             }
-            // Paint vibrant Silicon Valley campus wayfinding stripes on the central path.
+            // High-pressure corporate efficiency corridor stripes (amber warning + crisp steel trim).
             for (int s=-1;s<=1;s+=2)
             {
                 double x=map.Delivery.Center.X+s*1.451;
-                m.Tile(x,.003,8.843,.098,11.115,s<0?0x4285f4:0x34a853,s<0?0x66a3ff:0x57d478);
-                m.Tile(x+s*.033,.004,8.843,.020,11.115,0xfbbc05,0xffe066);
-                m.Tile(x,.003,14.54,.098,.144,0xea4335);
-                m.Tile(x,.003,14.812,.098,.144,0xfbbc05);
+                m.Tile(x,.003,8.843,.098,11.115,0xf5a623,0xd97d18);
+                m.Tile(x+s*.033,.004,8.843,.020,11.115,0xffe299,0xf5b842);
+                m.Tile(x,.003,14.54,.098,.144,0xd92e2e);
+                m.Tile(x,.003,14.812,.098,.144,0xf5a623);
             }
         }
 
@@ -387,24 +381,20 @@ namespace OffDuty.Desktop
                     screen.Panel(0,top*.422,.003,step-.153,.023,0xffcf86);
                     if ((i+seed)%3==1 && top>.622)
                     {
-                        // Silicon Valley glass-framed Agile Sprint whiteboard with iconic 4-color sticky notes
+                        // High-pressure Fortune-500 "OKR 军令状 / KPI 冲刺作战板" with crimson top banner & red/amber deadline cards
                         var board=screen.Place(0,0,.009);
-                        board.Box(0,0,0,step*.72,top*.76,.037,0xd5dfe6);
-                        board.Panel(0,0,.02,step*.69,top*.72,0xffffff,0xedf3f7);
-                        int[] gcols = {0x4285f4, 0xea4335, 0xfbbc05, 0x34a853};
-                        for (int c=0;c<4;++c)
-                        {
-                            double sw = (step*.67)/4.0;
-                            board.Panel((-1.5+c)*sw,top*.30,.022,sw-.01,.036,gcols[c]);
-                        }
-                        int[] sticky = {0x4285f4, 0xfbbc05, 0x34a853, 0xea4335, 0x7bc8ff, 0xffe066};
+                        board.Box(0,0,0,step*.72,top*.76,.037,0x253240);
+                        board.Panel(0,0,.02,step*.69,top*.72,0xf0f2f5,0xdce2e8);
+                        board.Panel(0,top*.295,.022,step*.67,.068,0xc92626);
+                        board.Panel(0,top*.295,.024,step*.42,.018,0xffe699);
+                        int[] sticky = {0xff6b5c, 0xffd252, 0xf2f4f7, 0xff8c66, 0xffc749, 0xe64538};
                         for (int j=0;j<6;j++)
                         {
-                            var memo=board.Place(((j%3)-1)*step*.19,(j<3?.07:-.13),.023+j*.002).Tilt(((j+seed)%5-2)*.055);
-                            memo.Panel(0,0,0,.185,.175,sticky[(j+seed)%sticky.Length]);
-                            memo.Panel(-.012,.036,.001,.11,.017,0x1f2d3d);
-                            memo.Panel(.006,-.014,.001,.125,.014,0x374c5e);
-                            memo.Disk(0,.072,.004,.012,.012,0xea4335,6);
+                            var memo=board.Place(((j%3)-1)*step*.19,(j<3?.06:-.14),.023+j*.002).Tilt(((j+seed)%5-2)*.045);
+                            memo.Panel(0,0,0,.185,.170,sticky[(j+seed)%sticky.Length]);
+                            memo.Panel(-.012,.036,.001,.11,.018,0x1d2733);
+                            memo.Panel(.006,-.014,.001,.125,.014,0x495866);
+                            memo.Disk(0,.070,.004,.012,.012,0xc92020,6);
                         }
                     }
                     else

@@ -13,16 +13,16 @@ namespace OffDuty.Desktop
         internal const double Front=.80;
         private const double Pi=Math.PI;
         private static readonly DepartmentArt[] Directory={
-            new DepartmentArt(1,"单车与电车库","园区彩车 · 漂移快充",0x4285f4,0x1a2c44,0x66c2ff,0x5f7080),
-            new DepartmentArt(2,"云数据中心","自动分拣 · 机柜阵列",0xe87d24,0x1d2938,0x72f0ff,0x636e7a),
-            new DepartmentArt(3,"免费微厨房","康普茶管够 · 留下来改需求",0xf27127,0x853016,0xffb347,0xb07c62),
-            new DepartmentArt(8,"IT 装备站","发周边卫衣 · 拒收工单",0xf5b400,0x1b3352,0xffe066,0x627791),
-            new DepartmentArt(12,"胶囊午休舱","EnergyPod · 请勿叫醒",0x7c68cc,0x2f2554,0xc4b5ff,0x665c94),
-            new DepartmentArt(16,"TGIF 全员厅","最后再过一页 OKR",0xea4335,0x631e2c,0xff9478,0x946268),
-            new DepartmentArt(23,"发布会直播棚","周五现场发版 Demo",0xf25574,0x7a213d,0xff99a8,0xa6627c),
-            new DepartmentArt(28,"玻璃滑梯中庭","标志性园区滑梯 · 速降",0x24a8bd,0x164152,0x9ef9ff,0x96b5b5),
-            new DepartmentArt(38,"加州屋顶花园","做完 Q4 再去晒太阳",0x34a853,0x16523a,0x8cf09e,0x5f8f74),
-            new DepartmentArt(50,"创始人停机坪","18:00 班车起飞 · 谢绝加班",0xe86c2a,0x29243d,0xffd75e,0x827885)
+            new DepartmentArt(1,"总部地下车库","晚九点免停车 · 漂移逃生",0xe09624,0x1c2633,0x58e2ff,0x52606c),
+            new DepartmentArt(2,"云机房物流仓","P0 封版期 · 叉车高速巡逻",0xd97324,0x1a222c,0x6be8ff,0x56606b),
+            new DepartmentArt(3,"加班夜宵食堂","20:00 免费夜宵 · 吃完继续改",0xeb6e26,0x8c2a1b,0xffa838,0xa36e56),
+            new DepartmentArt(8,"行政快递枢纽","离职交接区 · 拒收新需求",0xf2b022,0x1a2e45,0xffc852,0x55667d),
+            new DepartmentArt(12,"加班折叠床区","行军床小憩 · 随时响应告警",0x6b5cb0,0x2b204a,0xffb080,0x4e447d),
+            new DepartmentArt(16,"361 复盘会场","最后再对齐一下颗粒度",0xb52b3f,0x59182c,0xff9e54,0x854d55),
+            new DepartmentArt(23,"大促战情直播间","峰值护航 · 全员坐镇大促",0xe8485c,0x781e3a,0xff8282,0x99506e),
+            new DepartmentArt(28,"500 强玻璃中庭","高管巡楼专线 · 禁止早退",0x1e96a8,0x143847,0x8ef2ff,0x7e999c),
+            new DepartmentArt(38,"P9 高管氧吧台","卷完 Q4 再来喘口气",0x2e855f,0x124538,0xb8de62,0x4e7866),
+            new DepartmentArt(50,"董事长停机坪","18:00 强行锁梯 · 突围下班",0xe06024,0x241f36,0xffcf54,0x706875)
         };
 
         private DepartmentArt(int number,string name,string aside,int color,int ink,int light,int tileTone)

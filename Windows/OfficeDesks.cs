@@ -5,10 +5,10 @@ namespace OffDuty.Desktop
 {
     public sealed partial class OfficeScene
     {
-        // Iconic Silicon Valley / Googleplex campus 4-color acoustic felt & mug palette (Blue, Green, Yellow, Red + Slate).
-        private static readonly int[] Panels = { 0x4285f4, 0x34a853, 0xfbbc05, 0xea4335, 0x3ab0c9 };
-        private static readonly int[] Mugs = { 0xfbbc05, 0x34a853, 0xffffff, 0xea4335, 0x4285f4 };
-        private static readonly int[] Covers = { 0x34a853, 0xfbbc05, 0xea4335, 0x4285f4, 0xff8a42, 0x7bc8ff };
+        // Cold, sterile Fortune-500 high-pressure cubicle slate/steel felt & corporate mug palette.
+        private static readonly int[] Panels = { 0x354759, 0x2c3c4d, 0x3d4f61, 0x314152, 0x435363 };
+        private static readonly int[] Mugs = { 0xd93832, 0xe8edf2, 0x2b3b4c, 0xf29f24, 0x5c6f82 };
+        private static readonly int[] Covers = { 0xc93832, 0x2f4357, 0xd99226, 0x455a6e, 0x8f2c2c, 0x5d7285 };
 
         private static void Island(OfficeMesh t, FloorBlock block, int number)
         {
@@ -97,52 +97,49 @@ namespace OffDuty.Desktop
 
         private static void Desk(OfficeMesh t,int screen,int mug,int seed)
         {
-            // Bright Scandinavian/Mountain View birch-and-white standing desk with vibrant 4-color acoustic felt panel.
+            // Sterile Fortune-500 open-bullpen grey-white workstation with cold corporate steel trim.
             t.Kit("EN_Desk",p=>Is(p,"panel_") ? screen : Is(p,"cup_") ? mug :
-                 Is(p,"row_") ? -2 : Is(p,"top_") ? 0xf7efe0 : Is(p,"frame_") ? 0xf2f6fa : -1);
-            // Live Silicon Valley Big Tech screens: GitHub CI prod alert, Slack #prod-incidents, 4-color Analytics, Google Calendar 5:55 sync.
-            t.Panel(0,1.08,-.118,.614,.326,0x111a26,0x182636);
+                 Is(p,"row_") ? -2 : Is(p,"top_") ? 0xe4e9ee : Is(p,"frame_") ? 0xbfc9d2 : -1);
+            // High-pressure domestic Fortune-500 displays: P0 outage alert, DingTalk 99+ red dots, 361 KPI chart, 18:05 mandatory review.
+            t.Panel(0,1.08,-.118,.614,.326,0x0b121c,0x142030);
             if (seed%4==0)
             {
-                // Dark-mode IDE + red GitHub PR "FRI 17:58 MERGE FAILED" toast
-                t.Panel(-.18,1.08,-.115,.22,.28,0x0c131d);
+                // Dark terminal + glaring red "P0 PROD OUTAGE" full-width alert banner
+                t.Panel(-.18,1.08,-.115,.22,.28,0x080e16);
                 for (int i=0; i<6; ++i)
                 {
-                    int col = i%4==0 ? 0x4285f4 : i%4==1 ? 0x34a853 : i%4==2 ? 0xfbbc05 : 0xff7866;
+                    int col = i==1 || i==4 ? 0xf24236 : i%2==0 ? 0x70b8ff : 0xffb84a;
                     double len = .09 + ((seed+i*5)%4)*.032;
                     t.Panel(-.25+len*.5,1.18-i*.038,-.112,len,.014,col);
                 }
-                t.Panel(.14,1.11,-.113,.24,.15,0xea4335);
-                t.Panel(.14,1.15,-.110,.18,.024,0xffffff);
-                t.Panel(.14,1.09,-.110,.16,.018,0xffe49c);
-                t.Panel(.14,1.00,-.113,.24,.04,0x4285f4);
+                t.Panel(.14,1.11,-.113,.25,.16,0xd92626);
+                t.Panel(.14,1.15,-.110,.19,.026,0xffffff);
+                t.Panel(.14,1.09,-.110,.17,.018,0xffd082);
+                t.Panel(.14,1.00,-.113,.25,.04,0x25384d);
             }
             else if (seed%4==1)
             {
-                // Silicon Valley Workspace/Slack feed with colorful channel dots & @channel red ping
-                t.Panel(-.21,1.08,-.115,.16,.29,0x1f2b3d);
-                t.Panel(.09,1.08,-.115,.40,.29,0xffffff,0xedf2f7);
-                int[] dots = {0xea4335, 0xfbbc05, 0x34a853, 0x4285f4};
+                // DingTalk / Feishu 99+ unread red-dot bombardment screen
+                t.Panel(-.21,1.08,-.115,.16,.29,0x162436);
+                t.Panel(.09,1.08,-.115,.40,.29,0xf2f5f8,0xdce4ec);
                 for (int i=0; i<4; ++i)
                 {
                     double rowY = 1.17 - i*.058;
-                    t.Disk(-.25,rowY,-.112,.016,.016,dots[i],10);
-                    t.Panel(-.18,rowY,-.112,.08,.015,0xa9bed4);
-                    t.Panel(.07,rowY,-.112,.30,.034,i==0?0xfff0c2:0xf7f9fc);
-                    t.Panel(.04,rowY,-.110,.20,.012,i==0?0xd93025:0x4b5c6e);
+                    t.Disk(-.25,rowY,-.112,.018,.018,i<3?0xe62e2e:0x3b82f6,10);
+                    t.Panel(-.18,rowY,-.112,.08,.015,0x8aa2b8);
+                    t.Panel(.07,rowY,-.112,.30,.034,i<2?0xffe3df:0xffffff);
+                    t.Panel(.04,rowY,-.110,.20,.012,i<2?0xc92424:0x425466);
                 }
-                t.Disk(.24,1.18,-.109,.028,.028,0xea4335,12);
+                t.Disk(.24,1.18,-.109,.034,.034,0xe62626,12);
+                t.Disk(.24,1.07,-.109,.024,.024,0xe62626,10);
             }
             else if (seed%4==2)
             {
-                // Iconic 4-color Google-style OKR / Telemetry analytics dashboard
-                t.Panel(0,1.08,-.116,.58,.29,0xf8fafc,0xeef3f8);
-                t.Panel(0,1.195,-.114,.58,.055,0xffffff);
-                t.Disk(-.23,1.195,-.111,.015,.015,0x4285f4,8);
-                t.Disk(-.19,1.195,-.111,.015,.015,0xea4335,8);
-                t.Disk(-.15,1.195,-.111,.015,.015,0xfbbc05,8);
-                t.Disk(-.11,1.195,-.111,.015,.015,0x34a853,8);
-                int[] bars = {0x4285f4, 0xea4335, 0xfbbc05, 0x34a853, 0x4285f4, 0x34a853};
+                // Dark executive 361 KPI / overtime hours dashboard with red warning columns
+                t.Panel(0,1.195,-.114,.58,.055,0x1b2b3e);
+                t.Panel(-.16,1.195,-.111,.22,.022,0xf59e0b);
+                t.Disk(.23,1.195,-.111,.018,.018,0xe62e2e,10);
+                int[] bars = {0x3b82f6, 0x3b82f6, 0xf59e0b, 0xf59e0b, 0xe62e2e, 0xd92020};
                 for (int i=0; i<bars.Length; ++i)
                 {
                     double bh = .05 + ((seed+i*3)%5)*.032;
@@ -151,20 +148,20 @@ namespace OffDuty.Desktop
             }
             else
             {
-                // Bright Calendar Friday 5:55 PM "Quick Sync" invite card with 4-color event strip
-                t.Panel(0,1.08,-.115,.48,.24,0xffffff,0xf1f5f9);
-                t.Panel(0,1.17,-.112,.48,.055,0x4285f4);
-                t.Panel(-.07,1.17,-.109,.24,.018,0xffffff);
-                t.Panel(-.18,1.08,-.112,.08,.075,0xfbbc05);
-                t.Panel(.04,1.10,-.112,.30,.018,0x1f2d3d);
-                t.Panel(.02,1.06,-.112,.24,.015,0x64748b);
-                t.Panel(-.08,.995,-.111,.13,.032,0x34a853);
-                t.Panel(.11,.995,-.111,.13,.032,0xea4335);
+                // Mandatory Friday 18:05 "全员复盘与对齐" meeting invite pop-up with crimson alert header
+                t.Panel(0,1.08,-.115,.48,.24,0xfaf7f0,0xe6e0d5);
+                t.Panel(0,1.17,-.112,.48,.058,0xd92626);
+                t.Panel(-.06,1.17,-.109,.28,.020,0xffffff);
+                t.Panel(-.18,1.08,-.112,.08,.075,0xf59e0b);
+                t.Panel(.04,1.10,-.112,.30,.018,0x1a2634);
+                t.Panel(.02,1.06,-.112,.24,.015,0x5a6b7c);
+                t.Panel(-.08,.995,-.111,.14,.032,0xd92626);
+                t.Panel(.11,.995,-.111,.14,.032,0x2c4259);
             }
-            // Bright Post-it note on monitor corner & status LED
+            // Urgent red/amber overtime reminder sticky note & status LED
             if (seed%2==0)
-                t.Place(.27,1.185,-.110).Tilt(.14).Panel(0,0,0,.072,.072,0xfbbc05);
-            t.Panel(0,.912,-.113,.049,.008,seed%3==0?0xea4335:0x34a853);
+                t.Place(.27,1.185,-.110).Tilt(.14).Panel(0,0,0,.072,.072,seed%4==0?0xff594d:0xffcf4a);
+            t.Panel(0,.912,-.113,.049,.008,seed%3==0?0xf23030:0xf59e0b);
             // Tiny keys remain joined into muted groups at a distance.
             for (int row=0; row<4; ++row)
             for (int i=0; i<12; ++i)

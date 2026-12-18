@@ -425,17 +425,17 @@ namespace OffDuty.Desktop
             int bg=ping.Urgent ? 0x3b1522 : 0x09202d;
             Glass(x,y,w,h,bg,11,.92*fade,ping.Accent);
             Box(x+5,y+7,3.5,h-14,ping.Accent,2,fade);
-            // Sender avatar circle + tiny red unread notification dot
-            Disk(x+25,y+27,13,ping.Accent,.92*fade);
-            Type(ping.Initial,x+25,y+27,13,Ink,alpha:fade);
-            Disk(x+35,y+16,5.5,0xf23d35,fade);
-            Type("1",x+35,y+16,9,White,alpha:fade);
-            // Sender + TeamChat tag + live timestamp
-            int senderColor=ping.Urgent?Gold:OfficeMesh.Mix(ping.Accent,White,.32);
-            Type(ping.Sender,x+46,y+16,12,senderColor,0,alpha:fade,limit:145);
-            Type(Loc.WorkChatApp()+" · "+ping.Clock,x+w-10,y+16,10,Paper,1,bold:false,alpha:.85*fade,limit:90);
+            // Sender avatar circle + oppressive DingTalk/Feishu red 99+ unread badge
+            Disk(x+25,y+27,13,ping.Accent,.94*fade);
+            Type(ping.Initial,x+25,y+27,11,Ink,alpha:fade,limit:22);
+            Box(x+29,y+10,18,12,0xe62626,6,fade);
+            Type(ping.Urgent?"99+":"1",x+38,y+16,8.5,White,alpha:fade,limit:16);
+            // Sender + CorpDing/飞钉 tag + live timestamp
+            int senderColor=ping.Urgent?Gold:OfficeMesh.Mix(ping.Accent,White,.35);
+            Type(ping.Sender,x+50,y+16,12,senderColor,0,alpha:fade,limit:142);
+            Type(Loc.WorkChatApp()+" · "+ping.Clock,x+w-10,y+16,10,Paper,1,bold:false,alpha:.85*fade,limit:88);
             // Message preview line
-            Type(ping.Body,x+46,y+37,13,White,0,bold:false,alpha:fade,limit:w-56);
+            Type(ping.Body,x+50,y+37,13,White,0,bold:false,alpha:fade,limit:w-60);
         }
 
         // Ultra-slim single-line Big Event ribbon (replaces bloated 2-line top box).
