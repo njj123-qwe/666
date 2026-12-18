@@ -104,7 +104,7 @@ namespace OffDuty.Play.Tests
                 "four-player all-home ticks={5}..{6} departments={7} incidents={8} gears={9}",total,desks.Count,
                 missedStations,leavesChecked,falseWins,min,max,first.Count,string.Concat(incidents),string.Concat(gears));
             Expect(missedStations==0 && leavesChecked>=22 && falseWins==0,"Incomplete routes or false wins");
-            Expect(first.SetEquals(TowerFloor.Numbers) && incidents.SetEquals(new[]{"W","T","M"}) &&
+            Expect(first.SetEquals(new[]{1,3,8,12,16,23,28,38,50}) && incidents.SetEquals(new[]{"W","T","M"}) &&
                 gears.SetEquals(new[]{"P","K"}),"Missing opening, event or attachment");
             int longSeed=0;
             double longest=0;

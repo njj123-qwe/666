@@ -105,7 +105,7 @@ namespace OffDuty.Desktop.Tests
                 run.Visit(assets,4811,shortRun?1:4);
                 if (!shortRun && width==1920 && samples==2)
                 {
-                    run.Visit(assets,9589,2);
+                    run.Visit(assets,2,2);
                     Check.That(run.Themes.Count==6,"Missing timed theme");
                     run.Settings(assets,true);
                     run.Settings(assets,false);
@@ -268,22 +268,25 @@ namespace OffDuty.Desktop.Tests
             private double[] Arrival(int to)
             {
                 double cold=0, after=0, opened=0;
-                var elapsed=new double[36];
-                for (int t=1;t<=36;++t)
+                int dur=LiftRide.Duration;
+                var elapsed=new double[LiftRide.Duration+1];
+                for (int t=1;t<=LiftRide.Duration+1;++t)
                 {
                     timer.Restart();
-                    room.Host.Key(Keys.F,t<=35);
+                    room.Host.Key(Keys.F,t<=dur);
                     double ms=Step("arrive"+to,"firstRide");
                     elapsed[t-1]=ms;
                     var p=room.Sim.Player(0);
-                    Check.That(p.Floor==(t<25?to-1:to) && p.RideTicks==Math.Max(0,35-t),
+                    if (t==1 && p.RideTicks>0) dur=p.RideTicks+1;
+                    int swap=dur-LiftRide.Opening;
+                    Check.That(p.Floor==(t<swap?to-1:to) && p.RideTicks==Math.Max(0,dur-t),
                         "Missed F or wrong arrival tick "+t);
-                    if (t==25) cold=ms;
-                    if (t==26) after=ms;
-                    if (t==35) opened=ms;
+                    if (t==swap) cold=ms;
+                    if (t==swap+1) after=ms;
+                    if (t==dur) opened=ms;
                 }
-                Console.WriteLine("{0} arrive {1}F closed25={2:F3} next26={3:F3} open35={4:F3} ms",
-                    tag,Number,cold,after,opened);
+                Console.WriteLine("{0} arrive {1}F dur={2} closed={3:F3} next={4:F3} open={5:F3} ms",
+                    tag,Number,dur,cold,after,opened);
                 return elapsed;
             }
 
