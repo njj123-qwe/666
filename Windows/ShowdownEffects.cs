@@ -559,8 +559,12 @@ namespace OffDuty.Desktop
                 else if(pr.Kind==ChaosPropKind.BlastWave)
                 {
                     int age=Math.Max(0,tick-pr.Born);
-                    double f=Math.Min(1.0,age/(double)Math.Max(1,pr.FuseUntil-pr.Born));
+                    int dur=Math.Max(1,pr.FuseUntil-pr.Born);
+                    double f=Math.Min(1.0,age/(double)dur);
                     double rad=.7+f*4.6;
+                    // Charred office scorch crater decal right at explosion epicenter!
+                    g.Shadow(p.X,.034,p.Y,1.95,1.95,0x0b0f16,(1-f*.55)*.68);
+                    g.Shadow(p.X,.038,p.Y,1.15,1.15,0x2a140d,(1-f*.75)*.58);
                     RingAt(p,rad,.32*(1-f*.6),.10,0xff6828,(1-f)*.95,44);
                     RingAt(p,rad*.76,.20*(1-f*.5),.14,0xffe468,(1-f)*.95,36,3);
                     RingAt(p,rad*.45,.45*(1-f*.4),.08,0xffffff,(1-f)*.70,28);
@@ -574,7 +578,8 @@ namespace OffDuty.Desktop
                             g.Shadow(q.X,h,q.Y,.16*(1-f*.5),.16*(1-f*.5),k%2==0?0xff8c2e:0xfff08a,1-f);
                         }
                     }
-                    PaperStorm(p,age,Math.Max(1,pr.FuseUntil-pr.Born),26,reduced);
+                    PaperStorm(p,age,dur,26,reduced);
+                    HardwareDebris(p,age,dur,reduced);
                 }
                 else if(pr.Kind==ChaosPropKind.CoffeeSpill)
                 {
@@ -795,6 +800,49 @@ namespace OffDuty.Desktop
                 g.Triangle(apex,b0,b1,beamCol,cleared?.15:.09);
             }
             g.Shadow(beamTargetX,.05,beamTargetZ,beamR,beamR,beamCol,cleared?.42:.25);
+        }
+
+        private void HardwareDebris(PlanPoint p,int age,int duration,bool reduced)
+        {
+            if(reduced || age<0 || age>=duration) return;
+            double f=age/(double)Math.Max(1,duration);
+            double alpha=Math.Min(1.0,(1.0-f)*1.45);
+            // 10 flying 3D office hardware chunks: mechanical keyboards, cracked BSOD monitors & shattered boxes!
+            for(int k=0;k<10;++k)
+            {
+                double a=k*.628+.31+f*.45;
+                double reach=.55+(2.35+(k%3)*.95)*Math.Pow(f,.72);
+                var q=p+PlanPoint.Forward(a)*reach;
+                double peak=1.75+(k%4)*.42;
+                double h=Math.Max(.10,.28+Math.Sin(f*Math.PI)*peak);
+                g.Push();
+                g.Move(V3.At(q,h));
+                g.RotateY(a+f*(5.6+(k%3)*2.1));
+                g.RotateX(f*(7.2+k*.8));
+                g.RotateZ(f*(4.4+k*.6));
+                if(k%3==0)
+                {
+                    // Tumbling mechanical keyboard (charcoal chassis + bright white keycap cluster + red ESC)
+                    HeliBox(0,0,0,.44,.045,.16,0x1e293b,0x0f172a,0x090f18,alpha);
+                    g.Quad(new V3(-.19,.026,-.055),new V3(.19,.026,-.055),new V3(.19,.026,.055),new V3(-.19,.026,.055),0xe2e8f0,alpha);
+                    g.Quad(new V3(-.19,.029,-.055),new V3(-.13,.029,-.055),new V3(-.13,.029,-.01),new V3(-.19,.029,-.01),0xef4444,alpha);
+                }
+                else if(k%3==1)
+                {
+                    // Spinning cracked Blue-Screen-Of-Death (BSOD) corporate monitor!
+                    HeliBox(0,0,0,.46,.32,.07,0x1e293b,0x0f172a,0x090f18,alpha);
+                    g.Quad(new V3(-.20,.13,.038),new V3(.20,.13,.038),new V3(.20,-.13,.038),new V3(-.20,-.13,.038),0x2563eb,alpha);
+                    g.Quad(new V3(-.14,.05,.041),new V3(.12,.05,.041),new V3(.12,.02,.041),new V3(-.14,.02,.041),0xf8fafc,alpha);
+                    g.Quad(new V3(-.14,-.03,.041),new V3(.06,-.03,.041),new V3(.06,-.06,.041),new V3(-.14,-.06,.041),0x93c5fd,alpha);
+                }
+                else
+                {
+                    // Shattered cardboard shipping crate chunk + amber hazard tape
+                    HeliBox(0,0,0,.28,.22,.05,0xd98e3e,0xb86f24,0x8a4e16,alpha);
+                    g.Quad(new V3(-.14,.04,.028),new V3(.14,.04,.028),new V3(.14,-.04,.028),new V3(-.14,-.04,.028),0xfacc15,alpha);
+                }
+                g.Pop();
+            }
         }
 
         private void PaperStorm(PlanPoint p,int age,int duration,int count,bool reduced)

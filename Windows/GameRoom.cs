@@ -327,6 +327,8 @@ namespace OffDuty.Desktop
         private void StartRoom()
         {
             if (Room != null && Room.CampaignStage <= 1) CampaignRunTicks = 0;
+            if (Room != null && Room.IsHost && Session != null && Session.Simulation != null && profile.Career.EquippedPerk > 0)
+                Session.Simulation.ApplyPerk(0, profile.Career.EquippedPerk);
             observed = null;
             grabPending = false;
             lastGrip = sequence = 0;

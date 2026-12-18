@@ -160,28 +160,32 @@ namespace OffDuty.Desktop.Tests
             {
                 window.Attach(assets, new PlayerProfile(profileDir));
                 var game = window.Game;
-                // 1. Verify [3] 3D Headgear & Cart Paint Skins Shop + Save persistence
-                game.Career.RecordRun(1500, 12, 3, 2, 0, 0);
+                // 1. Verify [3] 3D Headgear, Cart Paint Skins & Workplace Perks Shop + Career4 Save persistence
+                game.Career.RecordRun(2500, 12, 3, 2, 0, 0);
                 Check.That(game.Career.BuyOrEquipHeadgear(4), "Failed to buy Chairman Gold Crown headgear");
                 Check.That(game.Career.BuyOrEquipCartSkin(1), "Failed to buy 996 Crimson Turbo cart skin");
-                Check.That(game.Career.EquippedHeadgear == 4 && game.Career.EquippedCart == 1, "Equipped 3D cosmetics mismatch");
+                Check.That(game.Career.BuyOrEquipPerk(1), "Failed to buy Demolitionist Workplace Perk");
+                Check.That(game.Career.EquippedHeadgear == 4 && game.Career.EquippedCart == 1 && game.Career.EquippedPerk == 1,
+                    "Equipped 3D cosmetics or Workplace Perk mismatch");
                 SendKey(window, Keys.B, true);
                 TapKey(window, Keys.D3);
-                Check.That(game.AlbumOpen && game.AlbumPage == 2, "D3 should switch Collection to 3D Gear & Cart tab");
-                Check.That(window.Render(), "Failed to render [3] 3D Gear & Cart tab EN");
+                Check.That(game.AlbumOpen && game.AlbumPage == 2, "D3 should switch Collection to 3D Gear & Perks tab");
+                Check.That(window.Render(), "Failed to render [3] 3D Gear & Perks tab EN");
                 using (FrameCapture.Read(window, "REL10-gear-shop-en.png")) { }
                 game.Client.Language = UiLang.Zh;
                 Loc.Sync(game.Client);
-                Check.That(window.Render(), "Failed to render [3] 3D Gear & Cart tab ZH");
+                Check.That(window.Render(), "Failed to render [3] 3D Gear & Perks tab ZH");
                 using (FrameCapture.Read(window, "REL10-gear-shop-zh.png")) { }
                 game.Client.Language = UiLang.En;
                 Loc.Sync(game.Client);
                 SendKey(window, Keys.B, false);
 
-                // Reload profile to verify career3 format round-trip
+                // Reload profile to verify career4 format round-trip
                 var reloaded = new PlayerProfile(profileDir);
-                Check.That(reloaded.Career.EquippedHeadgear == 4 && reloaded.Career.EquippedCart == 1,
-                    "Career3 3D Headgear/CartSkin failed to persist");
+                Check.That(reloaded.Career.EquippedHeadgear == 4 && reloaded.Career.EquippedCart == 1 &&
+                    reloaded.Career.EquippedPerk == 1, "Career4 3D Headgear/CartSkin/Perk failed to persist");
+                // Reset perk back to 0 for deterministic rest of test
+                game.Career.BuyOrEquipPerk(0);
 
                 // 2. Verify Settings Tab 1 Chaos Friendly Fire toggle
                 game.Click(true, 230, 595, W, H);
@@ -352,8 +356,13 @@ namespace OffDuty.Desktop.Tests
                 Check.That(window.Render(), "Failed to render 3D Cart Paint Skin + Keycard Barrier + 1st-person Grapple");
                 using (FrameCapture.Read(window, "REL10-cart-skin-3d.png")) { }
 
-                // Verify 5-Stage Run Carryover preserves Weapon, WeaponTier, Mods & Coins into Stage 2!
+                // Verify 5-Stage Run Carryover + Workplace Perk + [7] 50c Gacha Vending!
                 var carrySim = OfficeSimulation.Open(TowerPlan.Campaign(2, 1), 9952);
+                carrySim.ApplyPerk(0, 4); // Golden Tycoon (+120 starting coins)
+                Check.That(carrySim.Effects.Showdown.Kit(0).Coins >= 120, "Golden Tycoon perk must grant +120 starting coins");
+                var demoSim = OfficeSimulation.Open(TowerPlan.Campaign(1, 1), 9953);
+                demoSim.ApplyPerk(0, 1); // Demolitionist (starts w/ Microwave)
+                Check.That(demoSim.Effects.Showdown.Kit(0).Item == Supply.Microwave, "Demolitionist perk must grant Microwave");
                 carrySim.ApplyCampaignLoadout(new[] {
                     new CampaignLoadout { Weapon = Weapon.Pan, WeaponTier = 2, Mods = ComboMod.RocketChair | ComboMod.JetCart, Coins = 450, Item = Supply.CoffeeSpill }
                 });

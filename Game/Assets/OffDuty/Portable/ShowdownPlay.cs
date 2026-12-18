@@ -18,6 +18,8 @@ namespace OffDuty.Play
         private readonly int[] wingCalls, callBy;
         private readonly int[] chuteTicks;
         private readonly int[] burnoutAt;
+        private readonly int[] perks;
+        private readonly int[] hotPotatoTicks;
         private readonly bool[] useEdge;
         private readonly List<int> chuteMovedRiders = new List<int>();
         private readonly Pursuit[] way;
@@ -62,6 +64,8 @@ namespace OffDuty.Play
             useEdge = new bool[people.Length];
             chuteTicks = new int[people.Length];
             burnoutAt = new int[people.Length];
+            perks = new int[people.Length];
+            hotPotatoTicks = new int[riders.Length];
             podiumTicks = new int[people.Length];
             jetCooldown = new int[people.Length];
             shopBuys = new int[people.Length];
@@ -230,6 +234,32 @@ namespace OffDuty.Play
             }
         }
 
+        internal void ApplyPerk(int slot, int perkIndex)
+        {
+            if (!ValidPlayer(slot) || perkIndex <= 0 || perkIndex >= CareerBook.Perks.Length) return;
+            perks[slot] = perkIndex;
+            if (perkIndex == 1)
+            {
+                // Demolitionist: starts with Overloaded Microwave ready!
+                if (kits[slot].Item == Supply.None) kits[slot].Item = Supply.Microwave;
+            }
+            else if (perkIndex == 2)
+            {
+                // Blame Deflector: +40 starting coins + counter-stun pulse when struck
+                kits[slot].Coins = Math.Min(9999, kits[slot].Coins + 40);
+            }
+            else if (perkIndex == 3)
+            {
+                // Stealth Slacker: starts with Coffee Spill + +25c per delivery
+                if (kits[slot].Item == Supply.None) kits[slot].Item = Supply.CoffeeSpill;
+            }
+            else if (perkIndex == 4)
+            {
+                // Capitalist Boss: +120 starting coins + +25% all coin gains
+                kits[slot].Coins = Math.Min(9999, kits[slot].Coins + 120);
+            }
+        }
+
         internal bool BossKeycardLocked()
         {
             return campaignStage > 0 && rooms.Length > 0 && rooms[0].Boss.Maximum > 0 && rooms[0].Boss.Alive;
@@ -351,8 +381,8 @@ namespace OffDuty.Play
                 if (cmd.DropPressed && !kits[i].Downed(now)) DropSupplyToFloor(i, f);
                 bool jetHandled = HandleJetInput(i, f, cmd.Kit, cart);
                 if ((cmd.Kit & KitKeys.Tool) != 0 && !jetHandled) Use(i, f);
-                if (((cmd.Kit & (KitKeys.Shop1 | KitKeys.Shop2 | KitKeys.Shop3)) != 0 || cmd.RerollPressed) && !jetHandled)
-                    HandleVending(i, f, cmd.Kit, cmd.RerollPressed);
+                if (((cmd.Kit & (KitKeys.Shop1 | KitKeys.Shop2 | KitKeys.Shop3)) != 0 || cmd.RerollPressed || cmd.GachaPressed) && !jetHandled)
+                    HandleVending(i, f, cmd.Kit, cmd.RerollPressed, cmd.GachaPressed);
                 if (!kits[i].Downed(now) && !state.Holders.ContainsKey(i) && !cmd.GrabPressed)
                     Fire(i, f, cmd.SlidePressed);
                 else burst[i] = 0;
@@ -367,9 +397,42 @@ namespace OffDuty.Play
                 Encounter(f, ref rooms[f]);
                 Politics(f, ref rooms[f]);
             }
+            StepHotPotato();
             StepChaosProps();
             StepBigEvents();
             Flight();
+        }
+
+        private void StepHotPotato()
+        {
+            // Campaign Stage Chaos: Coworker 0 is a Hot-Potato Overtime Bomb!
+            // Hold > 5.5s without tossing [C] or seating -> comedic overheat blast!
+            if (campaignStage <= 0 || riders.Length == 0 || !riders[0].Active) return;
+            int holder = Reach.Owner(state, riders[0].Id);
+            if (!ValidPlayer(holder) || !On(holder, riders[0].Floor))
+            {
+                hotPotatoTicks[0] = 0;
+                return;
+            }
+            if (++hotPotatoTicks[0] < 275) return;
+            hotPotatoTicks[0] = 0;
+            int f = people[holder].Floor;
+            var pos = people[holder].Position;
+            AddProp(new ChaosProp { Kind = ChaosPropKind.BlastWave, Floor = f, Owner = holder,
+                Born = now, FuseUntil = now + ShowdownTuning.MicrowaveWaveTicks, Position = pos, Target = pos });
+            ApplyPlayerImpulse(holder, PlanPoint.Forward(people[holder].Yaw + Math.PI) * 9.5, ShowdownTuning.TumbleBlastTicks);
+            for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
+            {
+                var a = rooms[f].Actor(j);
+                if (!a.Alive || a.Position.DistanceTo(pos) > 3.6) continue;
+                if (!(j == 1 && a.Attack == Strike.Seal))
+                {
+                    Doze(ref a, Math.Max(a.Stunned, now + 80));
+                    SetActor(f, j, a);
+                }
+            }
+            Gag(f, -1, -1, Mishap.Explosion, pos);
+            Tell(holder, Bulletin.MicrowaveBoom);
         }
 
         private void PickUp(int slot, PlanPoint pos, FloorMap map, ref DepartmentState room)

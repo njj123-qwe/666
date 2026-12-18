@@ -442,16 +442,19 @@ namespace OffDuty.Desktop
                 Type(value[i],at[i],361,25,Ink);
                 if(i<3) Box(i==0?465:i==1?668:811,316,2,54,0xd5b98f);
             }
-            if(flow.Tower && (flow.RoundHighlight!=HighlightKind.None || flow.FinalAward.StylePoints>0))
+            if(flow.Tower && (flow.RoundHighlight!=HighlightKind.None || flow.FinalAward.StylePoints>0 ||
+                flow.RunBlasts>0 || flow.RunSlips>0 || flow.RunGachaSpins>0 || flow.RunBossHits>0 || flow.RunBurnouts>0))
             {
-                Box(323,404,633,52,Ink,12);
-                Box(326,407,627,46,0xffdf7a,10);
+                Box(323,402,633,56,Ink,12);
+                Box(326,405,627,50,0xffdf7a,10);
                 string awardTag="★ "+Loc.AwardTitle(flow.FinalAward.Kind);
                 string lineText=flow.RoundHighlight!=HighlightKind.None
                     ? awardTag+"  ·  "+Loc.HighlightText(flow.RoundHighlight,flow.RoundHighlightCount)
                     : awardTag+"  ·  "+Loc.T("Style "+StaffKit.StyleGradeName(flow.FinalAward.StyleGrade)+" (×"+flow.FinalAward.StyleMultiplier.ToString("0.00")+")",
                         "花式评级 "+StaffKit.StyleGradeName(flow.FinalAward.StyleGrade)+"（×"+flow.FinalAward.StyleMultiplier.ToString("0.00")+"）");
-                Type(lineText,640,430,16,Ink,limit:604);
+                Type(lineText,640,420,15,Ink,limit:604);
+                string roast=BuildRoastSuperlative(flow,r);
+                Type(roast,640,442,13,0x7c2d12,bold:false,limit:604);
             }
             else
             {
@@ -533,6 +536,27 @@ namespace OffDuty.Desktop
                 Loc.T("PLAY AGAIN","再来一班");
             Button(0,primaryBtn,"repeat",true);
             Button(1,Loc.T("MAIN MENU","回门外"),"back");
+        }
+
+        private static string BuildRoastSuperlative(GameFlow flow,RoundSummary r)
+        {
+            if(flow.RunBurnouts>0)
+                return Loc.T("ROAST: 996 Crash Test Dummy ("+flow.RunBurnouts+" burnout) · Blasts "+flow.RunBlasts+" · Boss Hits "+flow.RunBossHits,
+                    "黑料鉴定：996 猝死体验官（过劳倒地 "+flow.RunBurnouts+" 次）· 爆破 "+flow.RunBlasts+" 次 · 暴打 Boss "+flow.RunBossHits+" 次");
+            if(flow.RunGachaSpins>0)
+                return Loc.T("ROAST: Corporate Gacha Addict ("+flow.RunGachaSpins+" pulls) · Blasts "+flow.RunBlasts+" · Slips "+flow.RunSlips,
+                    "黑料鉴定：大厂盲盒赌神（抽卡 "+flow.RunGachaSpins+" 次）· 爆破 "+flow.RunBlasts+" 次 · 打滑 "+flow.RunSlips+" 次");
+            if(flow.RunBlasts>=2)
+                return Loc.T("ROAST: Office Demolition Squad ("+flow.RunBlasts+" explosions!) · Boss Hits "+flow.RunBossHits,
+                    "黑料鉴定：办公室拆迁大队长（炸翻 "+flow.RunBlasts+" 次！）· 狂殴 Boss "+flow.RunBossHits+" 次");
+            if(flow.RunSlips>=2)
+                return Loc.T("ROAST: Floor Quality Inspector (slipped "+flow.RunSlips+" times!) · Drops "+r.Drops,
+                    "黑料鉴定：大厂地板质检员（滑倒 "+flow.RunSlips+" 次！）· 滑落 "+r.Drops+" 次");
+            if(r.Delivered==0 && flow.RunBossHits==0)
+                return Loc.T("ROAST: Chief Paid-Slacking Officer (0 deliveries, 0 boss hits!)",
+                    "黑料鉴定：首席带薪摸鱼王（0 送达、0 输出，纯逛街！）");
+            return Loc.T("ROAST: Anti-996 Troublemaker · Boss Hits "+flow.RunBossHits+" · Blasts "+flow.RunBlasts+" · Perk: "+Loc.PerkName(flow.Career.EquippedPerk),
+                "黑料鉴定：反卷整活先锋 · 击打 Boss "+flow.RunBossHits+" 次 · 爆破 "+flow.RunBlasts+" 次 · 天赋："+Loc.PerkName(flow.Career.EquippedPerk));
         }
     }
 }

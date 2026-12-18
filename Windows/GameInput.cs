@@ -60,6 +60,7 @@ namespace OffDuty.Desktop
                 case Keys.D4:pending.SetShop2(down); break;
                 case Keys.D5:d5Held=down; pending.SetShop3(d5Held || shiftBoost); break;
                 case Keys.D6:pending.SetReroll(down); break;
+                case Keys.D7:pending.SetGacha(down); break;
                 case Keys.T:pending.SetDrop(down); break;
                 case Keys.C:pending.SetToss(down); break;
                 case Keys.F:pending.SetLift(down); break;

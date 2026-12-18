@@ -227,6 +227,19 @@ namespace OffDuty.Play
             {
                 kits[slot].SlowUntil = now + (cause == Strike.Report ? 90 : cause == Strike.Seal ? 98 : 70);
                 if (burnoutEnabled) burnoutAt[slot] = now;
+                // Blame Deflector perk: counter-stun pulse on nearby rivals when struck!
+                if (perks[slot] == 2)
+                {
+                    var pPos = people[slot].Position;
+                    for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
+                    {
+                        var a = rooms[floor].Actor(j);
+                        if (!a.Alive || a.Position.DistanceTo(pPos) > 4.2 || (j == 1 && a.Attack == Strike.Seal)) continue;
+                        Doze(ref a, Math.Max(a.Stunned, now + 55));
+                        SetActor(floor, j, a);
+                    }
+                    kits[slot].BoostUntil = Math.Max(kits[slot].BoostUntil, now + 110);
+                }
             }
             Tell(slot, source < 0 ? (cause == Strike.Report ? Bulletin.Reported : Bulletin.Hit) :
                 cause == Strike.Report ? Bulletin.Camera : Bulletin.Dash);

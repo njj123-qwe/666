@@ -480,6 +480,18 @@ namespace OffDuty.Desktop
             "Standard HQ Cart", "996 Crimson Turbo", "Chairman Gold Limo", "Cyber Matrix Cart"
         };
 
+        private static readonly string[] EnPerkNames = {
+            "Standard Intern", "Demolitionist", "Blame Deflector", "Stealth Slacker", "Golden Tycoon"
+        };
+
+        private static readonly string[] EnPerkDescs = {
+            "Standard shift · No extra passive",
+            "Start w/ Microwave · +35c blasts",
+            "+40c start · Counter-stun when hit",
+            "Start w/ Coffee · +25c/delivery",
+            "+120c start · +25% all coin gains"
+        };
+
         internal static string SkinName(int index)
         {
             if (index < 0 || index >= CareerBook.Skins.Length) return "";
@@ -502,6 +514,18 @@ namespace OffDuty.Desktop
         {
             if (index < 0 || index >= CareerBook.CartSkins.Length) return "";
             return IsEn ? EnCartSkinNames[index] : CareerBook.CartSkins[index].Name;
+        }
+
+        internal static string PerkName(int index)
+        {
+            if (index < 0 || index >= CareerBook.Perks.Length) return "";
+            return IsEn ? EnPerkNames[index] : CareerBook.Perks[index].Name;
+        }
+
+        internal static string PerkDesc(int index)
+        {
+            if (index < 0 || index >= CareerBook.Perks.Length) return "";
+            return IsEn ? EnPerkDescs[index] : CareerBook.Perks[index].Desc;
         }
 
         internal static string ActiveTitle(CareerBook career)

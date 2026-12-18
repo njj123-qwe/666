@@ -93,6 +93,7 @@ namespace OffDuty.Desktop
             FirstDayGuide(k,room);
             ChaosStatusOverlay(k);
             BurnoutOverlays(k);
+            HotPotatoAndVipBadges();
             EmoteBubbles();
             if(!busy) CorporateImToast(practice);
             if(local!=null && local.EmoteWheelOpen) DrawEmoteWheel();
@@ -364,6 +365,31 @@ namespace OffDuty.Desktop
             }
         }
 
+        private void HotPotatoAndVipBadges()
+        {
+            if(fx.Showdown==null || fx.Showdown.CampaignStage<=0 || ridersInView==null || player.RideTicks>0) return;
+            for(int i=0;i<Math.Min(2,ridersInView.Length);++i)
+            {
+                var r=ridersInView[i];
+                if(!r.Active || r.Floor!=player.Floor) continue;
+                double dist=player.Position.DistanceTo(r.Position);
+                if(dist<1.6 || dist>14.0) continue;
+                System.Drawing.PointF pt;
+                if(!G.Camera.Project(V3.At(r.Position,2.24),G.Width,G.Height,out pt)) continue;
+                double ux=pt.X/Scale, uy=pt.Y/Scale;
+                if(ux<Left+175 || ux>Right-175 || uy<Top+84 || uy>H-Top-96) continue;
+                bool potato=i==0;
+                int bg=potato?0x4c1018:0x362408;
+                int acc=potato?0xff5436:Gold;
+                string txt=potato
+                    ?Loc.T("! HOT POTATO +150c · TOSS [C]","! 烫手山芋 +150币 · 按 [C] 传球")
+                    :Loc.T("★ VIP +200c JACKPOT!","★ 金猪巨佬 +200 币大奖！");
+                double bw=Math.Max(128,Width(txt,12)+18);
+                Glass(ux-bw*.5,uy-13,bw,24,bg,8,.90,acc);
+                Type(txt,ux,uy-1,12,acc);
+            }
+        }
+
         private void BurnoutOverlays(StaffKit k)
         {
             if(fx.Showdown==null || player.RideTicks>0) return;
@@ -472,11 +498,15 @@ namespace OffDuty.Desktop
             double slotW=172, gap=10, totalW=slotW*3+gap*2;
             double x0=Mid-totalW*.5;
             Glass(x0,baseY-30,totalW,25,0x0b3240,9,.94,Gold);
-            string header=Loc.T("VENDING SHOP  ·  "+k.Coins+" COINS","自动售货机  ·  当前 "+k.Coins+" 摸鱼币");
-            Type(header,x0+14,baseY-17.5,13,Gold,0,limit:totalW-168);
+            string header=Loc.T("VENDING · "+k.Coins+"c","售货机 · "+k.Coins+" 币");
+            Type(header,x0+12,baseY-17.5,13,Gold,0,limit:175);
             bool canReroll=k.Coins>=ShowdownTuning.CostReroll;
-            Key("6",x0+totalW-132,baseY-17.5,18,16,canReroll?0x63f5ff:0x4a636b,canReroll?Ink:Paper);
-            Type(Loc.T("Reroll 20c","刷新 20币"),x0+totalW-118,baseY-17.5,12,canReroll?0x63f5ff:0x7d9298,0,bold:false);
+            Key("6",x0+totalW-262,baseY-17.5,18,16,canReroll?0x63f5ff:0x4a636b,canReroll?Ink:Paper);
+            Type(Loc.T("Reroll 20c","刷新 20币"),x0+totalW-248,baseY-17.5,11.5,canReroll?0x63f5ff:0x7d9298,0,bold:false,limit:95);
+            bool canGacha=k.Coins>=50;
+            Box(x0+totalW-148,baseY-27,144,19,canGacha?0x4f1545:0x1b2e38,6,.95);
+            Key("7",x0+totalW-135,baseY-17.5,18,16,canGacha?0xff70e0:0x4a636b,canGacha?Ink:Paper);
+            Type(Loc.T("Gacha 50c!","黑心盲盒 50币"),x0+totalW-121,baseY-17.5,11.5,canGacha?Gold:0x7d9298,0,limit:114);
             string[] keys={"3","4","5"};
             int[] accents={0x63f5ff,0xffa042,Green};
             for(int i=0;i<3;++i)

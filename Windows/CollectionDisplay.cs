@@ -28,12 +28,17 @@ namespace OffDuty.Desktop
 
         private static Rectangle HeadgearCardRect(int i)
         {
-            return new Rectangle(18+(i%3)*390,206+(i/3)*84,376,74);
+            return new Rectangle(18+i*233,174,223,82);
         }
 
         private static Rectangle CartCardRect(int i)
         {
-            return new Rectangle(18+(i%2)*586,414+(i/2)*84,568,74);
+            return new Rectangle(18+i*291,292,281,82);
+        }
+
+        private static Rectangle PerkCardRect(int i)
+        {
+            return new Rectangle(18+i*233,414,223,164);
         }
 
         internal static bool AlbumHit(int x,int y,int width,int height,int page,out int kind,out int index)
@@ -60,6 +65,8 @@ namespace OffDuty.Desktop
                     if(HeadgearCardRect(i).Contains(lx,ly)) { kind=4; index=i; return true; }
                 for(int i=0;i<CareerBook.CartSkins.Length;++i)
                     if(CartCardRect(i).Contains(lx,ly)) { kind=5; index=i; return true; }
+                for(int i=0;i<CareerBook.Perks.Length;++i)
+                    if(PerkCardRect(i).Contains(lx,ly)) { kind=6; index=i; return true; }
             }
             return false;
         }
@@ -89,7 +96,7 @@ namespace OffDuty.Desktop
                     ?Loc.T("[1] Stamps ("+total+")","[1] 纪念章 ("+total+")")
                     :t==1
                     ?Loc.T("[2] Gloves","[2] 手套称号")
-                    :Loc.T("[3] 3D Gear","[3] 头饰涂装");
+                    :Loc.T("[3] Gear & Perks","[3] 装扮与天赋");
                 Type(label,r.X+r.Width*.5,r.Y+r.Height*.5,15,on?Ink:White,limit:r.Width-12);
             }
             if(flow.AlbumPage==1 && career!=null)
@@ -295,18 +302,16 @@ namespace OffDuty.Desktop
             Type(Loc.T("COINS  ","可用摸鱼币  ")+career.AvailableCoins,1164,29,20,Gold,1);
             Type(Loc.T("Lifetime ","累计赚取 ")+career.LifetimeCoins,1164,53,13,Paper,1,bold:false);
 
-            // Top Loadout Summary Banner
-            Box(18,95,1156,70,0xd5bf99,12,.75);
-            Box(18,92,1156,70,0xfffdf6,12);
-            Type(Loc.T("ACTIVE 3D LOADOUT","当前 3D 局内穿搭"),34,113,13,0x645b4f,0);
-            Type(Loc.T("Headgear: ","头饰：")+Loc.HeadgearName(career.EquippedHeadgear)+"   ·   "+
-                Loc.T("Cart Paint: ","推车涂装：")+Loc.CartSkinName(career.EquippedCart),
-                34,140,18,Ink,0,limit:840);
-            Type(Loc.T("Visible live in 3D & Co-op!","实时生效于 3D 局内推车与联机队友视角"),1156,127,14,0x0d7766,1,bold:false);
+            // Compact Top Loadout Summary Banner
+            Box(18,90,1156,52,0xd5bf99,11,.75);
+            Box(18,88,1156,52,0xfffdf6,11);
+            Type(Loc.T("LOADOUT: ","当前出装：")+Loc.HeadgearName(career.EquippedHeadgear)+"  ·  "+
+                Loc.CartSkinName(career.EquippedCart)+"  ·  ★ "+Loc.PerkName(career.EquippedPerk),
+                34,114,16,Ink,0,limit:840);
+            Type(Loc.T("Live in 3D, Solo & Co-op!","3D 装扮与职场天赋局内实时生效！"),1156,114,14,0x0d7766,1,bold:false);
 
-            // Section 1: 5 3D Crew Headgear Accessories
-            Type(Loc.T("3D CREW HEADGEAR  ·  Worn by your crew in Co-op","3D 角色头饰  ·  联机局内实时佩戴"),
-                20,188,16,Ink,0);
+            // Row 1: 5 3D Crew Headgear Accessories (clean single row)
+            Type(Loc.T("3D CREW HEADGEAR","3D 角色头饰"),20,158,15,Ink,0);
             for(int i=0;i<CareerBook.Headgears.Length;++i)
             {
                 var item=CareerBook.Headgears[i];
@@ -314,25 +319,22 @@ namespace OffDuty.Desktop
                 bool unlocked=(career.UnlockedHeadgearMask&(1<<i))!=0;
                 bool equipped=career.EquippedHeadgear==i;
                 bool afford=career.AvailableCoins>=item.Cost;
-                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,12,.78);
-                Box(r.X,r.Y,r.Width,r.Height,equipped?0xd6f7eb:unlocked?0xfffefb:0xeee2ca,12);
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,11,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xd6f7eb:unlocked?0xfffefb:0xeee2ca,11);
                 if(equipped) Box(r.X,r.Y,5,r.Height,0x0e8772,3);
-                Box(r.X+14,r.Y+12,48,50,Ink,10);
-                Box(r.X+18,r.Y+18,40,22,item.Primary,6);
-                Box(r.X+22,r.Y+42,32,12,item.Accent,4);
-                Type(Loc.HeadgearName(i),r.X+74,r.Y+27,17,Ink,0,limit:184);
-                string sub=equipped?Loc.T("Equipped","当前佩戴"):unlocked?Loc.T("Unlocked","已解锁"):Loc.T("3D Accessory","3D 头饰");
-                Type(sub,r.X+74,r.Y+51,13,equipped?0x0d7a66:0x786d5f,0,bold:false,limit:184);
+                Box(r.X+10,r.Y+10,30,30,Ink,7);
+                Box(r.X+13,r.Y+13,24,14,item.Primary,4);
+                Box(r.X+15,r.Y+28,20,8,item.Accent,3);
+                Type(Loc.HeadgearName(i),r.X+48,r.Y+25,14,Ink,0,limit:r.Width-56);
                 int btnBg=equipped?0x11826e:unlocked?0x265b63:afford?Gold:0xd8cbb2;
                 int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
-                string btnText=equipped?Loc.T("ACTIVE","佩戴中"):unlocked?Loc.T("EQUIP","戴上"):item.Cost.ToString();
-                Box(r.Right-100,r.Y+19,88,36,btnBg,9);
-                Type(btnText,r.Right-56,r.Y+37,15,btnFg,limit:80);
+                string btnText=equipped?Loc.T("ACTIVE","佩戴中"):unlocked?Loc.T("EQUIP","戴上"):item.Cost+Loc.T("c"," 币");
+                Box(r.X+10,r.Bottom-32,r.Width-20,24,btnBg,7);
+                Type(btnText,r.X+r.Width*.5,r.Bottom-20,13,btnFg,limit:r.Width-28);
             }
 
-            // Section 2: 4 3D Cart Paint Skins
-            Type(Loc.T("3D CART PAINT SKINS  ·  Custom bumper, racing stripes & underglow","3D 推车涂装套件  ·  局内实时更换车身配色与底盘流光"),
-                20,396,16,Ink,0);
+            // Row 2: 4 3D Cart Paint Skins (clean single row)
+            Type(Loc.T("3D CART PAINT SKINS","3D 推车涂装"),20,276,15,Ink,0);
             for(int i=0;i<CareerBook.CartSkins.Length;++i)
             {
                 var sk=CareerBook.CartSkins[i];
@@ -340,26 +342,57 @@ namespace OffDuty.Desktop
                 bool unlocked=(career.UnlockedCartMask&(1<<i))!=0;
                 bool equipped=career.EquippedCart==i;
                 bool afford=career.AvailableCoins>=sk.Cost;
-                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,12,.78);
-                Box(r.X,r.Y,r.Width,r.Height,equipped?0xfff1bf:unlocked?0xfffefb:0xeee2ca,12);
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,11,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xfff1bf:unlocked?0xfffefb:0xeee2ca,11);
                 if(equipped) Box(r.X,r.Y,5,r.Height,0xd98a1e,3);
-                Box(r.X+14,r.Y+12,72,50,Ink,10);
-                Box(r.X+18,r.Y+16,64,20,sk.Primary,6);
-                Box(r.X+18,r.Y+38,64,8,sk.Accent,3);
-                Box(r.X+22,r.Y+48,56,8,sk.Glow,3);
-                Type(Loc.CartSkinName(i),r.X+100,r.Y+27,18,Ink,0,limit:340);
-                string sub=equipped?Loc.T("Equipped on 3D Cart","当前局内推车涂装"):unlocked?Loc.T("Unlocked · Click to equip","已解锁 · 点击实时换装"):Loc.T("Custom 3D aero trim & underglow","专属车身导流板与底盘光带");
-                Type(sub,r.X+100,r.Y+51,13,equipped?0xa85f10:0x786d5f,0,bold:false,limit:340);
+                Box(r.X+12,r.Y+10,44,32,Ink,7);
+                Box(r.X+15,r.Y+13,38,13,sk.Primary,4);
+                Box(r.X+15,r.Y+27,38,6,sk.Accent,2);
+                Box(r.X+18,r.Y+34,32,5,sk.Glow,2);
+                Type(Loc.CartSkinName(i),r.X+64,r.Y+26,15,Ink,0,limit:r.Width-74);
                 int btnBg=equipped?0xc97b12:unlocked?0x265b63:afford?Gold:0xd8cbb2;
                 int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
-                string btnText=equipped?Loc.T("ACTIVE","已换装"):unlocked?Loc.T("EQUIP","换上"):sk.Cost.ToString();
-                Box(r.Right-104,r.Y+19,92,36,btnBg,9);
-                Type(btnText,r.Right-58,r.Y+37,15,btnFg,limit:84);
+                string btnText=equipped?Loc.T("ACTIVE","已换装"):unlocked?Loc.T("EQUIP","换上"):sk.Cost+Loc.T("c"," 币");
+                Box(r.X+12,r.Bottom-32,r.Width-24,24,btnBg,7);
+                Type(btnText,r.X+r.Width*.5,r.Bottom-20,13,btnFg,limit:r.Width-32);
+            }
+
+            // Row 3: 5 Workplace Perk Loadouts (Gameplay-changing passive builds!)
+            Type(Loc.T("WORKPLACE PERK LOADOUT  ·  Active passive skill every shift!","职场人设天赋流派  ·  局内直接生效的被动技能！"),
+                20,396,15,0x9a3412,0);
+            for(int i=0;i<CareerBook.Perks.Length;++i)
+            {
+                var pk=CareerBook.Perks[i];
+                var r=PerkCardRect(i);
+                bool unlocked=(career.UnlockedPerksMask&(1<<i))!=0;
+                bool equipped=career.EquippedPerk==i;
+                bool afford=career.AvailableCoins>=pk.Cost;
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,12,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xffeec2:unlocked?0xfffefb:0xeee2ca,12);
+                Box(r.X,r.Y,r.Width,6,pk.Accent,3);
+                if(equipped) Box(r.X,r.Y,5,r.Height,pk.Accent,3);
+                Disk(r.X+26,r.Y+34,14,pk.Accent);
+                Type(i==0?"★":i.ToString(),r.X+26,r.Y+34,13,White);
+                Type(Loc.PerkName(i),r.X+46,r.Y+34,15,Ink,0,limit:r.Width-54);
+                string desc=Loc.PerkDesc(i);
+                int sep=desc.IndexOf(" · ",StringComparison.Ordinal);
+                if(sep>0)
+                {
+                    Type(desc.Substring(0,sep),r.X+14,r.Y+72,12.5,0x334155,0,bold:false,limit:r.Width-24);
+                    Type(desc.Substring(sep+3),r.X+14,r.Y+94,12.5,pk.Accent,0,limit:r.Width-24);
+                }
+                else Type(desc,r.X+14,r.Y+80,12.5,0x334155,0,bold:false,limit:r.Width-24);
+                int btnBg=equipped?pk.Accent:unlocked?0x265b63:afford?Gold:0xd8cbb2;
+                int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
+                string btnText=equipped?Loc.T("ACTIVE PERK","生效中"):unlocked?Loc.T("EQUIP PERK","装备天赋"):pk.Cost+Loc.T(" COINS"," 币解锁");
+                Box(r.X+12,r.Bottom-38,r.Width-24,28,btnBg,8);
+                Type(btnText,r.X+r.Width*.5,r.Bottom-24,13,btnFg,limit:r.Width-32);
             }
 
             for(int i=0;i<67;++i) Box(21+i*17.2,595,10,2,0xd4b68f);
             string foot=!string.IsNullOrEmpty(flow.WardrobeNotice)?flow.WardrobeNotice
-                :Loc.T("Click any 3D Headgear or Cart Skin to unlock or equip immediately","点击任意 3D 头饰或推车涂装即可用摸鱼币解锁并实时生效");
+                :Loc.T("Click any Headgear, Cart Skin or Workplace Perk to unlock & equip immediately!",
+                    "点击任意 3D 头饰、推车涂装或职场天赋，即刻用摸鱼币解锁并带入下一局！");
             Type(foot,30,622,16,Ink,0,bold:false,limit:920);
             Type(flow.Client.ToggleOverlays?Loc.T("Press","再按"):Loc.T("Release","松开"),998,622,16,Ink,bold:false);
             Key("B",1053,623,32,25,Ink,White);

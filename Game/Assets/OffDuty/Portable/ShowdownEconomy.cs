@@ -61,6 +61,7 @@ namespace OffDuty.Play
             {
                 double mult = kits[slot].StyleMultiplier();
                 if (TeamBuildingActive(now)) mult *= 1.5;
+                if (perks[slot] == 4) mult *= 1.25; // Capitalist Boss perk (+25% coins)
                 int scaled = Math.Max(coins, (int)Math.Round(coins * mult));
                 kits[slot].Coins = Math.Min(9999, kits[slot].Coins + scaled);
             }
@@ -259,12 +260,84 @@ namespace OffDuty.Play
                 rooms[floor].ShopOffer2 = RollOffer(num, next, 2, rooms[floor].ShopOffer0, rooms[floor].ShopOffer1);
         }
 
-        private void HandleVending(int slot, int floor, KitKeys keys, bool rerollPressed)
+        internal const int CostGacha = 50;
+
+        private void HandleVending(int slot, int floor, KitKeys keys, bool rerollPressed, bool gachaPressed = false)
         {
             var map = layout.For(floor);
             var pos = people[slot].Position;
             if (pos.DistanceTo(map.Annex.Vending) > AnnexPlan.VendingRadius ||
                 !map.Visible(pos, map.Annex.Vending)) return;
+
+            if (gachaPressed)
+            {
+                if (kits[slot].Coins < CostGacha) { Tell(slot, Bulletin.NoCoins); return; }
+                kits[slot].Coins -= CostGacha;
+                int roll = Math.Abs(now * 31 + slot * 17 + rooms[floor].ShopRerolls * 13 + shopBuys[slot] * 7) % 6;
+                rooms[floor].ShopRerolls = (byte)Math.Min(250, rooms[floor].ShopRerolls + 1);
+                var pPos = people[slot].Position;
+                var fwd = PlanPoint.Forward(people[slot].Yaw);
+                switch (roll)
+                {
+                    case 0: // ★ GOLDEN PAN JACKPOT!
+                        Gain(slot, StampBook.Boss);
+                        kits[slot].Weapon = Weapon.Pan;
+                        kits[slot].WeaponTier = 2;
+                        kits[slot].Mods |= ComboMod.RicochetPan;
+                        burst[slot] = 0;
+                        AwardCoins(slot, 0, 80);
+                        Tell(slot, Bulletin.Jackpot);
+                        break;
+                    case 1: // ★ TEAM BONUS RED PACKET (+180c + Rush)!
+                        AwardFloorCoins(floor, slot, 180, 65);
+                        for (int i = 0; i < kits.Length; ++i)
+                            if (On(i, floor)) kits[i].RushUntil = Math.Max(kits[i].RushUntil, now + 360);
+                        Tell(slot, Bulletin.CrateLoot);
+                        break;
+                    case 2: // ★ FULL COMBO OVERDRIVE!
+                        kits[slot].Mods |= ComboMod.Overclock | ComboMod.RocketChair | ComboMod.MagnetCart;
+                        kits[slot].Item = Supply.Grapple;
+                        AwardCoins(slot, 0, 60);
+                        Tell(slot, Bulletin.WeaponOverclock);
+                        break;
+                    case 3: // 💥 LIVE MICROWAVE MISFIRE (1.4s fuse right at your feet — RUN!)
+                    {
+                        var drop = GroundMotion.Slide(pPos, fwd * 0.9, 0.34, map);
+                        AddProp(new ChaosProp { Kind = ChaosPropKind.Microwave, Floor = floor, Owner = slot,
+                            Born = now, FuseUntil = now + 70, Position = drop, Velocity = fwd * 3.0, Target = drop });
+                        kits[slot].Coins = Math.Min(9999, kits[slot].Coins + 30);
+                        Tell(slot, Bulletin.ThrowMicrowave);
+                        break;
+                    }
+                    case 4: // 🍌 TRIPLE COFFEE FLOOD SLAPSTICK!
+                    {
+                        var s1 = GroundMotion.Slide(pPos, fwd * 1.0, 0.35, map);
+                        var s2 = GroundMotion.Slide(pPos, fwd * -1.1, 0.35, map);
+                        AddProp(new ChaosProp { Kind = ChaosPropKind.CoffeeSpill, Floor = floor, Owner = slot,
+                            Born = now, FuseUntil = now + ShowdownTuning.CoffeeSpillDurationTicks, Position = s1, Target = s1 });
+                        AddProp(new ChaosProp { Kind = ChaosPropKind.CoffeeSpill, Floor = floor, Owner = slot,
+                            Born = now, FuseUntil = now + ShowdownTuning.CoffeeSpillDurationTicks, Position = s2, Target = s2 });
+                        kits[slot].Item = Supply.CoffeeSpill;
+                        kits[slot].SlipUntil = now + 130;
+                        ApplyPlayerImpulse(slot, fwd * 7.5, 16);
+                        Tell(slot, Bulletin.Slipped);
+                        break;
+                    }
+                    default: // 🚨 AIRDROP LOOT + BOSS WAKEUP AMBUSH!
+                    {
+                        var spot = GroundMotion.Slide(pPos, fwd * 2.2, 0.45, map);
+                        AddProp(new ChaosProp { Kind = ChaosPropKind.DeliveryCrate, Floor = floor, Owner = slot,
+                            Born = now, FuseUntil = now + 640, Position = spot, Target = spot });
+                        if (rooms[floor].Boss.Alive)
+                            rooms[floor].Boss.Wakes = Math.Min(rooms[floor].Boss.Wakes, now);
+                        AwardCoins(slot, 0, 75);
+                        Tell(slot, Bulletin.CrateLoot);
+                        break;
+                    }
+                }
+                RecordShopPurchase(slot);
+                return;
+            }
 
             if (rerollPressed)
             {
@@ -456,6 +529,13 @@ namespace OffDuty.Play
                     bool fromSlide = lastSlideTick[rIdx] > 0 && next.Tick - lastSlideTick[rIdx] <= 350;
                     int slideOwner = lastSlideSlot[rIdx];
                     AwardFloorCoins(floor, slideOwner, ShowdownTuning.CoinDelivery, 50);
+                    if (campaignStage > 0)
+                    {
+                        if (rIdx == 0) AwardFloorCoins(floor, slideOwner, 150, 80);       // Hot-Potato Overtime Bomb bonus!
+                        else if (rIdx == 1) AwardFloorCoins(floor, slideOwner, 200, 100); // Golden VIP Slacker jackpot!
+                    }
+                    for (int pi = 0; pi < people.Length; ++pi)
+                        if (On(pi, floor) && perks[pi] == 3) AwardCoins(pi, 25, 15);      // Stealth Slacker perk bonus
                     if (fromSlide && ValidPlayer(slideOwner))
                         AwardCoins(slideOwner, ShowdownTuning.CoinSlideBonus, 30);
                     lastSlideTick[rIdx] = 0;

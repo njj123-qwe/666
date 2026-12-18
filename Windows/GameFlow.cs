@@ -84,6 +84,12 @@ namespace OffDuty.Desktop
         public bool OnboardHitBoss {get;private set;}
         public bool OnboardBoughtMod {get;private set;}
         public bool OnboardBossDown {get;private set;}
+        public int RunBlasts {get;private set;}
+        public int RunSlips {get;private set;}
+        public int RunBossHits {get;private set;}
+        public int RunBurnouts {get;private set;}
+        public int RunGachaSpins {get;private set;}
+        private int lastBlastSeenTick, lastSlipSeenTick, lastBossHitSeenTick, lastBurnoutSeenTick;
         public static string SpeedrunGrade(int ticks)
         {
             if(ticks<=0) return "B";
@@ -204,7 +210,11 @@ namespace OffDuty.Desktop
         private void Open()
         {
             Session.Open();
-            if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+            if(Session.Simulation!=null)
+            {
+                Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+                if(profile.Career.EquippedPerk>0) Session.Simulation.ApplyPerk(0,profile.Career.EquippedPerk);
+            }
             Begin(Session.Simulation.Current.RoundId);
             Present(null);
         }
@@ -225,6 +235,8 @@ namespace OffDuty.Desktop
             RoundHighlight=HighlightKind.None;
             FinalAward=default(RoundAward);
             OnboardGrabbed=OnboardHitBoss=OnboardBoughtMod=OnboardBossDown=false;
+            RunBlasts=RunSlips=RunBossHits=RunBurnouts=RunGachaSpins=0;
+            lastBlastSeenTick=lastSlipSeenTick=lastBossHitSeenTick=lastBurnoutSeenTick=0;
             FloorSince=0;
             prompt="";
             promptTick=0;
@@ -439,8 +451,21 @@ namespace OffDuty.Desktop
                 {
                     var rm=fx.Showdown.Floor(p.Floor);
                     if(rm.Boss.HitAt>0 || (rm.Boss.Maximum>0 && rm.Boss.Health<rm.Boss.Maximum)) OnboardHitBoss=true;
+                    if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; }
                     if(rm.Boss.Maximum>0 && !rm.Boss.Alive) OnboardBossDown=true;
                 }
+                if(kit.Slipping(state.Tick) && state.Tick-lastSlipSeenTick>60) { lastSlipSeenTick=state.Tick; ++RunSlips; }
+                if(kit.Downed(state.Tick) && state.Tick-lastBurnoutSeenTick>120) { lastBurnoutSeenTick=state.Tick; ++RunBurnouts; }
+                for(int pi=0;pi<fx.Showdown.PropCount;++pi)
+                {
+                    var pr=fx.Showdown.Prop(pi);
+                    if(pr.Kind==ChaosPropKind.BlastWave && pr.Born>lastBlastSeenTick)
+                    {
+                        lastBlastSeenTick=pr.Born;
+                        ++RunBlasts;
+                    }
+                }
+                if(commands[0].GachaPressed) ++RunGachaSpins;
                 if(fx.Showdown.Highlight!=HighlightKind.None)
                 {
                     RoundHighlight=fx.Showdown.Highlight;
@@ -668,7 +693,11 @@ namespace OffDuty.Desktop
                 if(stage<=1) { CampaignCarry=null; CampaignRunTicks=0; }
                 PendingCampaignStage=0;
                 Session.StartCampaign(stage,1,stage>1?CampaignCarry:null);
-                if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+                if(Session.Simulation!=null)
+                {
+                    Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+                    if(profile.Career.EquippedPerk>0) Session.Simulation.ApplyPerk(0,profile.Career.EquippedPerk);
+                }
                 Begin(Session.Simulation.Current.RoundId);
                 Present(null);
                 return;
@@ -797,7 +826,11 @@ namespace OffDuty.Desktop
                         SaveFailed=false;
                         Session.ReturnToLobby();
                         Session.StartCampaign(nextStage,1,nextStage>1?carry:null);
-                        if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+                        if(Session.Simulation!=null)
+                        {
+                            Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
+                            if(profile.Career.EquippedPerk>0) Session.Simulation.ApplyPerk(0,profile.Career.EquippedPerk);
+                        }
                         Begin(Session.Simulation.Current.RoundId);
                         Present(null);
                     }
@@ -1023,6 +1056,20 @@ namespace OffDuty.Desktop
                 {
                     WardrobeNotice=Loc.T("Need "+CareerBook.CartSkins[index].Cost+" coins for "+Loc.CartSkinName(index),
                         "摸鱼币不足，解锁“"+Loc.CartSkinName(index)+"”需要 "+CareerBook.CartSkins[index].Cost+" 币");
+                    Mixer.Select(false);
+                }
+            }
+            else if(kind==6)
+            {
+                if(profile.Career.BuyOrEquipPerk(index))
+                {
+                    WardrobeNotice=Loc.T("Equipped Workplace Perk · "+Loc.PerkName(index),"已装备职场天赋 · "+Loc.PerkName(index));
+                    Mixer.Select(true);
+                }
+                else
+                {
+                    WardrobeNotice=Loc.T("Need "+CareerBook.Perks[index].Cost+" coins for "+Loc.PerkName(index),
+                        "摸鱼币不足，解锁“"+Loc.PerkName(index)+"”需要 "+CareerBook.Perks[index].Cost+" 币");
                     Mixer.Select(false);
                 }
             }

@@ -516,6 +516,8 @@ namespace OffDuty.Play
                 {
                     AwardCoins(bomb.Owner, 20, 35);
                 }
+                if (perks[bomb.Owner] == 1 && hits > 0)
+                    AwardCoins(bomb.Owner, 35, 25); // Demolitionist perk bonus!
             }
         }
 

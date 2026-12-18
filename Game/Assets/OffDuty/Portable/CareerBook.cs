@@ -62,6 +62,20 @@ namespace OffDuty.Play
         }
     }
 
+    public struct PerkItem
+    {
+        public readonly string Name, Desc;
+        public readonly int Cost, Accent;
+
+        public PerkItem(string name, string desc, int cost, int accent)
+        {
+            Name = name;
+            Desc = desc;
+            Cost = cost;
+            Accent = accent;
+        }
+    }
+
     // Durable out-of-round progression (lifetime coins, glove skins, bonus titles,
     // 9-floor exploration and combo discovery). Stored separately from StampBook
     // so existing 30-stamp albums remain 100% compatible.
@@ -97,6 +111,13 @@ namespace OffDuty.Play
             new CartSkinItem("董事长黄金座驾", 440, 0xd97706, 0xfff08a, 0xffc83b),
             new CartSkinItem("赛博架构黑客车", 340, 0x0f172a, 0x22d3ee, 0x38bdf8)
         };
+        public static readonly PerkItem[] Perks = {
+            new PerkItem("准点打卡员", "标准出勤配置 · 无额外被动", 0, 0x64748b),
+            new PerkItem("爆破实习生", "开局自带微波炉 · 爆破 +35 币", 150, 0xff5a2c),
+            new PerkItem("甩锅战神", "开局 +40 币 · 受击反震眩晕加速", 250, 0xa855f7),
+            new PerkItem("摸鱼大师", "开局带咖啡渍 · 每次送达 +25 币", 350, 0x10b981),
+            new PerkItem("资本家之友", "开局 +120 币 · 全局金币 +25%", 500, 0xf59e0b)
+        };
 
         private readonly PlayerFiles files;
         public int LifetimeCoins { get; private set; }
@@ -113,6 +134,8 @@ namespace OffDuty.Play
         public int EquippedHeadgear { get; private set; }
         public int UnlockedCartMask { get; private set; }
         public int EquippedCart { get; private set; }
+        public int UnlockedPerksMask { get; private set; }
+        public int EquippedPerk { get; private set; }
         public int VisitedFloorsMask { get; private set; }
         public int DiscoveredModsMask { get; private set; }
         public int CampaignClearedMask { get; private set; }
@@ -136,6 +159,8 @@ namespace OffDuty.Play
             EquippedHeadgear = 0;
             UnlockedCartMask = 1;
             EquippedCart = 0;
+            UnlockedPerksMask = 1;
+            EquippedPerk = 0;
             VisitedFloorsMask = 0;
             DiscoveredModsMask = 0;
             CampaignClearedMask = 0;
@@ -269,6 +294,21 @@ namespace OffDuty.Play
             return Save();
         }
 
+        public bool BuyOrEquipPerk(int index)
+        {
+            if (index < 0 || index >= Perks.Length) return false;
+            int bit = 1 << index;
+            if ((UnlockedPerksMask & bit) == 0)
+            {
+                int cost = Perks[index].Cost;
+                if (AvailableCoins < cost) return false;
+                SpentCoins += cost;
+                UnlockedPerksMask |= bit;
+            }
+            EquippedPerk = index;
+            return Save();
+        }
+
         private void Load()
         {
             FileRead status;
@@ -302,27 +342,28 @@ namespace OffDuty.Play
         private string Encode()
         {
             string body = string.Format(CultureInfo.InvariantCulture,
-                "career3|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}|{10}|{11}|{12}|{13}|{14}|{15}",
+                "career4|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}|{9}|{10}|{11}|{12}|{13}|{14}|{15}|{16}|{17}",
                 LifetimeCoins, SpentCoins, TotalDelivered, TotalApprovals, TotalDirectors,
                 UnlockedSkinsMask, EquippedSkin, UnlockedTitlesMask, EquippedTitle,
                 VisitedFloorsMask, DiscoveredModsMask, CampaignClearedMask,
-                UnlockedHeadgearMask, EquippedHeadgear, UnlockedCartMask, EquippedCart);
+                UnlockedHeadgearMask, EquippedHeadgear, UnlockedCartMask, EquippedCart,
+                UnlockedPerksMask, EquippedPerk);
             return body + "|" + Hash(body) + "\n";
         }
 
         private static bool IsValid(string text)
         {
-            int a, b, c, d, e, f, g, h, i, j, k, m, hm, eh, cm, ec;
+            int a, b, c, d, e, f, g, h, i, j, k, m, hm, eh, cm, ec, pm, ep;
             return Parse(text, out a, out b, out c, out d, out e, out f, out g, out h, out i, out j, out k, out m,
-                out hm, out eh, out cm, out ec);
+                out hm, out eh, out cm, out ec, out pm, out ep);
         }
 
         private bool TryDecode(string text)
         {
-            int life, spent, del, app, dir, skins, eqSkin, titles, eqTitle, floors, mods, camp, headMask, eqHead, cartMask, eqCart;
+            int life, spent, del, app, dir, skins, eqSkin, titles, eqTitle, floors, mods, camp, headMask, eqHead, cartMask, eqCart, perkMask, eqPerk;
             if (!Parse(text, out life, out spent, out del, out app, out dir,
                 out skins, out eqSkin, out titles, out eqTitle, out floors, out mods, out camp,
-                out headMask, out eqHead, out cartMask, out eqCart)) return false;
+                out headMask, out eqHead, out cartMask, out eqCart, out perkMask, out eqPerk)) return false;
             LifetimeCoins = life;
             SpentCoins = spent;
             TotalDelivered = del;
@@ -339,24 +380,27 @@ namespace OffDuty.Play
             EquippedHeadgear = eqHead;
             UnlockedCartMask = cartMask | 1;
             EquippedCart = eqCart;
+            UnlockedPerksMask = perkMask | 1;
+            EquippedPerk = eqPerk;
             return true;
         }
 
         private static bool Parse(string text, out int life, out int spent, out int del, out int app, out int dir,
             out int skins, out int eqSkin, out int titles, out int eqTitle, out int floors, out int mods, out int camp,
-            out int headMask, out int eqHead, out int cartMask, out int eqCart)
+            out int headMask, out int eqHead, out int cartMask, out int eqCart, out int perkMask, out int eqPerk)
         {
             life = spent = del = app = dir = skins = eqSkin = titles = eqTitle = floors = mods = camp = 0;
-            headMask = cartMask = 1;
-            eqHead = eqCart = 0;
+            headMask = cartMask = perkMask = 1;
+            eqHead = eqCart = eqPerk = 0;
             if (string.IsNullOrEmpty(text)) return false;
             string trimmed = text.Trim();
             string[] parts = trimmed.Split('|');
             bool v1 = parts.Length == 13 && parts[0] == "career1" && parts[12].Length == 64;
             bool v2 = parts.Length == 14 && parts[0] == "career2" && parts[13].Length == 64;
             bool v3 = parts.Length == 18 && parts[0] == "career3" && parts[17].Length == 64;
-            if (!v1 && !v2 && !v3) return false;
-            int hashIdx = v3 ? 17 : v2 ? 13 : 12;
+            bool v4 = parts.Length == 20 && parts[0] == "career4" && parts[19].Length == 64;
+            if (!v1 && !v2 && !v3 && !v4) return false;
+            int hashIdx = v4 ? 19 : v3 ? 17 : v2 ? 13 : 12;
             string body = string.Join("|", parts, 0, hashIdx);
             if (!string.Equals(Hash(body), parts[hashIdx], StringComparison.Ordinal)) return false;
             var inv = CultureInfo.InvariantCulture;
@@ -372,14 +416,20 @@ namespace OffDuty.Play
                 !int.TryParse(parts[10], NumberStyles.Integer, inv, out floors) || floors < 0 ||
                 !int.TryParse(parts[11], NumberStyles.Integer, inv, out mods) || mods < 0)
                 return false;
-            if ((v2 || v3) && (!int.TryParse(parts[12], NumberStyles.Integer, inv, out camp) || camp < 0))
+            if ((v2 || v3 || v4) && (!int.TryParse(parts[12], NumberStyles.Integer, inv, out camp) || camp < 0))
                 return false;
-            if (v3)
+            if (v3 || v4)
             {
                 if (!int.TryParse(parts[13], NumberStyles.Integer, inv, out headMask) || headMask < 0 ||
                     !int.TryParse(parts[14], NumberStyles.Integer, inv, out eqHead) || eqHead < 0 || eqHead >= Headgears.Length ||
                     !int.TryParse(parts[15], NumberStyles.Integer, inv, out cartMask) || cartMask < 0 ||
                     !int.TryParse(parts[16], NumberStyles.Integer, inv, out eqCart) || eqCart < 0 || eqCart >= CartSkins.Length)
+                    return false;
+            }
+            if (v4)
+            {
+                if (!int.TryParse(parts[17], NumberStyles.Integer, inv, out perkMask) || perkMask < 0 ||
+                    !int.TryParse(parts[18], NumberStyles.Integer, inv, out eqPerk) || eqPerk < 0 || eqPerk >= Perks.Length)
                     return false;
             }
             return true;

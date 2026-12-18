@@ -20,7 +20,7 @@ namespace OffDuty.Play
         private readonly bool[] blocked;
         private readonly LiftRide[] rides;
         private readonly bool[] travelling;
-        private readonly bool[] lastSlide, lastToss, lastReroll, lastDrop;
+        private readonly bool[] lastSlide, lastToss, lastReroll, lastDrop, lastGacha;
         private readonly KitKeys[] lastKit;
         private readonly ShowdownPlay showdown;
         private readonly int[] floors;
@@ -37,6 +37,12 @@ namespace OffDuty.Play
         {
             if (showdown == null || carry == null) return;
             showdown.ApplyLoadout(carry);
+            Effects = new OfficeEffects(Current, Effects.Gear, Cart, riders, null, Effects.Tower, null, showdown.Frame());
+        }
+        public void ApplyPerk(int slot, int perkIndex)
+        {
+            if (showdown == null || perkIndex <= 0) return;
+            showdown.ApplyPerk(slot, perkIndex);
             Effects = new OfficeEffects(Current, Effects.Gear, Cart, riders, null, Effects.Tower, null, showdown.Frame());
         }
         internal void GiveSupply(int slot, Supply item) { if (showdown != null) showdown.GiveSupply(slot, item); }
@@ -90,6 +96,7 @@ namespace OffDuty.Play
             lastToss = new bool[people.Length];
             lastReroll = new bool[people.Length];
             lastDrop = new bool[people.Length];
+            lastGacha = new bool[people.Length];
             lastKit = new KitKeys[people.Length];
             var offsets = new[] { new PlanPoint(), new PlanPoint(-.75, 0),
                                   new PlanPoint(.75, 0), new PlanPoint(0, .75) };
@@ -356,6 +363,7 @@ namespace OffDuty.Play
                 if (commands[slot].BeforeCut.Known) lastToss[slot] = commands[slot].BeforeCut.Toss;
                 if (commands[slot].BeforeCut.Known) lastReroll[slot] = commands[slot].BeforeCut.Reroll;
                 if (commands[slot].BeforeCut.Known) lastDrop[slot] = commands[slot].BeforeCut.Drop;
+                if (commands[slot].BeforeCut.Known) lastGacha[slot] = commands[slot].BeforeCut.Gacha;
                 if (commands[slot].BeforeCut.Known) lastKit[slot] = commands[slot].BeforeCut.Kit;
                 var buttons = commands[slot].Kit;
                 commands[slot].Kit &= ~lastKit[slot];
@@ -372,6 +380,9 @@ namespace OffDuty.Play
                 bool dropped = commands[slot].DropPressed;
                 commands[slot].DropPressed = dropped && !lastDrop[slot];
                 lastDrop[slot] = dropped;
+                bool gacha = commands[slot].GachaPressed;
+                commands[slot].GachaPressed = gacha && !lastGacha[slot];
+                lastGacha[slot] = gacha;
             }
         }
     }
