@@ -314,18 +314,19 @@ namespace OffDuty.Desktop.Tests
                 ToggleOverlays = true,
                 BorderlessFullscreen = true,
                 VSync = false,
+                Language = UiLang.Zh,
                 MsaaSamples = 4
             };
             Check.That(ClientSettings.Save(dir, saved), "ClientSettings.Save failed");
             var loaded = ClientSettings.Load(dir);
             Check.That(loaded.InvertY && loaded.ToggleOverlays && loaded.BorderlessFullscreen &&
-                !loaded.VSync && loaded.MsaaSamples == 4, "ClientSettings round-trip mismatch");
+                !loaded.VSync && loaded.Language == UiLang.Zh && loaded.MsaaSamples == 4, "ClientSettings round-trip mismatch");
 
-            // Corrupt file falls back cleanly to safe defaults.
+            // Corrupt file falls back cleanly to safe defaults (English default).
             File.WriteAllText(Path.Combine(dir, "client-v1.txt"), "corrupt-garbage");
             var fallback = ClientSettings.Load(dir);
             Check.That(!fallback.InvertY && !fallback.ToggleOverlays && !fallback.BorderlessFullscreen &&
-                fallback.VSync && fallback.MsaaSamples == 2, "Corrupt ClientSettings did not fall back to defaults");
+                fallback.VSync && fallback.Language == UiLang.En && fallback.MsaaSamples == 2, "Corrupt ClientSettings did not fall back to defaults");
 
             using (var game = TowerKeysCase.Make(assets, 19, dir))
             {
@@ -372,11 +373,12 @@ namespace OffDuty.Desktop.Tests
                 Check.That(!game.GrabbedCoworkerInSession, "GrabbedCoworkerInSession true before first grab");
                 Check.That(game.Subtitles.CopyActive(trip.State.Tick, buf) == 0, "Subtitles non-empty on frame 0");
 
-                // Fire weapon -> weapon sound subtitle appears.
+                // Fire weapon -> weapon sound subtitle appears (English default).
                 C1Case.Press(game, Keys.RButton);
                 trip.Wait(2);
                 n = game.Subtitles.CopyActive(trip.State.Tick, buf);
-                Check.That(n >= 1 && buf[n - 1].Text.Contains("纸团"), "Weapon fire did not push subtitle");
+                Check.That(n >= 1 && (buf[n - 1].Text.Contains("Paper") || buf[n - 1].Text.Contains("纸团")),
+                    "Weapon fire did not push subtitle: " + (n > 0 ? buf[n - 1].Text : ""));
 
                 // Grab coworker -> GrabbedCoworkerInSession flips true.
                 trip.Collect(0);
@@ -389,7 +391,8 @@ namespace OffDuty.Desktop.Tests
                 C1Case.Press(game, Keys.F);
                 trip.Wait(2);
                 n = game.Subtitles.CopyActive(trip.State.Tick, buf);
-                Check.That(n >= 1 && buf[n - 1].Text.Contains("电梯"), "Lift departure did not push subtitle");
+                Check.That(n >= 1 && (buf[n - 1].Text.Contains("Lift") || buf[n - 1].Text.Contains("电梯")),
+                    "Lift departure did not push subtitle: " + (n > 0 ? buf[n - 1].Text : ""));
 
                 // Disabling Subtitles clears queue immediately.
                 game.Settings.Subtitles = false;

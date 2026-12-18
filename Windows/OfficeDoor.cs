@@ -7,14 +7,16 @@ namespace OffDuty.Desktop
     public sealed partial class OfficeScene
     {
         private Canvas3D.DrawList entrance;
-        private Canvas3D.Texture floorSign, officeSign, hiddenFloor, towerSign;
+        private Canvas3D.Texture floorSign, officeSignEn, officeSignZh, hiddenFloor, towerSignEn, towerSignZh;
         internal void BuildDoor()
         {
             entrance=Bake(BuildEntrance);
             floorSign=Own(g.MakeLabel("16",122,true));
-            officeSign=Own(g.MakeLabel("摸鱼部",61,true));
+            officeSignEn=Own(g.MakeLabel("FLOOR 16",54,true));
+            officeSignZh=Own(g.MakeLabel("摸鱼部",61,true));
             hiddenFloor=Own(g.MakeLabel("??",122,true));
-            towerSign=Own(g.MakeLabel("下班梯",61,true));
+            towerSignEn=Own(g.MakeLabel("EXIT LIFT",54,true));
+            towerSignZh=Own(g.MakeLabel("下班梯",61,true));
         }
 
         private static void BuildEntrance(OfficeMesh m)
@@ -137,8 +139,9 @@ namespace OffDuty.Desktop
             g.Push();
             g.Move(.947,0,-3.35);
             g.RotateY(-.14);
-            g.Image(tower?towerSign:officeSign,new V3(-.257,2.637,.241),new V3(.257,2.637,.241),
-                new V3(.257,2.396,.241),new V3(-.257,2.396,.241),0xffedbc);
+            var sign = tower ? (Loc.IsEn ? towerSignEn : towerSignZh) : (Loc.IsEn ? officeSignEn : officeSignZh);
+            g.Image(sign,new V3(-.32,2.63,.241),new V3(.32,2.63,.241),
+                new V3(.32,2.405,.241),new V3(-.32,2.405,.241),0xffedbc);
             g.Image(tower?hiddenFloor:floorSign,new V3(1.216,1.88,.085),new V3(1.551,1.88,.085),
                 new V3(1.551,1.495,.085),new V3(1.216,1.495,.085),0xffe0a1);
             double beat=.65+.35*Math.Cos(time*2.15);

@@ -12,139 +12,156 @@ namespace OffDuty.Desktop
             double topY = tall ? 66 : 110;
             double sheetH = tall ? 566 : 493;
             PaperSheet(280, topY, 720, sheetH, Ink);
-            Symbol("team", 346, topY + 57, 40, Gold);
-            string title = flow.Page == GamePage.Host ? "建个房间" :
-                flow.Page == GamePage.Join ? "加入房间" : flow.Page == GamePage.Connecting ? "正在连接" : "一起玩";
-            Type(title, 386, topY + 56, 33, White, 0);
-            Type(flow.Tower?"四层随机局  /  1–4 人":"局域网  /  1–4 人", 952, topY + 58, 20, Green, 1);
-            string note = "Esc 返回";
+            Symbol("team", 344, topY + 52, 36, Gold);
+            string title = flow.Page == GamePage.Host ? Loc.T("HOST ROOM", "创建房间") :
+                flow.Page == GamePage.Join ? Loc.T("JOIN ROOM", "加入房间") :
+                flow.Page == GamePage.Connecting ? Loc.T("CONNECTING...", "正在连接") : Loc.T("CO-OP MULTIPLAYER", "一起玩");
+            Type(title, 382, topY + 52, 28, White, 0, limit: 350);
+            Type(flow.Tower ? Loc.T("4-Floor Co-op · 1–4P", "四层随机局 · 1–4 人") : Loc.T("LAN · 1–4P", "局域网 · 1–4 人"),
+                956, topY + 52, 17, Green, 1);
+            string note = Loc.T("Esc Back", "Esc 返回");
             if (flow.Page == GamePage.Lan)
             {
-                Type("局域网或跨网直连，和朋友一起捞同事下班", 640, 253, 22, Ink);
-                Button(0, "创建房间", "badge");
-                Button(1, "加入房间", "team");
-                Button(2, "回门外", "back");
+                Type(Loc.T("Team up over LAN or Direct Connect to rescue coworkers!", "局域网或跨网直连，和朋友一起捞同事下班"),
+                    640, 248, 19, Ink, bold: false);
+                Button(0, Loc.T("HOST ROOM", "创建房间"), "badge");
+                Button(1, Loc.T("JOIN ROOM", "加入房间"), "team");
+                Button(2, Loc.T("MAIN MENU", "回门外"), "back");
             }
             else if (flow.Page == GamePage.Host)
             {
-                Type("选择本机网络地址 · 可选房间口令与跨网直连", 640, 190, 20, Ink);
+                Type(Loc.T("Choose network adapter · Optional passcode & Cross-Net", "选择本机网络地址 · 可选房间口令与跨网直连"),
+                    640, 188, 17, Ink, bold: false);
                 Box(340, 212, 600, 56, Ink, 14);
-                Type(flow.LocalAddress == null ? "未找到局域网地址" : flow.LocalAddress.ToString(), 640, 240, 27, Green);
+                Type(flow.LocalAddress == null ? Loc.T("No LAN address found", "未找到局域网地址") : flow.LocalAddress.ToString(),
+                    640, 240, 25, Green);
 
                 var passRect = MenuLayout.HostPasscodeRect();
                 bool editPass = flow.HostPasscodeFocused;
                 Box(passRect.X - 3, passRect.Y - 3, passRect.Width + 6, passRect.Height + 6, editPass ? Gold : 0xceb689, 13);
                 Box(passRect.X, passRect.Y, passRect.Width, passRect.Height, Deep, 11);
-                string passText = flow.HostPasscode.Length == 0 ? "可选口令（点此输入或留空）" : "口令  #" + flow.HostPasscode;
-                Type(passText, passRect.X + 16, passRect.Y + 23, 18, flow.HostPasscode.Length == 0 ? 0x92abaa : Gold, 0, limit: passRect.Width - 28);
+                string passText = flow.HostPasscode.Length == 0
+                    ? Loc.T("Optional passcode (click or leave empty)", "可选口令（点此输入或留空）")
+                    : Loc.T("Code  #", "口令  #") + flow.HostPasscode;
+                Type(passText, passRect.X + 16, passRect.Y + 23, 16, flow.HostPasscode.Length == 0 ? 0x92abaa : Gold, 0, limit: passRect.Width - 28);
                 if (editPass && (flow.Settings.ReducedMotion || time % 1 < .64))
                 {
-                    double cx = passRect.X + 18 + (flow.HostPasscode.Length > 0 ? Width(passText, 18) : 0);
+                    double cx = passRect.X + 18 + (flow.HostPasscode.Length > 0 ? Width(passText, 16) : 0);
                     Box(Math.Min(passRect.Right - 10, cx), passRect.Y + 11, 2.5, 24, Gold);
                 }
 
                 var genRect = MenuLayout.HostGenerateRect();
                 Box(genRect.X, genRect.Y, genRect.Width, genRect.Height, 0x1a5e63, 11);
-                Type("生成口令", genRect.X + genRect.Width * .5, genRect.Y + 23, 17, White);
+                Type(Loc.T("Generate", "生成口令"), genRect.X + genRect.Width * .5, genRect.Y + 23, 15, White);
 
                 var clrRect = MenuLayout.HostClearRect();
                 Box(clrRect.X, clrRect.Y, clrRect.Width, clrRect.Height, 0x5c4743, 11);
-                Type("清空口令", clrRect.X + clrRect.Width * .5, clrRect.Y + 23, 16, Paper);
+                Type(Loc.T("Clear", "清空"), clrRect.X + clrRect.Width * .5, clrRect.Y + 23, 15, Paper);
 
                 var pubRect = MenuLayout.HostPublicRect();
                 bool pub = flow.AllowPublicHost;
                 Box(pubRect.X, pubRect.Y, pubRect.Width, pubRect.Height, pub ? 0x4f341b : 0x17444b, 11);
-                Type("联机范围：", pubRect.X + 18, pubRect.Y + 23, 17, Paper, 0);
-                Type(pub ? "允许跨网直连（穿透/公网）" : "仅局域网（默认）", pubRect.X + 112, pubRect.Y + 23, 17, pub ? Gold : Green, 0, limit: 380);
+                Type(Loc.T("Scope:", "范围："), pubRect.X + 18, pubRect.Y + 23, 16, Paper, 0);
+                Type(pub ? Loc.T("Cross-Net Direct (Public / VPN)", "允许跨网直连（公网/穿透）") : Loc.T("LAN Only (Default)", "仅局域网（默认）"),
+                    pubRect.X + 86, pubRect.Y + 23, 16, pub ? Gold : Green, 0, limit: 400);
                 Box(pubRect.Right - 72, pubRect.Y + 10, 54, 26, pub ? 0xd98a1e : 0x10867c, 13);
                 Disk(pubRect.Right - 59 + (pub ? 28 : 0), pubRect.Y + 23, 9, White);
 
-                Button(0, "创建房间", "play");
-                Button(1, "切换地址", "repeat");
-                Button(2, "仅限本机", "badge");
-                Button(3, "返回", "back");
-                note = "建房后，把邀请码（地址:端口 或 #口令）发给朋友";
+                Button(0, Loc.T("CREATE ROOM", "创建房间"), "play");
+                Button(1, Loc.T("SWITCH IP", "切换地址"), "repeat");
+                Button(2, Loc.T("LOCALHOST", "仅限本机"), "badge");
+                Button(3, Loc.T("BACK", "返回"), "back");
+                note = Loc.T("Share the Invite Code (IP:PORT or IP:PORT#CODE) with friends", "建房后，把邀请码发给朋友即可加入");
             }
             else if (flow.Page == GamePage.Join)
             {
-                Type("输入房主邀请码（IP:端口 或 IP:端口#口令）", 640, 224, 21, Ink);
+                Type(Loc.T("Enter Host Invite (IP:PORT or IP:PORT#CODE)", "输入房主邀请码（IP:端口 或 IP:端口#口令）"), 640, 222, 18, Ink);
                 var field = layout.Item(0);
                 bool focus = flow.Selection == 0;
                 Box(field.X - 5, field.Y - 5, field.Width + 10, field.Height + 10, focus ? Gold : 0xceb689, 18);
                 Box(field.X, field.Y, field.Width, field.Height, Deep, 14);
-                string display = flow.Address.Length == 0 ? "例如 192.168.1.20:51234#A4K9" : flow.Address;
-                Type(display, 363, field.Y + 34, 26, flow.Address.Length == 0 ? 0x92abaa : Green, 0, limit: field.Width - 40);
+                string display = flow.Address.Length == 0 ? Loc.T("e.g. 192.168.1.20:51234#A4K9", "例如 192.168.1.20:51234#A4K9") : flow.Address;
+                Type(display, 363, field.Y + 34, 24, flow.Address.Length == 0 ? 0x92abaa : Green, 0, limit: field.Width - 40);
                 if (focus && (flow.Settings.ReducedMotion || time % 1 < .64))
-                    Box(Math.Min(field.Right - 14, 365 + (flow.Address.Length > 0 ? Width(display, 26) : 0)), field.Y + 16, 3, 36, Gold);
-                Type("Ctrl + V 粘贴邀请码  ·  Shift+3 输入 #  ·  Delete 清空  ·  Enter 加入", 640, 358, 16, 0x3c6563);
+                    Box(Math.Min(field.Right - 14, 365 + (flow.Address.Length > 0 ? Width(display, 24) : 0)), field.Y + 16, 3, 36, Gold);
+                Type(Loc.T("Ctrl+V Paste · Shift+3 for # · Delete Clear · Enter Join", "Ctrl+V 粘贴 · Shift+3 输入 # · Delete 清空 · Enter 加入"),
+                    640, 358, 14, 0x3c6563, bold: false);
 
                 var pubRect = MenuLayout.JoinPublicRect();
                 bool pub = flow.AllowPublicJoin;
                 Box(pubRect.X, pubRect.Y, pubRect.Width, pubRect.Height, pub ? 0x4f341b : 0x17444b, 11);
-                Type("跨网直连：", pubRect.X + 18, pubRect.Y + 24, 17, Paper, 0);
-                Type(pub ? "已允许公网/穿透直连（请确认房主可信）" : "仅局域网（默认）· 点击切换跨网", pubRect.X + 112, pubRect.Y + 24, 16, pub ? Gold : Green, 0, limit: 400);
+                Type(Loc.T("Cross-Net:", "跨网直连："), pubRect.X + 18, pubRect.Y + 24, 15, Paper, 0);
+                Type(pub ? Loc.T("Enabled (Only join trusted hosts)", "已允许公网直连（请确认房主可信）")
+                    : Loc.T("LAN Only · Click to allow Cross-Net", "仅局域网 · 点击开启跨网"),
+                    pubRect.X + 114, pubRect.Y + 24, 15, pub ? Gold : Green, 0, limit: 390);
                 Box(pubRect.Right - 72, pubRect.Y + 11, 54, 26, pub ? 0xd98a1e : 0x10867c, 13);
                 Disk(pubRect.Right - 59 + (pub ? 28 : 0), pubRect.Y + 24, 9, White);
 
-                Button(1, "加入房间", "team");
-                Button(2, "返回", "back");
-                note = pub ? "跨网直连已开启，只连接你信任的房主" : "默认只连接局域网房间，跨网需手动开启";
+                Button(1, Loc.T("JOIN", "加入房间"), "team");
+                Button(2, Loc.T("BACK", "返回"), "back");
+                note = pub ? Loc.T("Cross-Net enabled — only connect to trusted hosts", "跨网直连已开启，只连接你信任的房主")
+                    : Loc.T("LAN-only by default — toggle above for direct internet IP", "默认仅局域网，跨网请点击上方开关");
             }
             else
             {
-                Type("正在等房主回应", 640, 282, 24);
-                Type(flow.Address, 640, 345, 26, Teal);
-                Button(0, "取消", "back");
+                Type(Loc.T("Waiting for host response...", "正在等房主回应"), 640, 282, 22);
+                Type(flow.Address, 640, 345, 24, Teal);
+                Button(0, Loc.T("CANCEL", "取消"), "back");
             }
             bool message = flow.Notice.Length > 0;
-            Type(message ? flow.Notice : note, 640, tall ? 604 : 573, 18, message ? 0xa43d2d : 0x446465, limit: 660);
+            Type(message ? flow.Notice : note, 640, tall ? 604 : 573, 15, message ? 0xa43d2d : 0x446465, bold: false, limit: 660);
         }
 
         private void Room()
         {
             var room = flow.Room;
             PaperSheet(280, 57, 720, 597, Ink);
-            Type(flow.Tower?"四层随机局   /   等候开门":"十六楼   /   等候开门", 326, 115, 28, White, 0);
-            Type(room.Count + " / 4 人", 949, 114, 24, Green, 1);
-            Type("邀请码", 337, 197, 20, 0x365856, 0);
+            Type(flow.Tower ? Loc.T("CO-OP LOBBY  /  4 FLOORS", "四层随机局  /  等候开门") : Loc.T("CO-OP LOBBY  /  16F", "十六楼  /  等候开门"),
+                326, 110, 25, White, 0, limit: 480);
+            Type(room.Count + " / 4", 949, 110, 23, Green, 1);
+            Type(Loc.T("Invite", "邀请码"), 337, 197, 17, 0x365856, 0);
             Box(414, 175, 368, 44, Deep, 11);
-            Type(room.InviteString, 598, 197, 22, Gold, limit: 348);
+            Type(room.InviteString, 598, 197, 20, Gold, limit: 348);
             var copyRect = MenuLayout.RoomCopyRect();
             Box(copyRect.X, copyRect.Y, copyRect.Width, copyRect.Height, 0x11786b, 11);
-            Type("复制邀请码", copyRect.X + copyRect.Width * .5, copyRect.Y + 22, 17, White);
-            string scope = IPAddress.IsLoopback(room.Address) ? "仅限本机" :
-                room.AllowPublic ? "跨网直连已开" : "仅局域网";
-            string lockTag = string.IsNullOrEmpty(room.Passcode) ? "免口令" : "口令 #" + room.Passcode;
+            Type(Loc.T("Copy Invite", "复制邀请码"), copyRect.X + copyRect.Width * .5, copyRect.Y + 22, 16, White);
+            string scope = IPAddress.IsLoopback(room.Address) ? Loc.T("Localhost", "仅限本机") :
+                room.AllowPublic ? Loc.T("Cross-Net", "跨网直连") : Loc.T("LAN Only", "仅局域网");
+            string lockTag = string.IsNullOrEmpty(room.Passcode) ? Loc.T("Open", "免口令") : "#" + room.Passcode;
             string hint = scope + "  ·  " + lockTag + "  ·  " +
-                (IPAddress.IsLoopback(room.Address) ? "其他电脑无法加入" :
-                 room.IsHost ? "朋友粘贴上方邀请码即可加入" : "已连接到房主房间");
-            Type(hint, 640, 247, 17, 0x4c6763, limit: 640);
+                (IPAddress.IsLoopback(room.Address) ? Loc.T("Local testing only", "其他电脑无法加入") :
+                 room.IsHost ? Loc.T("Friends paste the invite code to join", "朋友粘贴上方邀请码即可加入")
+                 : Loc.T("Connected to host lobby", "已连接到房主房间"));
+            Type(hint, 640, 246, 15, 0x4c6763, bold: false, limit: 640);
             for (int i = 0; i < 4; ++i)
             {
                 bool joined = room.HasPlayer(i), me = i == room.Slot;
                 bool ready = i == room.Slot ? room.Ready : (room.ReadyMask & (1 << i)) != 0;
                 int x = 337 + i * 155;
                 Box(x, 282, 140, 171, me ? Ink : joined ? 0xd8e9d8 : 0xf3dbb4, 15);
-                Disk(x + 70, 329, 30, joined ? CrewColors[i] : 0xe7c99d);
-                Type((i + 1).ToString(), x + 70, 328, 30, joined ? Ink : 0x8e7358);
-                string who = i == 0 ? "房主" : "队友";
-                Type(!joined ? "空位" : who + (me ? " · 我" : ""), x + 70, 385, 21, me ? White : Ink);
+                Disk(x + 70, 329, 29, joined ? CrewColors[i] : 0xe7c99d);
+                Type((i + 1).ToString(), x + 70, 328, 28, joined ? Ink : 0x8e7358);
+                string who = i == 0 ? Loc.T("Host", "房主") : Loc.T("Crew", "队友");
+                Type(!joined ? Loc.T("Open", "空位") : who + (me ? Loc.T(" (You)", " · 我") : ""),
+                    x + 70, 385, 18, me ? White : Ink, limit: 126);
                 if (joined)
                 {
-                    if (ready) Check(x + 34, 423, .84, me ? Green : 0x146055);
-                    Type(ready ? "已准备" : "准备中", x + (ready ? 80 : 70), 423, 17,
+                    if (ready) Check(x + 30, 423, .78, me ? Green : 0x146055);
+                    Type(ready ? Loc.T("Ready", "已准备") : Loc.T("Waiting", "准备中"), x + (ready ? 78 : 70), 423, 15,
                         me ? (ready ? Green : Gold) : (ready ? 0x146055 : 0x915027));
                 }
             }
             string description = room.IsHost ?
-                room.ReadyToOpen ? "全员准备好了，可以开门" : !room.Ready ? "准备好再开门" : "请等队友准备" :
-                room.WaitingForHost ? "房主还在查看成绩，可以先准备" :
-                room.Ready ? "已准备，等房主开门" : "准备好后，房主就可以开门";
-            Type(flow.Notice.Length > 0 ? flow.Notice : description, 340, 503, 20, Ink, 0, limit: 380);
-            if (room.IsHost) Button(2, room.Ready ? "取消准备" : "准备", room.Ready ? "repeat" : "check");
-            Button(0, room.IsHost ? "开门" : room.Ready ? "取消准备" : "准备",
+                room.ReadyToOpen ? Loc.T("All crew ready — open the doors!", "全员准备好了，可以开门")
+                    : !room.Ready ? Loc.T("Ready up to start", "准备好再开门")
+                    : Loc.T("Waiting for crew to ready up...", "请等队友准备") :
+                room.WaitingForHost ? Loc.T("Host is checking results — you can ready up", "房主还在看成绩，可以先准备") :
+                room.Ready ? Loc.T("Ready! Waiting for Host...", "已准备，等房主开门") : Loc.T("Ready up when set", "准备好后，房主就可以开门");
+            Type(flow.Notice.Length > 0 ? flow.Notice : description, 340, 503, 17, Ink, 0, bold: false, limit: 388);
+            if (room.IsHost) Button(2, room.Ready ? Loc.T("UNREADY", "取消准备") : Loc.T("READY", "准备"), room.Ready ? "repeat" : "check");
+            Button(0, room.IsHost ? Loc.T("START SHIFT", "开门") : room.Ready ? Loc.T("UNREADY", "取消准备") : Loc.T("READY", "准备"),
                 room.IsHost ? "play" : room.Ready ? "repeat" : "check");
-            Button(1, room.IsHost ? "解散房间" : "离开房间", "back");
+            Button(1, room.IsHost ? Loc.T("CLOSE ROOM", "解散房间") : Loc.T("LEAVE", "离开房间"), "back");
         }
     }
 }

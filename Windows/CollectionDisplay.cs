@@ -7,7 +7,6 @@ namespace OffDuty.Desktop
 {
     internal sealed partial class ShiftHud
     {
-        private static readonly string[] Sets={"武器","装备","道具","部门","暗室","挑战"};
         private static readonly int[] Inks={0x186f94,0x68498e,0x9a580a,0x0d7766,0x944c2d,0xaf3e48};
 
         private static Rectangle AlbumTabRect(int tab)
@@ -25,7 +24,6 @@ namespace OffDuty.Desktop
             return new Rectangle(18+(i%3)*390,414+(i/3)*80,376,70);
         }
 
-        // Shared coordinate math with Collection() so mouse clicks always land cleanly.
         internal static bool AlbumHit(int x,int y,int width,int height,int page,out int kind,out int index)
         {
             kind=0; index=-1;
@@ -49,10 +47,9 @@ namespace OffDuty.Desktop
             return false;
         }
 
-        // Six rows keep every clue visible while holding one key. Page 2 opens the
-        // Wardrobe & Career tracker for skins, titles, 9 departments and 4 combos.
         internal void Collection(GameFlow flow)
         {
+            Loc.Sync(flow.Client);
             Begin(Math.Min(G.Width/1248.0,G.Height/704.0));
             Box(0,0,W,H,0x021922,0,.84);
             At(Mid-596,H*.5-329);
@@ -61,8 +58,8 @@ namespace OffDuty.Desktop
             Box(0,0,1192,651,Paper,23);
             Box(0,0,1192,78,Ink,22);
             Box(0,52,1192,26,Ink);
-            Symbol("badge",53,39,45,Gold);
-            Type("下班收藏册",92,37,33,White,0);
+            Symbol("badge",50,39,40,Gold);
+            Type(Loc.T("COLLECTION","下班收藏册"),86,38,28,White,0,limit:205);
             int total=StampBook.Size(flow.AlbumMask);
             var career=flow.Career;
             int avail=career!=null?career.AvailableCoins:0;
@@ -71,8 +68,10 @@ namespace OffDuty.Desktop
                 var r=AlbumTabRect(t);
                 bool on=flow.AlbumPage==t;
                 Box(r.X,r.Y,r.Width,r.Height,on?Gold:0x1b4e57,12);
-                string label=t==0?"[1] 纪念章 ("+total+"/30)":"[2] 工牌衣橱 ("+avail+"币)";
-                Type(label,r.X+r.Width*.5,r.Y+r.Height*.5,18,on?Ink:Paper,limit:r.Width-16);
+                string label=t==0
+                    ?Loc.T("[1] Stamps ("+total+"/30)","[1] 纪念章 ("+total+"/30)")
+                    :Loc.T("[2] Wardrobe ("+avail+")","[2] 工牌衣橱 ("+avail+"币)");
+                Type(label,r.X+r.Width*.5,r.Y+r.Height*.5,16,on?Ink:White,limit:r.Width-16);
             }
             if(flow.AlbumPage==1 && career!=null)
             {
@@ -82,9 +81,10 @@ namespace OffDuty.Desktop
             }
             int level=StampBook.Level(flow.AlbumMask);
             int ink=level>0?OfficeCast.Enamels[level]:Green;
-            Type(StampBook.Grade(level),790,28,20,ink,0);
-            Type(level<5?StampBook.Needed(level)+" 枚解锁新手套徽章":"手套徽章已全部解锁",790,53,15,Paper,0);
-            Type(total+" / "+StampBook.Count,1164,38,29,Gold,1);
+            Type(Loc.StampGrade(level),790,28,19,ink,0);
+            Type(level<5?Loc.T(StampBook.Needed(level)+" stamps for next badge",StampBook.Needed(level)+" 枚解锁新手套徽章")
+                :Loc.T("All glove badges unlocked!","手套徽章已全部解锁"),790,53,14,Paper,0,bold:false);
+            Type(total+" / "+StampBook.Count,1164,38,27,Gold,1);
             bool inRound=flow.Page!=GamePage.Door;
             int hints=0;
             if(flow.Playing || flow.Page==GamePage.Pause)
@@ -107,56 +107,55 @@ namespace OffDuty.Desktop
                 int accent=Inks[group];
                 Box(x,y+3,224,74,0xcfb992,11,.75);
                 Box(x,y,224,74,fresh?0xffdd84:unlocked?0xfffefa:here?0xc2eedb:0xeee2ca,11);
-                double cx=x+30,cy=y+36;
+                double cx=x+28,cy=y+36;
                 if(unlocked)
                 {
                     At(cx,cy,-.19);
-                    Disk(0,0,23,accent);
-                    Arc(0,0,20,1,0,Math.PI*2,White,.94);
-                    Check(0,-6,.83,White);
-                    Type((index+1).ToString("00"),0,9,13,White);
+                    Disk(0,0,21,accent);
+                    Arc(0,0,18,1,0,Math.PI*2,White,.94);
+                    Check(0,-5,.78,White);
+                    Type((index+1).ToString("00"),0,9,12,White);
                     Back();
                 }
                 else if(here)
                 {
-                    GoldStar(cx,cy-7,16);
-                    Type((index+1).ToString("00"),cx,cy+18,14,Ink);
+                    GoldStar(cx,cy-6,15);
+                    Type((index+1).ToString("00"),cx,cy+17,13,Ink);
                 }
                 else
                 {
-                    Arc(cx,cy-5,8,3,Math.PI,Math.PI,0x8c8774);
-                    Box(cx-12,cy-6,24,21,0x8c8774,5);
-                    Type((index+1).ToString("00"),cx,cy+4,13,White);
+                    Arc(cx,cy-5,7,2.8,Math.PI,Math.PI,0x8c8774);
+                    Box(cx-11,cy-6,22,19,0x8c8774,5);
+                    Type((index+1).ToString("00"),cx,cy+4,12,White);
                 }
-                Type(StampBook.Title(i),x+58,y+22,19,unlocked||here?Ink:0x605e55,0,limit:111);
-                Box(x+175,y+10,41,24,accent,7,unlocked?1:.8);
-                Type(Sets[group],x+195,y+22,15,White);
-                Type(unlocked?StampBook.Note(i):StampBook.Clue(i),x+58,y+51,16,unlocked?accent:0x655f53,0,bold:false,limit:158);
+                Type(Loc.StampTitle(i),x+55,y+22,16,unlocked||here?Ink:0x605e55,0,limit:110);
+                Box(x+170,y+10,46,22,accent,6,unlocked?1:.8);
+                Type(Loc.StampSet(group),x+193,y+21,12,White);
+                Type(unlocked?Loc.StampNote(i):Loc.StampClue(i),x+55,y+50,13,unlocked?accent:0x655f53,0,bold:false,limit:161);
             }
             for(int i=0;i<67;++i) Box(21+i*17.2,595,10,2,0xd4b68f);
-            string save=flow.AlbumUnsaved?"收藏暂存本次运行 · 检查本机存储权限":
-                inRound && flow.NewStamps!=0?"金底是本局新章    +"+StampBook.Size(flow.NewStamps)+"    ·    已存到本机":
-                "按 1 / 2 或 ← / → 切至工牌衣橱   ·   纪念章自动保存";
-            Type(save,30,622,18,flow.AlbumUnsaved?0xa73e32:Ink,0);
+            string save=flow.AlbumUnsaved?Loc.T("Temporary this session — check save folder permissions","收藏暂存本次运行 · 检查本机存储权限"):
+                inRound && flow.NewStamps!=0?Loc.T("Gold = new this shift (+"+StampBook.Size(flow.NewStamps)+") · Auto-saved","金底是本局新章  +"+StampBook.Size(flow.NewStamps)+"  ·  已存本机"):
+                Loc.T("[1] / [2] Switch tabs · Stamps save automatically","按 1 / 2 切换页签 · 纪念章自动保存");
+            Type(save,30,622,16,flow.AlbumUnsaved?0xa73e32:Ink,0,bold:false);
             if(hints!=0)
             {
-                GoldStar(559,622,12);
-                Type("本层线索  "+StampBook.Size(hints)+" 枚",585,622,18,0x0d6255,0);
+                GoldStar(564,622,11);
+                Type(Loc.T("On this floor: ","本层线索 ")+StampBook.Size(hints),588,622,16,0x0d6255,0);
             }
             if(flow.Playing || (flow.Room!=null && flow.Page==GamePage.Pause))
-                Type("计时继续",888,622,18,0xa73e32);
-            Type(flow.Client.ToggleOverlays?"再按":"松开",1004,622,19,Ink);
-            Key("B",1053,623,35,27,Ink,White);
-            Type("收起",1104,622,19,Ink);
+                Type(Loc.T("Timer Live","计时继续"),888,622,16,0xa73e32);
+            Type(flow.Client.ToggleOverlays?Loc.T("Press","再按"):Loc.T("Release","松开"),998,622,16,Ink,bold:false);
+            Key("B",1053,623,32,25,Ink,White);
+            Type(Loc.T("Close","收起"),1104,622,16,Ink,bold:false);
             Back();
         }
 
         private void WardrobePage(GameFlow flow,CareerBook career)
         {
-            Type("可用摸鱼币  "+career.AvailableCoins+" 币",1164,29,21,Gold,1);
-            Type("累计赚取  "+career.LifetimeCoins+" 币",1164,54,15,Paper,1);
+            Type(Loc.T("COINS  ","可用摸鱼币  ")+career.AvailableCoins,1164,29,20,Gold,1);
+            Type(Loc.T("Lifetime ","累计赚取 ")+career.LifetimeCoins,1164,53,13,Paper,1,bold:false);
 
-            // Row 1: Career & Exploration Trackers
             double cardW=278, gap=14;
             for(int c=0;c<4;++c)
             {
@@ -164,13 +163,13 @@ namespace OffDuty.Desktop
                 Box(x,95,cardW,72,0xd5bf99,12,.75);
                 Box(x,92,cardW,72,0xfffdf6,12);
             }
-            Type("摸鱼币账户",32,112,15,0x645b4f,0);
-            Type(career.AvailableCoins+" 币可用",32,140,24,0xb86614,0);
-            Type("累计 "+career.LifetimeCoins,282,140,14,0x6d6356,1);
+            Type(Loc.T("COIN BANK","摸鱼币账户"),32,111,13,0x645b4f,0);
+            Type(career.AvailableCoins+Loc.T(" coins"," 币"),32,139,23,0xb86614,0);
+            Type(Loc.T("Total ","累计 ")+career.LifetimeCoins,282,140,13,0x6d6356,1,bold:false);
 
             double x1=18+(cardW+gap);
-            Type("九层部门探索",x1+14,112,15,0x645b4f,0);
-            Type(career.VisitedFloorCount()+" / "+TowerFloor.Numbers.Count+" 层",x1+cardW-14,112,17,0x0d7766,1);
+            Type(Loc.T("DEPARTMENTS","九层部门探索"),x1+14,111,13,0x645b4f,0);
+            Type(career.VisitedFloorCount()+" / "+TowerFloor.Numbers.Count,x1+cardW-14,111,16,0x0d7766,1);
             for(int fi=0;fi<TowerFloor.Numbers.Count;++fi)
             {
                 int num=TowerFloor.Numbers[fi];
@@ -181,85 +180,89 @@ namespace OffDuty.Desktop
             }
 
             double x2=18+2*(cardW+gap);
-            Type("四大改装组合",x2+14,112,15,0x645b4f,0);
-            Type(career.DiscoveredModCount()+" / 4 种",x2+cardW-14,112,17,0x186f94,1);
-            string[] modTags={"定身","弹锅","火箭","喷车"};
+            Type(Loc.T("COMBO MODS","四大改装组合"),x2+14,111,13,0x645b4f,0);
+            Type(career.DiscoveredModCount()+" / 4",x2+cardW-14,111,16,0x186f94,1);
+            ComboMod[] modOrder={ComboMod.StunStapler,ComboMod.RicochetPan,ComboMod.RocketChair,ComboMod.JetCart};
+            int[] modHues={0x1b8fa8,0xc47e11,0xd45b23,0x138c76};
             for(int mi=0;mi<4;++mi)
             {
-                bool found=(career.DiscoveredModsMask&(1<<mi))!=0;
-                double px=x2+14+mi*63;
-                Box(px,129,58,24,found?0x1b6d91:0xe6d9c2,6);
-                Type(modTags[mi],px+29,141,13,found?White:0x8c8172);
+                bool got=(career.DiscoveredModsMask&(1<<mi))!=0;
+                double px=x2+12+mi*64;
+                Box(px,129,59,24,got?modHues[mi]:0xe6d9c2,6);
+                Type(Loc.ModShort(modOrder[mi]),px+29.5,141,11,got?White:0x8c8172);
             }
 
             double x3=18+3*(cardW+gap);
-            Type("累计下班业绩",x3+14,112,15,0x645b4f,0);
-            Type("送达 "+career.TotalDelivered+"  ·  批假 "+career.TotalApprovals,x3+14,136,15,Ink,0,limit:250);
-            Type("击退 KPI 总监 "+career.TotalDirectors+" 次",x3+14,154,14,0x9e3529,0,limit:250);
+            Type(Loc.T("CAREER STATS","累计业绩"),x3+14,111,13,0x645b4f,0);
+            Type(Loc.T("Saved ","送达 ")+career.TotalDelivered+"  ·  "+Loc.T("PTO ","批假 ")+career.TotalApprovals,
+                x3+14,132,14,Ink,0,limit:cardW-24);
+            Type(Loc.T("KPI Directors KO'd: ","击退 KPI 总监 ")+career.TotalDirectors,
+                x3+14,152,13,0x9e3529,0,bold:false,limit:cardW-24);
 
-            // Row 2: 6 Clickable Glove Skins
-            Type("第一人称手套皮肤  ·  点击购买或立即装备（3D 手套实时换色）",22,186,18,Ink,0);
+            // Row 2: 6 First-Person 3D Glove Skins (clean uncluttered cards — no repetitive boilerplate)
+            Type(Loc.T("3D GLOVE SKINS  ·  Click to unlock or equip","第一人称 3D 手套皮肤  ·  点击解锁或实时换色"),
+                20,188,16,Ink,0);
             for(int i=0;i<CareerBook.Skins.Length;++i)
             {
-                var r=SkinCardRect(i);
                 var skin=CareerBook.Skins[i];
+                var r=SkinCardRect(i);
                 bool unlocked=(career.UnlockedSkinsMask&(1<<i))!=0;
                 bool equipped=career.EquippedSkin==i;
                 bool afford=career.AvailableCoins>=skin.Cost;
-                Box(r.X,r.Y+3,r.Width,r.Height,0xcfb992,11,.75);
-                Box(r.X,r.Y,r.Width,r.Height,equipped?0xd6f7ea:unlocked?0xfffefa:0xeee2ca,11);
-                if(equipped) Box(r.X,r.Y,6,r.Height,0x109476,3);
-                // Live 3-color glove & sleeve swatch
-                Box(r.X+14,r.Y+12,50,50,Ink,10);
-                Box(r.X+17,r.Y+15,44,24,skin.Primary,7);
-                Box(r.X+17,r.Y+37,44,10,skin.Secondary,3);
-                Box(r.X+17,r.Y+47,44,12,skin.Cuff,4);
-                Type(skin.Name,r.X+78,r.Y+26,19,Ink,0,limit:174);
-                Type(equipped?"当前 3D 手套已装备":unlocked?"已拥有 · 点击立即切换":"售货机与业绩币解锁",
-                    r.X+78,r.Y+51,14,equipped?0x0d7766:0x665e52,0,bold:false,limit:174);
-                int pillBg=equipped?0x0e876e:unlocked?0x226875:afford?Gold:0xcabca4;
-                int pillFg=equipped||unlocked?White:afford?Ink:0x665e52;
-                string btn=equipped?"已装备":unlocked?"点击装备":skin.Cost+" 币";
-                Box(r.X+r.Width-106,r.Y+20,94,34,pillBg,9);
-                Type(btn,r.X+r.Width-59,r.Y+37,15,pillFg);
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,12,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xd6f7eb:unlocked?0xfffefb:0xeee2ca,12);
+                if(equipped) Box(r.X,r.Y,5,r.Height,0x0e8772,3);
+                Box(r.X+14,r.Y+12,48,50,Ink,10);
+                Box(r.X+17,r.Y+15,42,20,skin.Primary,7);
+                Box(r.X+17,r.Y+35,42,10,skin.Secondary,3);
+                Box(r.X+17,r.Y+45,42,14,skin.Cuff,4);
+                Type(Loc.SkinName(i),r.X+74,r.Y+27,18,Ink,0,limit:184);
+                string sub=equipped?Loc.T("Equipped","当前装备"):unlocked?Loc.T("Unlocked","已解锁"):Loc.T("Locked","未解锁");
+                Type(sub,r.X+74,r.Y+51,13,equipped?0x0d7a66:0x786d5f,0,bold:false,limit:184);
+                int btnBg=equipped?0x11826e:unlocked?0x265b63:afford?Gold:0xd8cbb2;
+                int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
+                string btnText=equipped?Loc.T("ACTIVE","已装备"):unlocked?Loc.T("EQUIP","换上"):skin.Cost.ToString();
+                Box(r.Right-100,r.Y+19,88,36,btnBg,9);
+                Type(btnText,r.Right-56,r.Y+37,15,btnFg,limit:80);
             }
 
-            // Row 3: 6 Clickable Bonus Titles
-            Type("工牌荣誉称号  ·  点击购买或切换佩戴（主菜单与结算单展示）",22,394,18,Ink,0);
+            // Row 3: 6 Bonus Titles
+            Type(Loc.T("BADGE TITLES  ·  Shown on Menu & Results","工牌荣誉称号  ·  主菜单与结算单展示"),
+                20,396,16,Ink,0);
             for(int i=0;i<CareerBook.Titles.Length;++i)
             {
+                var t=CareerBook.Titles[i];
                 var r=TitleCardRect(i);
-                var title=CareerBook.Titles[i];
                 bool unlocked=(career.UnlockedTitlesMask&(1<<i))!=0;
-                bool equipped=career.EquippedTitle==i && unlocked;
-                bool afford=career.AvailableCoins>=title.Cost;
-                Box(r.X,r.Y+3,r.Width,r.Height,0xcfb992,11,.75);
-                Box(r.X,r.Y,r.Width,r.Height,equipped?0xfff0be:unlocked?0xfffefa:0xeee2ca,11);
-                if(equipped) Box(r.X,r.Y,6,r.Height,Gold,3);
-                if(equipped || unlocked) GoldStar(r.X+34,r.Y+35,equipped?15:11);
+                bool equipped=career.EquippedTitle==i;
+                bool afford=career.AvailableCoins>=t.Cost;
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,12,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xfff1bf:unlocked?0xfffefb:0xeee2ca,12);
+                if(equipped) Box(r.X,r.Y,5,r.Height,0xd98a1e,3);
+                if(unlocked) GoldStar(r.X+31,r.Y+35,12);
                 else
                 {
-                    Arc(r.X+34,r.Y+30,7,3,Math.PI,Math.PI,0x8c8774);
-                    Box(r.X+23,r.Y+30,22,19,0x8c8774,5);
+                    Arc(r.X+31,r.Y+30,6.5,2.5,Math.PI,Math.PI,0x8c8774);
+                    Box(r.X+22,r.Y+29,18,16,0x8c8774,4);
                 }
-                Type(title.Name,r.X+64,r.Y+25,19,Ink,0,limit:185);
-                Type(equipped?"佩戴中 · 再点可卸下":unlocked?"已解锁 · 点击佩戴":"业绩币兑换称号",
-                    r.X+64,r.Y+49,14,equipped?0x9a580a:0x665e52,0,bold:false,limit:185);
-                int pillBg=equipped?0xb86614:unlocked?0x226875:afford?Gold:0xcabca4;
-                int pillFg=equipped||unlocked?White:afford?Ink:0x665e52;
-                string btn=equipped?"已佩戴":unlocked?"点击佩戴":title.Cost+" 币";
-                Box(r.X+r.Width-106,r.Y+18,94,34,pillBg,9);
-                Type(btn,r.X+r.Width-59,r.Y+35,15,pillFg);
+                Type(Loc.TitleName(i),r.X+56,r.Y+25,18,unlocked?Ink:0x686055,0,limit:196);
+                Type(equipped?Loc.T("Active on badge","正在佩戴"):unlocked?Loc.T("Click to toggle","点击佩戴或卸下"):Loc.T("Career title","荣誉称号"),
+                    r.X+56,r.Y+48,13,equipped?0xa85f10:0x786d5f,0,bold:false,limit:196);
+                int btnBg=equipped?0xc97b12:unlocked?0x265b63:afford?Gold:0xd8cbb2;
+                int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
+                string btnText=equipped?Loc.T("ACTIVE","佩戴中"):unlocked?Loc.T("EQUIP","佩戴"):t.Cost.ToString();
+                Box(r.Right-100,r.Y+17,88,36,btnBg,9);
+                Type(btnText,r.Right-56,r.Y+35,15,btnFg,limit:80);
             }
 
             for(int i=0;i<67;++i) Box(21+i*17.2,595,10,2,0xd4b68f);
-            string foot=!string.IsNullOrEmpty(flow.WardrobeNotice)?flow.WardrobeNotice:
-                career.Unsaved?"衣橱暂存本次运行 · 请检查存储权限":
-                "点击任意皮肤或称号即可购买/装备   ·   按 1 / ← 返回纪念章";
-            Type(foot,30,622,18,!string.IsNullOrEmpty(flow.WardrobeNotice)?0x0d6b5c:Ink,0,limit:920);
-            Type(flow.Client.ToggleOverlays?"再按":"松开",1004,622,19,Ink);
-            Key("B",1053,623,35,27,Ink,White);
-            Type("收起",1104,622,19,Ink);
+            string foot=!string.IsNullOrEmpty(flow.WardrobeNotice)?flow.WardrobeNotice
+                :career.Unsaved?Loc.T("Career save unavailable — check storage permissions","生涯存档暂不可写 · 检查本机存储权限")
+                :Loc.T("Click any skin or title to buy/equip · Press [1] for Stamps","点击任意皮肤或称号即可购买/装备 · 按 1 返回纪念章");
+            Type(foot,30,622,16,!string.IsNullOrEmpty(flow.WardrobeNotice)?0x0e6e5d:career.Unsaved?0xa73e32:Ink,0,bold:false,limit:920);
+            Type(flow.Client.ToggleOverlays?Loc.T("Press","再按"):Loc.T("Release","松开"),998,622,16,Ink,bold:false);
+            Key("B",1053,623,32,25,Ink,White);
+            Type(Loc.T("Close","收起"),1104,622,16,Ink,bold:false);
         }
     }
 }

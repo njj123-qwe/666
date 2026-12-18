@@ -8,9 +8,9 @@ namespace OffDuty.Desktop
         private const int RackInk=0x1464b1,BoxInk=0x8946ac,ThreatInk=0xbd2941,SwitchInk=0x046652;
         private void SupplyPin(double x,double y,string label,int hue)
         {
-            Box(x-11,y-11,22,22,White,7);
-            Box(x-10,y-10,20,20,hue,6);
-            Type(label,x,y,15,White);
+            Box(x-10.5,y-10.5,21,21,White,6);
+            Box(x-9.5,y-9.5,19,19,hue,5);
+            Type(label,x,y,13,White);
         }
 
         private void GoldStar(double x,double y,double size)
@@ -31,7 +31,7 @@ namespace OffDuty.Desktop
             Place(at,map,m,out x,out y);
             SupplyPin(x,y,label,hue);
             if(entry>=0 && local!=null && (local.AlbumMask&(1<<entry))==0)
-                GoldStar(x+9,y-9,7);
+                GoldStar(x+9,y-9,6.5);
         }
 
         private void ExtraPins(FloorMap map,double m)
@@ -40,30 +40,34 @@ namespace OffDuty.Desktop
             int bit=1<<slot;
             var a=map.Annex;
             int dept=StampBook.Department(map.Number);
-            if((room.WeaponMask&bit)==0) SignAt(map,m,a.Armory,"武",RackInk,StampBook.Gun(room.Weapon));
-            if((room.ItemMask&bit)==0) SignAt(map,m,a.Tool,"物",BoxInk,6+(int)room.Item);
+            if((room.WeaponMask&bit)==0) SignAt(map,m,a.Armory,Loc.T("W","武"),RackInk,StampBook.Gun(room.Weapon));
+            if((room.ItemMask&bit)==0) SignAt(map,m,a.Tool,Loc.T("T","物"),BoxInk,6+(int)room.Item);
             var kit=fx.Showdown.Kit(slot);
-            if(room.Prize(state.Tick) && !kit.Has(StampBook.Boss)) SignAt(map,m,room.Boss.Position,"锅",0xb35b0b,StampBook.Boss);
+            if(room.Prize(state.Tick) && !kit.Has(StampBook.Boss)) SignAt(map,m,room.Boss.Position,Loc.T("P","锅"),0xb35b0b,StampBook.Boss);
             if(room.Found)
             {
-                if(dept>=0 && !kit.Has(17+dept)) SignAt(map,m,a.File,"档",0xb35b0b,17+dept);
-                if((room.LockerMask&bit)==0) SignAt(map,m,a.Locker,"装",BoxInk,3+(int)room.Wear);
-                if((room.SpareMask&bit)==0) SignAt(map,m,a.Spare,"物",BoxInk,6+(int)room.Spare);
+                if(dept>=0 && !kit.Has(17+dept)) SignAt(map,m,a.File,Loc.T("A","档"),0xb35b0b,17+dept);
+                if((room.LockerMask&bit)==0) SignAt(map,m,a.Locker,Loc.T("G","装"),BoxInk,3+(int)room.Wear);
+                if((room.SpareMask&bit)==0) SignAt(map,m,a.Spare,Loc.T("T","物"),BoxInk,6+(int)room.Spare);
             }
-            SignAt(map,m,a.Vending,"店",0xc97b10);
-            if(!room.Approved) SignAt(map,m,a.Form,"假",0xb26012);
-            else SignAt(map,m,a.SideDoor,"门",SwitchInk);
-            if(a.Rail!=null && room.Approved) SignAt(map,m,a.Rail.Start,"轨",0x068066);
+            SignAt(map,m,a.Vending,Loc.T("$","店"),0xc97b10);
+            if(!room.Approved) SignAt(map,m,a.Form,Loc.T("F","假"),0xb26012);
+            else SignAt(map,m,a.SideDoor,Loc.T("D","门"),SwitchInk);
+            if(a.Rail!=null && room.Approved) SignAt(map,m,a.Rail.Start,Loc.T("R","轨"),0x068066);
             for(int j=2;j<4;++j)
-                if(room.Actor(j).Alive) SignAt(map,m,room.Actor(j).Position,OfficeComedy.Name(room.Job(j)).Substring(0,1),ThreatInk);
-            if(room.Snitch.Alive) SignAt(map,m,room.Snitch.Position,"密",ThreatInk,StampBook.Snitch);
-            if(room.Boss.Alive) SignAt(map,m,room.Boss.Position,"总",ThreatInk);
+                if(room.Actor(j).Alive)
+                {
+                    string pin=Loc.IsEn?Loc.RoleName(room.Job(j)).Substring(0,1):OfficeComedy.Name(room.Job(j)).Substring(0,1);
+                    SignAt(map,m,room.Actor(j).Position,pin,ThreatInk);
+                }
+            if(room.Snitch.Alive) SignAt(map,m,room.Snitch.Position,Loc.T("S","密"),ThreatInk,StampBook.Snitch);
+            if(room.Boss.Alive) SignAt(map,m,room.Boss.Position,Loc.T("B","总"),ThreatInk);
             if(fx.Showdown.DirectorFloor==player.Floor && fx.Showdown.Director.Alive)
-                SignAt(map,m,fx.Showdown.Director.Position,"监",0xd62463);
+                SignAt(map,m,fx.Showdown.Director.Position,Loc.T("K","监"),0xd62463);
             if(map.Number==28)
-                SignAt(map,m,a.Chute,"滑",room.Ready(state.Tick)?0x0f8fa8:0x727d7b);
+                SignAt(map,m,a.Chute,Loc.T("C","滑"),room.Ready(state.Tick)?0x0f8fa8:0x727d7b);
             else
-                SignAt(map,m,a.Feature(state.Tick),"机",room.Ready(state.Tick)?SwitchInk:0x727d7b,
+                SignAt(map,m,a.Feature(state.Tick),Loc.T("★","机"),room.Ready(state.Tick)?SwitchInk:0x727d7b,
                     dept>=0?11+dept:-1);
         }
 
@@ -96,7 +100,6 @@ namespace OffDuty.Desktop
 
         private void CastList(FloorMap map,double left,double right,double y,double h)
         {
-            // Keep a gap around the reticle, even at 4:3 and minimum HUD scale.
             double width=Math.Min(287,right-left);
             double x=(left+right-width)*.5;
             double mid=x+width*.5;
@@ -104,55 +107,56 @@ namespace OffDuty.Desktop
             double end=y+h-tile;
             if(tile<104) return;
             var d=fx.Showdown.Floor(player.Floor);
-            Plate(x,y,width,tile,Deep,16,.96);
-            Type("本层同事",mid,y+tile*.13,18,Gold,limit:width-24);
+            Glass(x,y,width,tile,Deep,14,.94,Gold);
+            Type(Loc.T("COWORKERS","本层同事"),mid,y+tile*.14,15,Gold,limit:width-20);
             int k=0;
             for(int i=0;i<state.Total;++i)
             {
                 var p=Rider(i);
                 if(p.Floor!=player.Floor || p.Id==null || !p.Active) continue;
-                double cy=y+tile*((k++==0?.337:.724));
-                Type(PlayHints.NameOf(p.Id)+"  ·  "+OfficeComedy.Nick(p.Trait),mid,cy,17,White,limit:width-15);
-                Type(OfficeComedy.Habit(p.Trait),mid,cy+tile*.146,15,0xc0e0e0,limit:width-15);
+                double cy=y+tile*((k++==0?.36:.73));
+                Type(Loc.Coworker(p.Id)+" · "+Loc.TraitName(p.Trait),mid,cy,15,White,limit:width-16);
+                Type(Loc.TraitHabit(p.Trait),mid,cy+tile*.145,13,0xc0e0e0,bold:false,limit:width-16);
             }
-            if(k==0) Type("本层都下班了",mid,y+tile*.414,17,Green);
+            if(k==0) Type(Loc.T("Floor cleared!","本层都下班了"),mid,y+tile*.41,15,Green);
             if(k<2)
             {
-                string form=d.Approved?map.Number==23?"轨  ·  摄影滑轨":"门  ·  暗室近路":"假  ·  全员请假单";
-                string help=d.Approved?map.Number==23?"拖人到起点按 E 同乘":"已开侧门，进去拿装备":
-                    d.Boss.OutAt>0?"扔黄金甩锅敲开关":"站定，红圈一锁就跑";
-                Type(form,mid,y+tile*.724,17,Green,limit:width-14);
-                Type(help,mid,y+tile*.87,15,Paper,limit:width-13);
+                string form=d.Approved?(map.Number==23?Loc.T("R · Camera Rail","轨 · 摄影滑轨"):Loc.T("D · Shortcut Open","门 · 暗室近路"))
+                    :Loc.T("F · Leave Form","假 · 全员请假单");
+                string help=d.Approved?(map.Number==23?Loc.T("Grab crew & press [E]","拖人到起点按 E"):Loc.T("Side door open!","侧门已开"))
+                    :d.Boss.OutAt>0?Loc.T("Throw Gold Pan to forge","扔黄金甩锅代签"):Loc.T("Lure Boss, dodge stamp","引老板盖章，快闪");
+                Type(form,mid,y+tile*.72,15,Green,limit:width-14);
+                Type(help,mid,y+tile*.865,13,Paper,bold:false,limit:width-14);
             }
-            Plate(x,end,width,tile,Deep,16,.96);
-            Type("当心这两位",mid,end+tile*.13,18,Coral,limit:width-16);
+            Glass(x,end,width,tile,Deep,14,.94,Coral);
+            Type(Loc.T("WATCH OUT","当心这两位"),mid,end+tile*.14,15,Coral,limit:width-16);
             for(int j=2;j<4;++j)
             {
                 var job=d.Job(j);
                 bool up=d.Actor(j).Alive;
-                double cy=end+tile*(j==2?.337:.724);
-                Type(OfficeComedy.Name(job),mid,cy,18,up?RivalCostume.Accent[(int)job]:0x91a9ad,limit:width-15);
-                Type(up?OfficeComedy.Tip(job):"已溜走",mid,cy+tile*.146,15,Paper,limit:width-14);
+                double cy=end+tile*(j==2?.36:.73);
+                Type(Loc.RoleName(job),mid,cy,16,up?RivalCostume.Accent[(int)job]:0x91a9ad,limit:width-16);
+                Type(up?Loc.RoleShortTip(job):Loc.T("Knocked out","已溜走"),mid,cy+tile*.145,13,Paper,bold:false,limit:width-16);
             }
         }
 
         private void SupplyLegend(FloorMap map)
         {
             double w=Math.Min(Mid-Left-140,397);
-            double y=H-Top-45;
-            Plate(Left,y,w,42,Deep,13,.96);
+            double y=H-Top-44;
+            Glass(Left,y,w,38,Deep,11,.94);
             var room=fx.Showdown.Floor(player.Floor);
             double u=w/4;
             for(int i=0;i<4;i++)
             {
-                double x=Left+u*(i+.22);
-                SupplyPin(x,y+21,i==0?"武":i==1?"物":i==2?"机":"总",
+                double x=Left+u*(i+.20);
+                SupplyPin(x,y+19,i==0?Loc.T("W","武"):i==1?Loc.T("T","物"):i==2?Loc.T("★","机"):Loc.T("B","总"),
                     i==0?RackInk:i==1?BoxInk:i==2?SwitchInk:ThreatInk);
-                Type(i==0?"武器":i==1?"补给":i==2?"机关":"反派",x+15,y+21,16,White,0,limit:u*.72-12);
+                Type(i==0?Loc.T("Gun","武器"):i==1?Loc.T("Tool","补给"):i==2?Loc.T("Toy","机关"):Loc.T("Foe","反派"),
+                    x+15,y+19,14,White,0,bold:false,limit:u*.75-12);
             }
-            Plate(Right-w,y,w,42,Deep,13,.96);
-            string hint=FeatureUseFor(map.Number);
-            Type(hint,Right-w*.5,y+21,17,room.Ready(state.Tick)?Green:Paper,limit:w-24);
+            Glass(Right-w,y,w,38,Deep,11,.94);
+            Type(Loc.FeatureHint(map.Number),Right-w*.5,y+19,14,room.Ready(state.Tick)?Green:Paper,bold:false,limit:w-22);
         }
     }
 }

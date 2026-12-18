@@ -114,9 +114,7 @@ namespace OffDuty.Desktop
 
         private static string ArchiveRoomTitle(int number)
         {
-            int dept=StampBook.Department(number);
-            if(dept>=0) return StampBook.Title(17+dept);
-            return number==1?"车库机密档":number==28?"中庭蓝图库":number==50?"总裁保险柜":"内部档案室";
+            return Loc.ArchiveRoom(number);
         }
 
         private void DrawAnnex(FloorMap map,OfficeEffects fx,int floor,int viewer,bool reduced)
@@ -136,8 +134,9 @@ namespace OffDuty.Desktop
                     g.RotateY(Math.PI);filingDoor.Draw();g.Pop();
                 }
             }
-            Plaque(d.Found?"已解锁   /   员工专用":"内部资料   ·   闲人免进",p.X,2.969,27.92,.244,0xffde90,Math.PI,3.42);
-            Plaque(ArchiveRoomTitle(d.Number),p.X,2.35,35.13,.492,0xffea9f,Math.PI,3.84);
+            Plaque(d.Found?Loc.T("UNLOCKED  /  STAFF ONLY","已解锁   /   员工专用"):Loc.T("RESTRICTED  ·  STAFF ONLY","内部资料   ·   闲人免进"),
+                p.X,2.969,27.92,.23,0xffde90,Math.PI,3.42);
+            Plaque(ArchiveRoomTitle(d.Number),p.X,2.35,35.13,.46,0xffea9f,Math.PI,3.84);
             DrawVendingFloor(map,tick,reduced);
             if(!d.Found)
             {

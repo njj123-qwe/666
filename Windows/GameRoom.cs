@@ -50,7 +50,7 @@ namespace OffDuty.Desktop
                 sb.Append(PasscodeChars[codeRng.Next(PasscodeChars.Length)]);
             hostPasscode = sb.ToString();
             hostPasscodeFocused = false;
-            Notice = "已生成 4 位房间口令 #" + hostPasscode;
+            Notice = Loc.T("Generated room passcode #" + hostPasscode, "已生成 4 位房间口令 #" + hostPasscode);
             Mixer.Select(false);
         }
 
@@ -58,7 +58,7 @@ namespace OffDuty.Desktop
         {
             hostPasscode = "";
             hostPasscodeFocused = false;
-            Notice = "已清空房间口令（免口令房间）";
+            Notice = Loc.T("Passcode cleared (open room)", "已清空房间口令（免口令房间）");
             Mixer.Select(false);
         }
 
@@ -66,14 +66,18 @@ namespace OffDuty.Desktop
         {
             allowPublicHost = !allowPublicHost;
             hostPasscodeFocused = false;
-            Notice = allowPublicHost ? "已开启跨网直连（公网/穿透可用）" : "已切换为仅局域网（默认）";
+            Notice = allowPublicHost
+                ? Loc.T("Cross-network direct connect enabled", "已开启跨网直连（公网/穿透可用）")
+                : Loc.T("Switched to LAN-only (default)", "已切换为仅局域网（默认）");
             Mixer.Select(false);
         }
 
         internal void ToggleAllowPublicJoin()
         {
             allowPublicJoin = !allowPublicJoin;
-            Notice = allowPublicJoin ? "已开启跨网直连，请确认房主地址可信" : "已切换为仅允许局域网地址";
+            Notice = allowPublicJoin
+                ? Loc.T("Cross-network join enabled — trust host IP", "已开启跨网直连，请确认房主地址可信")
+                : Loc.T("Switched to LAN-only addresses", "已切换为仅允许局域网地址");
             Mixer.Select(false);
         }
 
@@ -84,7 +88,7 @@ namespace OffDuty.Desktop
             try { Clipboard.SetText(invite); }
             catch (ExternalException) { }
             catch (System.Threading.ThreadStateException) { }
-            Notice = "已复制邀请码：" + invite;
+            Notice = Loc.T("Copied invite: " + invite, "已复制邀请码：" + invite);
             Mixer.Select(true);
         }
 
@@ -101,9 +105,9 @@ namespace OffDuty.Desktop
                 Switch(hosting ? GamePage.Room : GamePage.Connecting);
                 return true;
             }
-            catch (FormatException) { Notice = "班表缺失或损坏，只能单人练习，请重新完整解压"; }
-            catch (ArgumentException) { Notice = allowPublic ? "请输入有效的 IPv4 地址和端口" : "仅支持同一局域网的 IPv4 地址和端口"; }
-            catch (SocketException) { Notice = hosting ? "无法建房，请检查网络或切换地址" : "连接失败，请检查房间地址"; }
+            catch (FormatException) { Notice = Loc.T("Roster missing or corrupt — reinstall cleanly", "班表缺失或损坏，只能单人练习，请重新完整解压"); }
+            catch (ArgumentException) { Notice = allowPublic ? Loc.T("Enter a valid IPv4 address & port", "请输入有效的 IPv4 地址和端口") : Loc.T("LAN IPv4 address & port required", "仅支持同一局域网的 IPv4 地址和端口"); }
+            catch (SocketException) { Notice = hosting ? Loc.T("Could not host — check network or switch IP", "无法建房，请检查网络或切换地址") : Loc.T("Connection failed — check invite address", "连接失败，请检查房间地址"); }
             return false;
         }
 
@@ -161,13 +165,13 @@ namespace OffDuty.Desktop
                 string rawCode = text.Substring(hash + 1).Trim();
                 if (rawCode.Length > InviteCode.MaxPasscodeLength)
                 {
-                    Notice = "口令最多 8 位字母或数字";
+                    Notice = Loc.T("Passcode max 8 letters/digits", "口令最多 8 位字母或数字");
                     return;
                 }
                 foreach (char c in rawCode)
                     if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')))
                     {
-                        Notice = "口令只能包含字母和数字";
+                        Notice = Loc.T("Passcode must be alphanumeric", "口令只能包含字母和数字");
                         return;
                     }
             }
@@ -250,9 +254,9 @@ namespace OffDuty.Desktop
                 case GamePage.Host:
                     if (Selection == 3) Switch(GamePage.Lan);
                     else if (Selection == 2) Host(IPAddress.Loopback, 0);
-                    else if (LocalAddress == null) Notice = "未找到局域网地址，请检查网络连接";
+                    else if (LocalAddress == null) Notice = Loc.T("No LAN adapter found", "未找到局域网地址，请检查网络连接");
                     else if (Selection == 0) Host(LocalAddress, 0);
-                    else if (interfaces.Length == 1) Notice = "只有这一个局域网地址";
+                    else if (interfaces.Length == 1) Notice = Loc.T("Only one LAN adapter available", "只有这一个局域网地址");
                     else nic = (nic + 1) % interfaces.Length;
                     break;
                 case GamePage.Join:
@@ -264,8 +268,9 @@ namespace OffDuty.Desktop
                         IPEndPoint endpoint;
                         bool isPublic;
                         if (!TryReadEndpoint(addrPart, allowPublicJoin, out endpoint, out isPublic))
-                            Notice = isPublic ? "该地址为跨网/公网 IP，请先开启下方“跨网直连”后再加入" :
-                                "请输入有效的地址和端口（支持 #口令），中间用冒号隔开";
+                            Notice = isPublic
+                                ? Loc.T("Public IP — enable Cross-Net Direct Connect below first", "该地址为跨网/公网 IP，请先开启下方“跨网直连”后再加入")
+                                : Loc.T("Enter valid IP:PORT (or IP:PORT#CODE)", "请输入有效的地址和端口（支持 #口令），中间用冒号隔开");
                         else Join(endpoint.Address, endpoint.Port, passPart, allowPublicJoin);
                     }
                     break;
@@ -274,7 +279,7 @@ namespace OffDuty.Desktop
                     if (Selection == 1) Leave(GamePage.Door);
                     else if (!Room.IsHost || Selection == 2) Room.ToggleReady();
                     else if (Room.Open()) StartRoom();
-                    else Notice = Room.Ready ? "请等队友准备" : "请先准备";
+                    else Notice = Room.Ready ? Loc.T("Waiting for crew to ready up", "请等队友准备") : Loc.T("Ready up first", "请先准备");
                     break;
             }
         }

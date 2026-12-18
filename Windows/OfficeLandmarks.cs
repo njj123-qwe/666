@@ -15,15 +15,15 @@ namespace OffDuty.Desktop
 
         private void SignLetters()
         {
-            Letter("茶水间",4.466,2.29,2.45,.363,Ivory);
-            Letter("打印区",3.434,2.29,13.12,.363,Ivory,Math.PI);
-            Letter("会议室",19.854,2.29,13.08,.363,Ivory,Math.PI);
-            Letter("办公区",19.916,2.29,2.03,.363,Ivory);
-            Letter("茶水间",4.134,2.29,2.33,.363,Ivory,Math.PI);
-            Letter("打印区",3.766,2.29,13.24,.363,Ivory);
-            Letter("会议室",20.186,2.29,13.20,.363,Ivory);
-            Letter("办公区",19.584,2.29,1.91,.363,Ivory,Math.PI);
-            Letter("摸鱼部",12,2.531,15.804,.368,0xffddb4,Math.PI);
+            Letter(Loc.T("PANTRY","茶水间"),4.466,2.29,2.45,.34,Ivory);
+            Letter(Loc.T("PRINT BAY","打印区"),3.434,2.29,13.12,.34,Ivory,Math.PI);
+            Letter(Loc.T("MEETING","会议室"),19.854,2.29,13.08,.34,Ivory,Math.PI);
+            Letter(Loc.T("DESKS","办公区"),19.916,2.29,2.03,.34,Ivory);
+            Letter(Loc.T("PANTRY","茶水间"),4.134,2.29,2.33,.34,Ivory,Math.PI);
+            Letter(Loc.T("PRINT BAY","打印区"),3.766,2.29,13.24,.34,Ivory);
+            Letter(Loc.T("MEETING","会议室"),20.186,2.29,13.20,.34,Ivory);
+            Letter(Loc.T("DESKS","办公区"),19.584,2.29,1.91,.34,Ivory,Math.PI);
+            Letter(Loc.T("FLOOR 16","摸鱼部"),12,2.531,15.804,.35,0xffddb4,Math.PI);
         }
 
         private static void Hanging(OfficeMesh t,BlockKind kind)

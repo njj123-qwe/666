@@ -84,10 +84,20 @@ namespace OffDuty.Desktop
             this.profile=profile;
             clientDir=ClientSettings.ProfileDirectory(profile);
             Client=ClientSettings.Load(clientDir);
+            Loc.Sync(Client);
             ActiveMsaa=Client.MsaaSamples;
             Mixer=mixer;
             Settings=profile.Load();
             Mixer.Apply(Settings);
+        }
+
+        internal void ToggleLanguage()
+        {
+            Client.Language=Client.Language==UiLang.En?UiLang.Zh:UiLang.En;
+            Loc.Sync(Client);
+            clientDirty=true;
+            Save();
+            Mixer.Select(true);
         }
 
         private void Switch(GamePage page,int selected=0)
@@ -266,19 +276,24 @@ namespace OffDuty.Desktop
             SaveFailed=TicketFailed || ScoreFailed || dirty;
             if(!ScoreFailed && state.Recordable) Best=history.Read(shift);
             if(score==FileRead.Unavailable || ticket==FileRead.Unavailable)
-                StorageNotice="无法访问"+FilesAffected(ScoreFailed,TicketFailed)+"，请检查权限或关闭占用它的程序";
+                StorageNotice=Loc.T("Cannot access "+FilesAffected(ScoreFailed,TicketFailed)+" — check folder permissions",
+                    "无法访问"+FilesAffected(ScoreFailed,TicketFailed)+"，请检查权限或关闭占用它的程序");
             else if(SaveFailed)
-                StorageNotice=FilesAffected(ScoreFailed,TicketFailed)+"未保存，请检查存储空间和写入权限";
+                StorageNotice=Loc.T("Failed to save "+FilesAffected(ScoreFailed,TicketFailed)+" — check disk space & permissions",
+                    FilesAffected(ScoreFailed,TicketFailed)+"未保存，请检查存储空间和写入权限");
             else if(score==FileRead.Damaged && !state.Recordable)
-                StorageNotice="旧成绩损坏，下次正常通关后重新记录";
+                StorageNotice=Loc.T("Previous record damaged — will rebuild on next clear",
+                    "旧成绩损坏，下次正常通关后重新记录");
             else if(score==FileRead.Damaged || ticket==FileRead.Damaged)
-                StorageNotice="旧"+FilesAffected(score==FileRead.Damaged,ticket==FileRead.Damaged)+"损坏，已用本局数据重建";
+                StorageNotice=Loc.T("Rebuilt damaged "+FilesAffected(score==FileRead.Damaged,ticket==FileRead.Damaged)+" from this run",
+                    "旧"+FilesAffected(score==FileRead.Damaged,ticket==FileRead.Damaged)+"损坏，已用本局数据重建");
             profile.Career.RecordRun(EarnedCoins,state.Delivered.Count,
                 CountBits(runApprovalsMask),runDirectorsDown,runVisitedMask,runModsMask);
         }
 
         private static string FilesAffected(bool score,bool trip)
         {
+            if(Loc.IsEn) return score && trip?"record & replay":trip?"replay":score?"record":"settings";
             return score && trip?"成绩和复测单":trip?"复测单":score?"成绩":"设置";
         }
 
@@ -487,6 +502,11 @@ namespace OffDuty.Desktop
                     AlbumOpen=false;
                     MapOpen=true;
                 }
+                return;
+            }
+            if(key==Keys.L && (Page==GamePage.Door || Page==GamePage.Settings))
+            {
+                ToggleLanguage();
                 return;
             }
             if(key==Keys.V && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
@@ -699,9 +719,11 @@ namespace OffDuty.Desktop
             var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost,SettingsTab);
             bool lesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
             bool explore=Tower && Room==null && !PracticeOnly && layout.OnExplore(x,y);
+            bool langBtn=layout.OnLanguage(x,y);
+            bool colBtn=Tower && layout.OnCollection(x,y);
             int tab=Page==GamePage.Settings?layout.SettingsTabAt(x,y):-1;
             int lanExtra=layout.LanExtraAt(x,y);
-            int next=lesson?-2:explore?-6:tab>=0?-3-tab:lanExtra>=0?-lanExtra:layout.Hit(x,y);
+            int next=lesson?-2:explore?-6:langBtn?-7:colBtn?-8:tab>=0?-3-tab:lanExtra>=0?-lanExtra:layout.Hit(x,y);
             if(held)
             {
                 if(!down.Add(Keys.LButton)) return;
@@ -720,6 +742,8 @@ namespace OffDuty.Desktop
             if(dragging) {dragging=false; Drag(layout.LocalX(x));Mixer.Select(true);return;}
             if(lesson && from==next) {Key(Keys.V,true); Key(Keys.V,false); return;}
             if(explore && from==next) {Key(Keys.X,true); Key(Keys.X,false); return;}
+            if(langBtn && from==next) {ToggleLanguage(); return;}
+            if(colBtn && from==next) {AlbumOpen=true; WardrobeNotice=""; Mixer.Select(false); return;}
             if(tab>=0 && from==next) {SwitchSettingsTab(tab); return;}
             if(lanExtra>=0 && from==next)
             {
@@ -751,12 +775,13 @@ namespace OffDuty.Desktop
             {
                 if(profile.Career.BuyOrEquipSkin(index))
                 {
-                    WardrobeNotice="已装备手套皮肤 · "+CareerBook.Skins[index].Name;
+                    WardrobeNotice=Loc.T("Equipped gloves · "+Loc.SkinName(index),"已装备手套皮肤 · "+Loc.SkinName(index));
                     Mixer.Select(true);
                 }
                 else
                 {
-                    WardrobeNotice="摸鱼币不足，解锁“"+CareerBook.Skins[index].Name+"”需要 "+CareerBook.Skins[index].Cost+" 币";
+                    WardrobeNotice=Loc.T("Need "+CareerBook.Skins[index].Cost+" coins for "+Loc.SkinName(index),
+                        "摸鱼币不足，解锁“"+Loc.SkinName(index)+"”需要 "+CareerBook.Skins[index].Cost+" 币");
                     Mixer.Select(false);
                 }
             }
@@ -764,13 +789,16 @@ namespace OffDuty.Desktop
             {
                 if(profile.Career.BuyOrEquipTitle(index))
                 {
-                    string active=profile.Career.ActiveTitleOrNull();
-                    WardrobeNotice=active!=null?"已佩戴荣誉称号 · "+active:"已卸下荣誉称号";
+                    string active=Loc.ActiveTitle(profile.Career);
+                    WardrobeNotice=active!=null
+                        ?Loc.T("Equipped title · "+active,"已佩戴荣誉称号 · "+active)
+                        :Loc.T("Title cleared","已卸下荣誉称号");
                     Mixer.Select(true);
                 }
                 else
                 {
-                    WardrobeNotice="摸鱼币不足，解锁“"+CareerBook.Titles[index].Name+"”需要 "+CareerBook.Titles[index].Cost+" 币";
+                    WardrobeNotice=Loc.T("Need "+CareerBook.Titles[index].Cost+" coins for "+Loc.TitleName(index),
+                        "摸鱼币不足，解锁“"+Loc.TitleName(index)+"”需要 "+CareerBook.Titles[index].Cost+" 币");
                     Mixer.Select(false);
                 }
             }

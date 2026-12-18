@@ -18,7 +18,14 @@ namespace OffDuty.Desktop
 
         internal SignPainter(Canvas3D g) { G=g; }
 
-        internal static string Department(int number) { return DepartmentArt.For(number).Title; }
+        internal static string Department(int number) { return Loc.FloorTitle(number); }
+
+        internal void Glass(double x,double y,double w,double h,int fill=Deep,double radius=12,double alpha=.84,int rim=0)
+        {
+            Box(x,y+2,w,h,0x05141c,radius,.28*alpha);
+            Box(x,y,w,h,fill,radius,alpha);
+            if(rim!=0) Box(x+radius*.55,y+1,Math.Max(0,w-radius*1.1),2,rim,1,.72*alpha);
+        }
 
         internal void Begin(double scale)
         {
@@ -93,7 +100,7 @@ namespace OffDuty.Desktop
         }
 
         internal void Type(string text,double x,double y,double size,int color=Ink,double align=.5,
-            bool bold=true,double alpha=1,double limit=0)
+            bool bold=true,double alpha=1,double limit=0,bool shadow=false)
         {
             if(string.IsNullOrEmpty(text)) return;
             int px=Pixels(size);
@@ -103,8 +110,10 @@ namespace OffDuty.Desktop
                 double shrink=limit>0 ? Math.Min(1,limit*Scale/t.Width) : 1;
                 double width=t.Width*shrink;
                 double height=t.Height*shrink;
-                G.Image(t,Math.Round(x*Scale-align*width)/Scale,Math.Round(y*Scale-.5*height)/Scale,
-                    width/Scale,height/Scale,color,alpha);
+                double dx=Math.Round(x*Scale-align*width)/Scale;
+                double dy=Math.Round(y*Scale-.5*height)/Scale;
+                if(shadow) G.Image(t,dx,dy+1.4,width/Scale,height/Scale,0x04131c,.52*alpha);
+                G.Image(t,dx,dy,width/Scale,height/Scale,color,alpha);
                 return;
             }
             double totalAdvance;
@@ -135,6 +144,7 @@ namespace OffDuty.Desktop
                 double pw=piece.Width*scaleDown;
                 double ph=piece.Height*scaleDown;
                 double py=originY+(drawH-ph)*.5;
+                if(shadow) G.Image(piece,(originX+cursor)/Scale,py/Scale+1.4,pw/Scale,ph/Scale,0x04131c,.52*alpha);
                 G.Image(piece,(originX+cursor)/Scale,py/Scale,pw/Scale,ph/Scale,color,alpha);
                 cursor+=piece.Advance*scaleDown;
             }

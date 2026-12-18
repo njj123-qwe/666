@@ -11,57 +11,56 @@ namespace OffDuty.Desktop
         private PlayerBody Peer(int i) {return peersInView==null?local.Session.Simulation.Player(i):peersInView[i];}
         private PassengerBody Rider(int i) {return ridersInView==null?local.Session.Simulation.Passenger(i):ridersInView[i];}
 
-        // Both views use the published directory. In particular index 3 need
-        // not be the canteen. A guest has no map at all for an unvisited stop.
         internal static string StopName(TowerState directory,int index)
         {
             if(directory==null || !directory.Visited(index)) return "?";
-            return OfficeComedy.FloorTitle(directory.Number(index));
+            return Loc.FloorTitle(directory.Number(index));
         }
 
         private void Tour()
         {
             var map=fx.Tower.Map(player.Floor);
             double available=Mid-Left-36;
-            // Reserve the footer even on wide screens. Do not resize the
-            // map when a turn starts or ends.
             double width=Math.Min(available,Math.Min(666,(H-2*Top-245)*map.Width/map.Depth+32));
             double w=Math.Min(360,available);
             if(fx.Showdown!=null) width=Math.Min(width,Right-Left-w-174);
             double m=(width-32)/map.Width;
             double h=map.Depth*m+105;
-            double y=Math.Max(Top+90,(H-h)*.5);
-            // Keep the live reticle, clock and phone visible between the two
-            // panels. The north side stays fixed when the viewer turns.
-            Plate(Left,y,width,h,Deep,18,.97);
-            Type(OfficeComedy.FloorTitle(map.Number),Left+18,y+25,23,White,0);
+            double y=Math.Max(Top+84,(H-h)*.5);
+
+            // Keep live center reticle uncovered between panels while giving clean unified framing.
+            Glass(Left,y,width,h,Deep,16,.95,DepartmentArt.For(map.Number).Color);
+            Type(Loc.FloorTitle(map.Number),Left+18,y+24,21,White,0,limit:width-180);
             if(fx.Showdown!=null && local!=null &&
                 StampBook.OnFloor(fx.Showdown.Floor(player.Floor),local.AlbumMask)!=0)
             {
-                GoldStar(Left+width-168,y+25,11);
-                Type("未收藏",Left+width-121,y+25,16,Gold);
+                GoldStar(Left+width-146,y+24,9);
+                Type(Loc.T("New","未收藏"),Left+width-112,y+24,14,Gold);
             }
-            Arrow(Left+width-57,y+25,0,.92,Gold);
-            Type("北",Left+width-29,y+24,18,Paper);
-            At(Left+16-map.MinX*m,y+52-map.MinY*m);
+            Arrow(Left+width-46,y+24,0,.82,Gold);
+            Type(Loc.T("N","北"),Left+width-22,y+24,15,Paper);
+            At(Left+16-map.MinX*m,y+50-map.MinY*m);
             Plan(map,m);
             Back();
-            double line=y+h-26;
+            double line=y+h-25;
             double unit=(width-20)/4;
             double start=Left+10+unit*.5;
-            Arrow(start-24,line,0,.83,Orange);
-            Type("我",start+5,line,17,Paper);
-            Disk(start+unit-25,line,8,Gold);
-            Type("同事",start+unit+9,line,17,Paper);
-            Check(start+unit*2-25,line,.84,Green);
-            Type("送人",start+unit*2+9,line,17,Paper);
-            TwinArrows(start+unit*3-26,line,Blue);
-            Type("换楼",start+unit*3+9,line,17,Paper);
-            if(fx.Showdown!=null) CastList(map,Left+width+9,Right-w-9,y,h);
+            Arrow(start-24,line,0,.76,Orange);
+            Type(Loc.T("You","我"),start+6,line,14,Paper,bold:false);
+            Disk(start+unit-24,line,7,Gold);
+            Type(Loc.T("Crew","同事"),start+unit+8,line,14,Paper,bold:false);
+            Check(start+unit*2-24,line,.76,Green);
+            Type(Loc.T("Exit","送人"),start+unit*2+8,line,14,Paper,bold:false);
+            TwinArrows(start+unit*3-25,line,Blue);
+            Type(Loc.T("Lift","换楼"),start+unit*3+8,line,14,Paper,bold:false);
+
+            if(fx.Showdown!=null) CastList(map,Left+width+10,Right-w-10,y,h);
             Itinerary(Right-w,y,w,h,map);
-            Plate(Mid-125,H-Top-45,250,42,Deep,13,.95);
-            Key("Tab",Mid-82,H-Top-25,48,25);
-            Type(local!=null && local.Client.ToggleOverlays?"再按收图 · 计时继续":"松开收图 · 计时继续",Mid+27,H-Top-25,17,White);
+
+            Glass(Mid-125,H-Top-44,250,38,Deep,12,.94);
+            Key("Tab",Mid-84,H-Top-25,44,22);
+            Type(local!=null && local.Client.ToggleOverlays?Loc.T("Toggle Map · Timer Live","再按收图 · 计时继续")
+                :Loc.T("Release · Timer Live","松开收图 · 计时继续"),Mid+24,H-Top-25,14,White,bold:false);
             if(!SlipWarning && fx.Showdown!=null) SupplyLegend(map);
             if(SlipWarning)
             {
@@ -69,15 +68,16 @@ namespace OffDuty.Desktop
                 Plate(side-16,H*.65-72,32,89,Deep,10);
                 SlipStripes(side-7.5);
                 double x=Mid+fx.SlipSide*250;
-                Plate(x-114,H-Top-45,228,42,Deep,13,.97);
-                Type(BrakeWarning,x,H-Top-25,21,Gold);
+                Glass(x-116,H-Top-45,232,42,Deep,12,.97,Gold);
+                Box(x-106,H-Top-42,212,3,Gold,1.5);
+                Type(BrakeWarningText,x,H-Top-24,20,Gold,limit:216);
             }
         }
 
         private void TwinArrows(double x,double y,int color)
         {
-            Arrow(x-7,y-1,0,.59,color);
-            Arrow(x+7,y+1,Math.PI,.59,color);
+            Arrow(x-7,y-1,0,.56,color);
+            Arrow(x+7,y+1,Math.PI,.56,color);
         }
 
         private static int ToyColor(ToyPad pad)
@@ -87,10 +87,12 @@ namespace OffDuty.Desktop
 
         private string ToyName(ToyPad pad)
         {
-            if(pad.Kind==ToyKind.Belt) return "传送带";
-            if(pad.Kind==ToyKind.Sofa) return "弹力沙发";
+            if(pad.Kind==ToyKind.Belt) return Loc.T("Speed Belt","传送带");
+            if(pad.Kind==ToyKind.Sofa) return Loc.T("Bounce Sofa","弹力沙发");
             var phase=pad.Phase(state.Tick);
-            return phase==ToyPhase.Idle?"风机休息":phase==ToyPhase.Warning?"马上起风":"正在吹风";
+            return phase==ToyPhase.Idle?Loc.T("Fan Idle","风机休息")
+                :phase==ToyPhase.Warning?Loc.T("Fan Warming","马上起风")
+                :Loc.T("Fan Blowing","正在吹风");
         }
 
         private void Itinerary(double x,double y,double w,double h,FloorMap map)
@@ -98,70 +100,71 @@ namespace OffDuty.Desktop
             var book=fx.Tower;
             int count=Math.Max(1,book.FloorCount);
             bool compact=count>4;
-            Plate(x,y,w,h,Deep,18,.97);
-            Type(compact?"9层畅游顺序":"换楼顺序",x+19,y+26,22,White,0);
-            Key("F",x+w-115,y+25,30,26,Blue);
-            Type("蓝梯换楼",x+w-58,y+25,18,Blue);
-            double row=(h-142)/count;
+            Glass(x,y,w,h,Deep,16,.95,Blue);
+            Type(compact?Loc.T("9-FLOOR ROUTE","9层畅游顺序"):Loc.T("FLOOR ROUTE","换楼顺序"),x+18,y+24,19,White,0);
+            Key("F",x+w-92,y+24,26,22,Blue);
+            Type(Loc.T("Lift","换楼"),x+w-44,y+24,15,Blue);
+            double row=(h-138)/count;
             int next=(player.Floor+1)%count;
-            if(count>1) Box(x+41,y+52+row*.5,4,row*(count-1),0x67939a);
+            if(count>1) Box(x+40,y+50+row*.5,3.5,row*(count-1),0x5a858d);
             for(int i=0;i<count;i++)
             {
                 bool here=i==player.Floor,seen=book.Visited(i);
-                double cy=y+52+row*(i+.5);
+                double cy=y+50+row*(i+.5);
                 int number=book.Number(i);
                 int left=book.Remaining(i);
-                if(here) Box(x+66,cy-row*.5+2,w-78,Math.Max(18,row-4),0x23575c,compact?7:10);
-                else if(i!=count-1) Box(x+71,cy+row*.5-1,w-95,1,0x32555c);
+                if(here) Box(x+68,cy-row*.5+2,w-80,Math.Max(18,row-4),0x1f525a,compact?7:10);
+                else if(i!=count-1) Box(x+72,cy+row*.5-1,w-92,1,0x2a4c54);
                 int accent=here?Gold:i==next?Blue:Paper;
                 if(here || i==next)
                 {
-                    double pillH=compact?Math.Min(24,row-4):31;
-                    Box(x+9,cy-pillH*.5,68,pillH,accent,compact?7:10);
-                    Type(here?"这里":"下一站",x+43,cy,compact?14:17,Ink);
+                    double pillH=compact?Math.Min(22,row-4):28;
+                    Box(x+10,cy-pillH*.5,62,pillH,accent,compact?6:9);
+                    Type(here?Loc.T("HERE","这里"):Loc.T("NEXT","下站"),x+41,cy,compact?12:14,Ink);
                 }
                 else
                 {
-                    Disk(x+43,cy,compact?8:10,Deep);
-                    Disk(x+43,cy,compact?5:6,seen?Green:0x9eb8b7);
+                    Disk(x+41,cy,compact?7:9,Deep);
+                    Disk(x+41,cy,compact?4.5:5.5,seen?Green:0x9eb8b7);
                 }
-                double label=x+91;
+                double label=x+88;
                 int peers=0;
                 foreach(int other in state.Connected)
                     if(Peer(other).Floor==i) ++peers;
                 bool parked=cart.Floor==i && !cart.Riding;
-                double baseline=compact?cy:cy-(peers>0 || parked?12:0);
-                if(seen) Box(label-6,baseline-(compact?7:9),4,compact?14:19,DepartmentArt.For(number).Color,2);
-                Type(StopName(book,i),label+3,baseline,compact?16:21,accent,0,limit:w-(compact?166:170));
-                Type(left==0?"已清空":left+" 人",x+w-24,cy,compact?15:19,left==0?Green:White,1);
+                double baseline=compact?cy:cy-(peers>0 || parked?11:0);
+                if(seen) Box(label-6,baseline-(compact?7:9),4,compact?14:18,DepartmentArt.For(number).Color,2);
+                Type(StopName(book,i),label+3,baseline,compact?14:18,accent,0,limit:w-(compact?156:162));
+                string countTxt=left==0?Loc.T("CLEAR","已清空"):Loc.T(left+" left",left+" 人");
+                Type(countTxt,x+w-18,cy,compact?13:16,left==0?Green:White,1);
                 if(!compact)
                 {
-                    double mark=label+13;
+                    double mark=label+12;
                     foreach(int other in state.Connected)
                     {
                         var p=Peer(other);
                         if(p.Floor!=i) continue;
-                        Disk(mark,cy+12,10,CrewColors[other]);
-                        Type((other+1).ToString(),mark,cy+12,15,Ink);
-                        mark+=26;
+                        Disk(mark,cy+11,9,CrewColors[other]);
+                        Type((other+1).ToString(),mark,cy+11,13,Ink);
+                        mark+=24;
                     }
-                    if(parked) Symbol("cart",mark+4,cy+11,25,Blue);
+                    if(parked) Symbol("cart",mark+4,cy+10,22,Blue);
                 }
-                else if(parked) Symbol("cart",x+w-74,cy,18,Blue);
+                else if(parked) Symbol("cart",x+w-84,cy,16,Blue);
             }
             double bottom=y+h;
             int driver=Reach.Owner(state,Reach.Handle);
-            string car=cart.Riding?"换楼中":driver<0?"可接手":(driver+1)+" 号在推";
+            string car=cart.Riding?Loc.T("In Lift","换楼中"):driver<0?Loc.T("Available","可接手"):Loc.T("P"+(driver+1)+" Driving",(driver+1)+" 号在推");
             if(!cart.Riding) car=DepartmentArt.For(book.Number(cart.Floor)).Code+" · "+car;
-            Symbol("cart",x+32,bottom-68,27,Blue);
-            Type("推车    "+car,x+58,bottom-68,18,Paper,0,limit:w-72);
+            Symbol("cart",x+28,bottom-66,24,Blue);
+            Type(Loc.T("Cart  ","推车  ")+car,x+52,bottom-66,15,Paper,0,bold:false,limit:w-64);
             for(int i=0;i<2;++i)
             {
                 var pad=map.Toys[i];
-                double u=x+17+i*w*.5;
-                Box(u,bottom-44,w*.5-28,32,ToyColor(pad),9);
-                Arrow(u+19,bottom-28,Math.Atan2(pad.Direction.X,-pad.Direction.Y),.71,White);
-                Type(ToyName(pad),u+w*.25,bottom-28,17,White,limit:w*.5-68);
+                double u=x+16+i*w*.5;
+                Box(u,bottom-42,w*.5-24,30,ToyColor(pad),8);
+                Arrow(u+16,bottom-27,Math.Atan2(pad.Direction.X,-pad.Direction.Y),.64,White);
+                Type(ToyName(pad),u+w*.25,bottom-27,14,White,limit:w*.5-60);
             }
         }
 
@@ -217,8 +220,6 @@ namespace OffDuty.Desktop
             if(fx.Showdown!=null) ExtraPins(map,m);
         }
 
-        // At spawn, or with a full cart, several icons can be within a metre.
-        // Keep a dot on the real coordinate and lead to the closest free slot.
         private readonly double[] pinsX=new double[32],pinsY=new double[32];
         private int placed;
         private bool Available(double x,double y)

@@ -52,7 +52,7 @@ namespace OffDuty.Desktop
 
         public OfficeWindow()
         {
-            Text = "下班了，捞人！";
+            Text = Loc.AppTitle();
 #if OFFDUTY_APPLICATION
             appIcon = Icon.ExtractAssociatedIcon(typeof(OfficeWindow).Assembly.Location);
             if (appIcon != null) Icon = appIcon;
@@ -125,6 +125,7 @@ namespace OffDuty.Desktop
             // leaving room for the window frame on an 800 x 600 desktop.
             MinimumSize=SizeFromClientSize(new Size(720,405));
             Game = new GameFlow(deck,profile,new GameMixer(assets),assets.Csv,assets.Roster.Practice);
+            Text = Loc.AppTitle();
             // Default 2x MSAA lowers fill cost for integrated GPUs; user-configurable (0/2/4x).
             surface = new WglSurface(this,Game.Client.MsaaSamples);
             Game.ActiveMsaa = surface.Samples;
@@ -262,6 +263,9 @@ namespace OffDuty.Desktop
         {
             if (display==null || Game==null || ClientSize.Width<=0 || ClientSize.Height<=0 ||
                 WindowState==FormWindowState.Minimized) return false;
+            Loc.Sync(Game.Client);
+            string title = Loc.AppTitle();
+            if (Text != title) Text = title;
             surface.Activate();
             display.Draw(ClientSize.Width,ClientSize.Height,Game);
             return true;
@@ -350,7 +354,7 @@ namespace OffDuty.Desktop
                 case Keys.W:case Keys.A:case Keys.S:case Keys.D:
                 case Keys.E:case Keys.R:case Keys.Q:case Keys.Space:case Keys.F9:case Keys.F:
                 case Keys.G:case Keys.D1:case Keys.D2:case Keys.D3:case Keys.D4:case Keys.D5:
-                case Keys.B:case Keys.V:case Keys.X:
+                case Keys.B:case Keys.V:case Keys.X:case Keys.L:
                 case Keys.ShiftKey:case Keys.LShiftKey:case Keys.RShiftKey:
                 case Keys.Home:case Keys.End:case Keys.Tab:case Keys.Enter:case Keys.Escape:
                 case Keys.Up:case Keys.Down:case Keys.Left:case Keys.Right:break;

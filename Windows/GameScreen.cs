@@ -10,7 +10,7 @@ namespace OffDuty.Desktop
         private readonly Canvas3D g;
         private readonly OfficeScene scene;
         private readonly OfficeCast cast;
-        private readonly Canvas3D.Texture mark;
+        private readonly Canvas3D.Texture markEn, markZh;
         private readonly MenuDisplay menu;
         private readonly ShiftHud hud;
 
@@ -22,8 +22,9 @@ namespace OffDuty.Desktop
                 scene=new OfficeScene(g);
                 cast=new OfficeCast(g);
                 scene.BuildDoor();
-                mark=TitleMark.Bake(g);
-                menu=new MenuDisplay(g,mark);
+                markEn=TitleMark.Bake(g,UiLang.En);
+                markZh=TitleMark.Bake(g,UiLang.Zh);
+                menu=new MenuDisplay(g,markEn,markZh);
                 hud=new ShiftHud(g);
             }
             catch {Dispose();throw;}
@@ -31,6 +32,7 @@ namespace OffDuty.Desktop
 
         public void Draw(int width,int height,GameFlow game)
         {
+            Loc.Sync(game.Client);
             var sim=game.Session.Simulation;
             var settings=game.Settings;
             cast.CollectorLevel=game.Tower?StampBook.Level(game.AlbumMask):0;
@@ -106,7 +108,8 @@ namespace OffDuty.Desktop
 
         public void Dispose()
         {
-            if(mark!=null) mark.Dispose();
+            if(markEn!=null) markEn.Dispose();
+            if(markZh!=null) markZh.Dispose();
             if(cast!=null) cast.Dispose();
             if(scene!=null) scene.Dispose();
         }

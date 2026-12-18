@@ -111,11 +111,10 @@ namespace OffDuty.Desktop.Tests
 
         private static void CheckHeading(int number)
         {
-            string name=number==1?"地下停车场":number==3?"深夜食堂":number==8?"快递部":number==12?"午休中心":
-                number==16?"大会场":number==23?"直播间":number==28?"公司中庭":number==38?"空中花园":"屋顶停机坪";
             string code=number==1?"B1":number.ToString("00")+"F";
+            string enName=Loc.FloorName(number);
             string heading=SignPainter.Department(number);
-            Check.That(heading.Contains(name) && heading.Contains(code),
+            Check.That(heading.Contains(enName) && heading.Contains(code),
                 "Wrong floor label "+heading);
         }
 

@@ -11,13 +11,15 @@ namespace OffDuty.Desktop
     {
         private static Color C(int rgb) { return Color.FromArgb(255,rgb>>16&255,rgb>>8&255,rgb&255); }
 
-        private static FontFamily Face()
+        private static FontFamily Face(UiLang lang)
         {
-            foreach(string name in new[]{"Noto Sans SC Black","Noto Sans CJK SC Black","Microsoft YaHei UI",
-                "Microsoft YaHei","SimHei","DengXian"})
+            string[] names = lang == UiLang.En
+                ? new[] { "Arial Rounded MT Bold", "Segoe UI Black", "Franklin Gothic Heavy", "Trebuchet MS", "Arial" }
+                : new[] { "Noto Sans SC Black", "Noto Sans CJK SC Black", "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "DengXian" };
+            foreach (string name in names)
             {
-                try {return new FontFamily(name);}
-                catch(ArgumentException) {}
+                try { return new FontFamily(name); }
+                catch (ArgumentException) { }
             }
             return FontFamily.GenericSansSerif;
         }
@@ -28,8 +30,11 @@ namespace OffDuty.Desktop
             using(var path=new GraphicsPath())
             using(var format=StringFormat.GenericTypographic)
             {
-                var style=face.Name.IndexOf("Black",StringComparison.OrdinalIgnoreCase)<0 &&
-                    face.IsStyleAvailable(FontStyle.Bold)?FontStyle.Bold:FontStyle.Regular;
+                bool alreadyHeavy = face.Name.IndexOf("Black", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    face.Name.IndexOf("Heavy", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    face.Name.IndexOf("Rounded MT Bold", StringComparison.OrdinalIgnoreCase) >= 0;
+                var style = !alreadyHeavy && face.IsStyleAvailable(FontStyle.Bold) ? FontStyle.Bold :
+                    face.IsStyleAvailable(FontStyle.Regular) ? FontStyle.Regular : FontStyle.Bold;
                 path.AddString(name,face,(int)style,172,new Point(0,0),format);
                 var b=path.GetBounds();
                 if(b.Width<=0 || b.Height<=0) return;
@@ -68,21 +73,40 @@ namespace OffDuty.Desktop
 
         internal static Canvas3D.Texture Bake(Canvas3D canvas)
         {
+            return Bake(canvas, UiLang.En);
+        }
+
+        internal static Canvas3D.Texture Bake(Canvas3D canvas, UiLang lang)
+        {
             using(var bitmap=new Bitmap(1650,1044,PixelFormat.Format32bppArgb))
             using(var draw=Graphics.FromImage(bitmap))
-            using(var face=Face())
+            using(var face=Face(lang))
             using(var upper=new GraphicsPath(FillMode.Winding))
             using(var lower=new GraphicsPath(FillMode.Winding))
             {
                 draw.ScaleTransform(3,3);
                 draw.SmoothingMode=SmoothingMode.AntiAlias;
-                Letter(upper,face,"下",49,68,119,112,8);
-                Letter(upper,face,"班",179,51,123,122,10);
-                Letter(upper,face,"了",314,42,114,115,8);
-                Letter(upper,face,"，",442,99,37,53,4);
-                Letter(lower,face,"捞",146,181,141,134,11);
-                Letter(lower,face,"人",298,167,131,128,12);
-                Letter(lower,face,"！",456,153,51,127,5);
+                if(lang==UiLang.En)
+                {
+                    Letter(upper,face,"O",82,66,112,110,9);
+                    Letter(upper,face,"F",208,52,92,112,8);
+                    Letter(upper,face,"F",314,40,92,112,8);
+                    Letter(lower,face,"D",86,184,96,124,10);
+                    Letter(lower,face,"U",194,173,94,124,10);
+                    Letter(lower,face,"T",299,162,88,124,10);
+                    Letter(lower,face,"Y",396,151,92,124,10);
+                    Letter(lower,face,"!",496,142,40,126,5);
+                }
+                else
+                {
+                    Letter(upper,face,"下",49,68,119,112,8);
+                    Letter(upper,face,"班",179,51,123,122,10);
+                    Letter(upper,face,"了",314,42,114,115,8);
+                    Letter(upper,face,"，",442,99,37,53,4);
+                    Letter(lower,face,"捞",146,181,141,134,11);
+                    Letter(lower,face,"人",298,167,131,128,12);
+                    Letter(lower,face,"！",456,153,51,127,5);
+                }
                 foreach(var path in new[]{upper,lower})
                 {
                     Line(draw,path,0x113139,32,12);

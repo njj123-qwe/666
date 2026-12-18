@@ -32,7 +32,7 @@ namespace OffDuty.Desktop
                 GroundRect(-.934,-1.132,1.868,2.198,0xfff1cc,1,.008);
                 GroundRect(-.411,-1.287,.822,.247,0x53727a,1,.011);
                 GroundRect(-.303,-1.21,.606,.102,gold,1,.013);
-                FloorInk("全员请假单",0,-.726,1.591,.407,ink,.015);
+                FloorInk(Loc.T("PTO LEAVE FORM","全员请假单"),0,-.726,1.62,.36,ink,.015);
                 GroundRect(-.807,-.458,1.614,.038,0x8c5142,1,.014);
                 for(int i=0;i<3;i++)
                 {
@@ -44,19 +44,19 @@ namespace OffDuty.Desktop
                 }
                 var cross=new PlanPoint(.449,.499);
                 RingAt(cross,.36,.038,.015,0xc25646,1,26,3);
-                FloorInk("盖章",cross.X,cross.Y,.487,.271,0xc25646,.018);
+                FloorInk(Loc.T("STAMP","盖章"),cross.X,cross.Y,.54,.22,0xc25646,.018);
                 if(signed)
                 {
                     g.RotateY(2.415);
                     RingAt(new PlanPoint(),.893,.064,.023,0xd72b34,1,36);
                     RingAt(new PlanPoint(),.779,.027,.023,0xd72b34,1,36);
                     GroundRect(-.822,-.341,1.644,.682,0xffefbf,.946,.024);
-                    FloorInk("批准",0,0,1.411,.784,0xc12226,.026);
+                    FloorInk(Loc.T("APPROVED","批准"),0,0,1.44,.52,0xc12226,.026);
                 }
                 g.Pop();
-                if(Range(p)>(signed?3.5:5.45) && Range(p)<17 && (!signed || tick-d.SignedAt>85))
-                    WorldTag(p,signed?"批准全员下班":d.Boss.OutAt>0?"甩锅敲开关":"站上请假单",
-                        .826,gold,signed?2.16:1.75,.39);
+                if(Range(p)>(signed?3.5:5.2) && Range(p)<13 && (!signed || tick-d.SignedAt>85))
+                    WorldTag(p,signed?Loc.T("PTO APPROVED","批准下班"):d.Boss.OutAt>0?Loc.T("FORGE WITH PAN","甩锅代签"):Loc.T("LEAVE FORM","站上请假单"),
+                        .826,gold,signed?1.95:1.65,.36);
                 if(signed && tick-d.SignedAt<48 && !reduce)
                 {
                     double f=(tick-d.SignedAt)/48.0;
@@ -83,15 +83,15 @@ namespace OffDuty.Desktop
                     g.Push();g.Move(V3.At(gate,1.62));g.RotateY(-sign*Math.PI*.5);
                     g.Quad(new V3(-1.48,.46,.318),new V3(1.48,.46,.318),
                         new V3(1.48,-.46,.318),new V3(-1.48,-.46,.318),0x143143);
-                    Plaque("侧门  /  等待批假",0,.168,.323,.34,0xffd972,0,2.75);
-                    Plaque("请老板在走廊盖章",0,-.201,.323,.23,0xffebce,0,2.72);
+                    Plaque(Loc.T("SHORTCUT / LOCKED","侧门 / 等待批假"),0,.168,.323,.30,0xffd972,0,2.75);
+                    Plaque(Loc.T("LURE BOSS TO STAMP PTO","请老板在走廊盖章"),0,-.201,.323,.21,0xffebce,0,2.72);
                     g.Pop();
                 }
                 else
                 {
                     for(int i=-1;i<=1;i+=2)
                         GroundRect(gate.X-.728,gate.Y+1.512*i-.069,1.456,.138,gold,.99,.058);
-                    if(Range(gate)>4 && Range(gate)<8.6) WorldTag(gate,"已批准  ·  近路",2.55,gold,2.51,.45);
+                    if(Range(gate)>4 && Range(gate)<8.6) WorldTag(gate,Loc.T("SHORTCUT OPEN","已批准 · 近路"),2.55,gold,2.2,.40);
                 }
             }
             if(site.Rail!=null) StudioTrack(site.Rail,d,tick,reduce);
@@ -107,7 +107,7 @@ namespace OffDuty.Desktop
                 RingAt(start,1.64,1.632,.028,0x132d3b,.66,32);
                 RingAt(start,1.65,.133,.037,hue,1,32,4,reduce?0:-tick*.019);
                 if(Range(start)>2.4)
-                    WorldTag(start,open?"摄影滑轨   E":"批假解锁滑轨",2.487,hue,2.66,.443);
+                    WorldTag(start,open?Loc.T("CAMERA RAIL [E]","摄影滑轨 E"):Loc.T("UNLOCK VIA PTO","批假解锁滑轨"),2.45,hue,2.35,.40);
             }
             if(!open) return;
             var points=path.Path;
@@ -140,12 +140,12 @@ namespace OffDuty.Desktop
         {
             switch(role)
             {
-                case Role.Monitor:return "拍照举报";
-                case Role.Meeting:return "全体开会";
-                case Role.Overtime:return "冲刺";
-                case Role.Blame:return "准备甩锅";
-                case Role.Flatter:return "鼓掌护驾";
-                default:return "抢功";
+                case Role.Monitor:return Loc.T("SPY CAM!","拍照举报");
+                case Role.Meeting:return Loc.T("MEETING!","全体开会");
+                case Role.Overtime:return Loc.T("CHARGING!","冲刺");
+                case Role.Blame:return Loc.T("REFLECT!","准备甩锅");
+                case Role.Flatter:return Loc.T("SHIELDING!","鼓掌护驾");
+                default:return Loc.T("STEALING!","抢功");
             }
         }
 
@@ -160,11 +160,11 @@ namespace OffDuty.Desktop
             bool action=a.Working(tick);
             bool stun=b.Stunned>tick;
             bool camera=a.Role==Role.Monitor;
-            if(range<19 && range>1.47)
+            if(range<14.5 && range>1.47)
             {
-                string name=stun?"Z z z":sign || action && !camera?StageName(a.Role):OfficeComedy.Name(a.Role);
-                double size=Math.Min(1.38,Math.Max(.77,range*.155));
-                WorldTag(p,name,a.Role==Role.Meeting?2.54:2.22,stun?0xa9d2fa:sign?0xffafa3:color,1.43*size,.344*size);
+                string name=stun?"Z z z":sign || action && !camera?StageName(a.Role):Loc.RoleName(a.Role);
+                double size=Math.Min(1.22,Math.Max(.74,range*.145));
+                WorldTag(p,name,a.Role==Role.Meeting?2.50:2.20,stun?0xa9d2fa:sign?0xffafa3:color,1.45*size,.33*size);
             }
             if(range<24) RingAt(p,.55,.051,.056,stun?0x82b9ff:color,.9,28,4,reduce?0:tick*.024);
             if(stun) StunTapeCoils(p,.70,.35,tick,reduce);

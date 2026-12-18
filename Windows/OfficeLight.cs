@@ -10,7 +10,10 @@ namespace OffDuty.Desktop
 
         private void BuildAccents()
         {
-            foreach (string text in new[] {"出口","16","茶水间","打印区","会议室","办公区","摸鱼部","绕行"})
+            foreach (string text in new[] {
+                "出口","16","茶水间","打印区","会议室","办公区","摸鱼部","绕行",
+                "EXIT","PANTRY","PRINT BAY","MEETING","DESKS","FLOOR 16","DETOUR"
+            })
                 signs.Add(text,Own(g.MakeLabel(text,72,true)));
             accents = Own(g.Compile(Details));
         }
@@ -33,7 +36,7 @@ namespace OffDuty.Desktop
             GlassGlints(24,0,-Math.PI*.5,8,false);
             GlassGlints(0,0,0,12,false);
             GlassGlints(24,16,Math.PI,12,false);
-            Letter("出口",12.155,2.833,Door+.284,.46,0xd3ffcc);
+            Letter(Loc.T("EXIT","出口"),12.155,2.833,Door+.284,.44,0xd3ffcc);
             Letter("16",14.875,1.793,.152,1.485,0xffdba6);
             Halo(9.192,1.747,.15,.783,.754,0x2d2332,.56);
             // Soft pool below each office lamp, visible also from low camera angles.

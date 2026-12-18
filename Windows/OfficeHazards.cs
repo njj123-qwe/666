@@ -64,7 +64,7 @@ namespace OffDuty.Desktop
             g.Push();
             g.Move(12.287,.017,7.267);
             g.RotateX(-Math.PI*.5);
-            Letter("绕行",0,0,0,.403,0xffefb7);
+            Letter(Loc.T("DETOUR","绕行"),0,0,0,.38,0xffefb7);
             g.Pop();
         }
 

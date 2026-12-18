@@ -499,14 +499,14 @@ namespace OffDuty.Desktop
         {
             var v=map.Annex.Vending;
             double dist=Range(v);
-            Plaque("自动售货机",20.35,1.96,.77,.145,0xffe48a,0,.92);
+            Plaque(Loc.T("VENDING SHOP","自动售货机"),20.35,1.96,.77,.14,0xffe48a,0,.92);
             if(dist>24) return;
             double spin=reduced?0:tick*.022;
             RingAt(v,1.05,1.04,.02,0x0f3240,.52,28);
             RingAt(v,1.06,.07,.024,0xffcc48,.92,28);
             RingAt(v,1.22,.038,.024,0x52f2dc,.78,28,4,spin);
-            if(dist>2.4 && dist<11)
-                WorldTag(v,"售货机  3/4/5",2.42,0xffd252,1.78,.36);
+            if(dist>2.4 && dist<9.5)
+                WorldTag(v,Loc.T("SHOP  [3/4/5]","售货机 3/4/5"),2.38,0xffd252,1.65,.34);
         }
 
         private void DrawDriftCharger(FloorMap map,DepartmentState d,int tick,bool reduced)

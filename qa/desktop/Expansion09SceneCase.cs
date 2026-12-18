@@ -395,7 +395,8 @@ namespace OffDuty.Desktop.Tests
                 string invite = host.Room.InviteString;
                 Check.That(invite.Contains("#" + host.HostPasscode), "InviteString missing passcode: " + invite);
                 host.CopyInviteCode();
-                Check.That(host.Notice.Contains("已复制邀请码"), "CopyInviteCode missing confirmation notice");
+                Check.That(host.Notice.Contains("Copied invite") || host.Notice.Contains("已复制邀请码"),
+                    "CopyInviteCode missing confirmation notice: " + host.Notice);
                 Check.That(hostWin.Render(), "Failed to render Room page with invite code");
 
                 // Navigate Guest to Join page, verify Shift+3 '#' typing & public toggle & invite paste!

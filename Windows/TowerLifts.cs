@@ -199,24 +199,24 @@ namespace OffDuty.Desktop
             int count=Math.Max(1,tower.FloorCount);
             int next=(floor+1)%count;
             string dest=tower.Visited(next)?DepartmentArt.For(tower.Number(next)).Code:"?";
-            dest+="  "+tower.Remaining(next)+" 人";
+            dest+=" · "+tower.Remaining(next);
             for (int i=0;i<2;i++)
             {
                 bool blue=i==1;
                 var area=blue?map.BlueLift:map.Delivery;
-                string name=blue?"换楼":"送人";
+                string name=blue?Loc.T("LIFT","换楼"):Loc.T("EXIT","送人");
                 double x=area.Center.X,z=blue?map.BlueLift.MaxY:3.01;
-                Plaque(name,x+.215,2.806,z+.126,.61,0xffffef);
+                Plaque(name,x+.215,2.806,z+.126,.54,0xffffef,0,1.72);
                 Plaque(blue?"F":"E",area.MaxX+.097,1.516,z+.172,.385,0xffffff);
                 for (int s=-1;s<=1;s+=2)
-                    Plaque(blue?"换楼":"送人",x+s*(area.Width*.5+.224),1.747,z*.5,.613,
-                        0xffffff,s*Math.PI*.5);
+                    Plaque(name,x+s*(area.Width*.5+.224),1.747,z*.5,.54,
+                        0xffffff,s*Math.PI*.5,1.65);
                 double at=blue?9.26:20.37;
-                Plaque(name,at,2.702,4.711,.509,0xffffff);
-                Plaque(name,at,2.702,4.569,.509,0xffffff,Math.PI);
+                Plaque(name,at,2.702,4.711,.46,0xffffff,0,1.55);
+                Plaque(name,at,2.702,4.569,.46,0xffffff,Math.PI,1.55);
             }
-            Plaque(dest,map.BlueLift.Center.X+.225,1.732,.191,.327,0xeaffff,0,1.04);
-            Plaque("收工",map.Delivery.MaxX+.097,1.251,3.182,.126,0xffefbd);
+            Plaque(dest,map.BlueLift.Center.X+.225,1.732,.191,.32,0xeaffff,0,1.04);
+            Plaque(Loc.T("END","收工"),map.Delivery.MaxX+.097,1.251,3.182,.12,0xffefbd);
         }
 
         private void TowerFeedback(Snapshot state,OfficeEffects fx,int floor,bool reduced)

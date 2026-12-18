@@ -45,7 +45,26 @@ namespace OffDuty.Desktop
 
         internal static Rectangle SettingsTabRect(int tab)
         {
-            return tab==0 ? new Rectangle(428,60,126,42) : new Rectangle(566,60,174,42);
+            return tab==0 ? new Rectangle(428,60,148,42) : new Rectangle(586,60,214,42);
+        }
+
+        internal static Rectangle DoorLangRect() { return new Rectangle(1118,22,130,38); }
+        internal static Rectangle DoorCollectionRect() { return new Rectangle(922,22,184,38); }
+        internal static Rectangle SettingsLangRect() { return new Rectangle(836,60,126,42); }
+
+        internal bool OnLanguage(int x,int y)
+        {
+            int localX=(int)LocalX(x), localY=(int)(y/Scale-Y);
+            if(Page==GamePage.Door) return DoorLangRect().Contains(localX,localY);
+            if(Page==GamePage.Settings) return SettingsLangRect().Contains(localX,localY);
+            return false;
+        }
+
+        internal bool OnCollection(int x,int y)
+        {
+            if(Page!=GamePage.Door) return false;
+            int localX=(int)LocalX(x), localY=(int)(y/Scale-Y);
+            return DoorCollectionRect().Contains(localX,localY);
         }
 
         internal int SettingsTabAt(int x,int y)

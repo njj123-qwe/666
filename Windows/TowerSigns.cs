@@ -164,27 +164,26 @@ namespace OffDuty.Desktop
         // this frame, including when returning from another window or floor.
         private void DepartmentSigns(FloorMap map)
         {
-            var art=DepartmentArt.For(map.Number);
             var shelf=DepartmentArt.FacingLift(map);
             if(shelf.Width>0)
             {
                 for(int s=-1;s<=1;s+=2)
                     Plaque(SignPainter.Department(map.Number),shelf.Center.X,2.43,shelf.MinY+.212+s*.112,
-                        .508,0xfff9dd,s<0?Math.PI:0,2.183);
+                        .46,0xfff9dd,s<0?Math.PI:0,2.183);
                 if(map.Number==8)
-                    Plaque("退货区",shelf.Center.X,1.854,shelf.MinY+.15,.253,0xffd354,Math.PI,1.152);
+                    Plaque(Loc.T("RETURNS","退货区"),shelf.Center.X,1.854,shelf.MinY+.15,.24,0xffd354,Math.PI,1.152);
             }
             var b=map.Landmark;
             if(b.Kind!=BlockKind.Landmark) return;
-            Plaque(art.Aside,b.MaxX+.011,.435,b.Center.Y,.269,0xffe4ad,Math.PI*.5,b.Depth-.687);
-            Plaque(art.Title,b.MinX-.011,.435,b.Center.Y,.267,0xffe8b6,-Math.PI*.5,b.Depth-.667);
+            Plaque(Loc.FloorAside(map.Number),b.MaxX+.011,.435,b.Center.Y,.25,0xffe4ad,Math.PI*.5,b.Depth-.687);
+            Plaque(Loc.FloorTitle(map.Number),b.MinX-.011,.435,b.Center.Y,.25,0xffe8b6,-Math.PI*.5,b.Depth-.667);
             if(map.Number==16)
             {
                 const double a=DepartmentArt.Front;
                 double x=b.Center.X+.164*b.Width-.247*Math.Cos(a),z=b.Center.Y-.047+.247*Math.Sin(a);
                 for(int s=-1;s<=1;s+=2)
-                    Plaque("领导的「一分钟」",x+.091*s*Math.Sin(a),1.357,z+.091*s*Math.Cos(a),
-                        .184,0xffdf91,s>0?a:a+Math.PI,1.08);
+                    Plaque(Loc.T("BOSS'S \"1 MIN\"","领导的「一分钟」"),x+.091*s*Math.Sin(a),1.357,z+.091*s*Math.Cos(a),
+                        .175,0xffdf91,s>0?a:a+Math.PI,1.08);
             }
         }
     }

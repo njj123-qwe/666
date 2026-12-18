@@ -98,25 +98,65 @@ namespace OffDuty.Desktop
                 new V3(x, y + h, 0), tint, opacity);
         }
 
+        private static readonly FontFamily LatinDisplay = PickFont(new[] {
+            "Arial Rounded MT Bold", "Trebuchet MS", "Segoe UI Semibold", "Segoe UI"
+        });
+        private static readonly FontFamily LatinBody = PickFont(new[] {
+            "Segoe UI Semibold", "Trebuchet MS", "Segoe UI"
+        });
+        private static readonly FontFamily CjkFace = PickFont(new[] {
+            "Microsoft YaHei UI", "Noto Sans SC", "Microsoft YaHei", "SimHei"
+        });
+
+        private static FontFamily PickFont(string[] candidates)
+        {
+            for (int i = 0; i < candidates.Length; ++i)
+            {
+                try { return new FontFamily(candidates[i]); }
+                catch (ArgumentException) { }
+            }
+            return FontFamily.GenericSansSerif;
+        }
+
+        private static bool HasCjk(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            for (int i = 0; i < text.Length; ++i)
+                if (text[i] >= 0x2E80) return true;
+            return false;
+        }
+
+        private static Font CreateLabelFont(string text, int pixels, bool bold)
+        {
+            bool cjk = HasCjk(text);
+            var family = cjk ? CjkFace : (bold ? LatinDisplay : LatinBody);
+            FontStyle style = FontStyle.Regular;
+            if (bold && family.IsStyleAvailable(FontStyle.Bold)) style = FontStyle.Bold;
+            else if (!family.IsStyleAvailable(FontStyle.Regular) && family.IsStyleAvailable(FontStyle.Bold))
+                style = FontStyle.Bold;
+            float px = cjk ? pixels : (float)(pixels * (bold ? 0.96 : 0.98));
+            return new Font(family, Math.Max(8f, px), style, GraphicsUnit.Pixel);
+        }
+
         // Permanent signage can be recorded into a display list. Caller may dispose early.
         public Texture MakeLabel(string text, int pixels, bool bold = false)
         {
-            using (var font = new Font("Microsoft YaHei UI", pixels, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var font = CreateLabelFont(text, pixels, bold))
             using (var style = (StringFormat)StringFormat.GenericTypographic.Clone())
             using (var probe = new Bitmap(1, 1))
             using (var brush = Graphics.FromImage(probe))
             {
                 style.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
-                brush.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                brush.TextRenderingHint = TextRenderingHint.AntiAlias;
                 var size = brush.MeasureString(text, font, PointF.Empty, style);
                 float advance = size.Width;
-                int w = Math.Max(4, (int)Math.Ceiling(size.Width) + 4);
+                int w = Math.Max(4, (int)Math.Ceiling(size.Width) + 6);
                 int h = Math.Max(4, (int)Math.Ceiling(size.Height) + 4);
                 using (var image = new Bitmap(w, h))
                 using (var draw = Graphics.FromImage(image))
                 {
-                    draw.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-                    draw.DrawString(text, font, Brushes.White, 2, 2, style);
+                    draw.TextRenderingHint = TextRenderingHint.AntiAlias;
+                    draw.DrawString(text, font, Brushes.White, 3, 2, style);
                     draw.Flush();
                     return Upload(image, advance);
                 }

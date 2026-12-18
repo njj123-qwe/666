@@ -724,7 +724,7 @@ namespace OffDuty.Desktop.Tests
                     if(ShiftHud.StopName(book,i)!="?") ++known;
                 }
                 Console.WriteLine("shownBeforeOpening={0}, routeNamesAfterFirstOpen={1}",before,known);
-                Check.That(before==0 && known==1 && ShiftHud.StopName(book,0).Contains("深夜食堂"),"Wrong itinerary");
+                Check.That(before==0 && known==1 && ShiftHud.StopName(book,0).Contains(Loc.FloorName(3)),"Wrong itinerary");
                 trip.Collect(0);
                 using(Draw(window,screen,a,"carry")){}
                 Check.That(a.Hints.Prompt.Contains("右键"),"Holding a colleague must teach the slide");

@@ -20,6 +20,7 @@ namespace OffDuty.Desktop
         public bool ToggleOverlays;
         public bool BorderlessFullscreen;
         public bool VSync;
+        public UiLang Language;
         public int MsaaSamples
         {
             get { return msaa; }
@@ -34,14 +35,15 @@ namespace OffDuty.Desktop
             ToggleOverlays = false;
             BorderlessFullscreen = false;
             VSync = true;
+            Language = UiLang.En;
             MsaaSamples = 2;
         }
 
         internal string Encode()
         {
-            return string.Format(CultureInfo.InvariantCulture, "client1|{0}|{1}|{2}|{3}|{4}",
+            return string.Format(CultureInfo.InvariantCulture, "client2|{0}|{1}|{2}|{3}|{4}|{5}",
                 InvertY ? 1 : 0, ToggleOverlays ? 1 : 0, BorderlessFullscreen ? 1 : 0,
-                VSync ? 1 : 0, MsaaSamples);
+                VSync ? 1 : 0, MsaaSamples, Language == UiLang.Zh ? "zh" : "en");
         }
 
         internal static ClientSettings Decode(string text)
@@ -50,14 +52,30 @@ namespace OffDuty.Desktop
             if (string.IsNullOrEmpty(text)) return c;
             var fields = text.Split('|');
             int samples;
-            if (fields.Length != 6 || fields[0] != "client1" ||
-                !int.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out samples))
+            if (fields.Length == 6 && fields[0] == "client1" &&
+                int.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out samples))
+            {
+                c.InvertY = fields[1] == "1";
+                c.ToggleOverlays = fields[2] == "1";
+                c.BorderlessFullscreen = fields[3] == "1";
+                c.VSync = fields[4] == "1";
+                c.MsaaSamples = samples;
+                c.Language = UiLang.En;
+                string canonical = string.Format(CultureInfo.InvariantCulture, "client1|{0}|{1}|{2}|{3}|{4}",
+                    c.InvertY ? 1 : 0, c.ToggleOverlays ? 1 : 0, c.BorderlessFullscreen ? 1 : 0,
+                    c.VSync ? 1 : 0, c.MsaaSamples);
+                return canonical == text ? c : new ClientSettings();
+            }
+            if (fields.Length != 7 || fields[0] != "client2" ||
+                !int.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out samples) ||
+                (fields[6] != "en" && fields[6] != "zh"))
                 return c;
             c.InvertY = fields[1] == "1";
             c.ToggleOverlays = fields[2] == "1";
             c.BorderlessFullscreen = fields[3] == "1";
             c.VSync = fields[4] == "1";
             c.MsaaSamples = samples;
+            c.Language = fields[6] == "zh" ? UiLang.Zh : UiLang.En;
             return c.Encode() == text ? c : new ClientSettings();
         }
 

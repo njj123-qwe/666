@@ -35,16 +35,17 @@ namespace OffDuty.Desktop
 
         private void WorldTag(PlanPoint p,string text,double y,int accent,double width,double height)
         {
+            double w=width*.82, h=height*.80;
             g.Push();
             g.Move(V3.At(p,y));
             g.RotateY(-g.Camera.Yaw);
-            g.Quad(new V3(-width*.5,height*.5,0),new V3(width*.5,height*.5,0),
-                new V3(width*.5,-height*.5,0),new V3(-width*.5,-height*.5,0),0x112539,.94);
-            g.Quad(new V3(-width*.5,height*.5,.003),new V3(width*.5,height*.5,.003),
-                new V3(width*.5,height*.41,.003),new V3(-width*.5,height*.41,.003),accent);
-            g.Triangle(new V3(-height*.19,-height*.5,0),new V3(height*.19,-height*.5,0),
-                new V3(0,-height*.731,0),accent);
-            Plaque(text,0,-height*.025,.011,height*.82,accent,0,width-.109);
+            g.Quad(new V3(-w*.5,h*.5,0),new V3(w*.5,h*.5,0),
+                new V3(w*.5,-h*.5,0),new V3(-w*.5,-h*.5,0),0x0c1e2e,.82);
+            g.Quad(new V3(-w*.5,h*.5,.003),new V3(w*.5,h*.5,.003),
+                new V3(w*.5,h*.40,.003),new V3(-w*.5,h*.40,.003),accent);
+            g.Triangle(new V3(-h*.16,-h*.5,0),new V3(h*.16,-h*.5,0),
+                new V3(0,-h*.68,0),accent);
+            Plaque(text,0,-h*.02,.011,h*.76,accent,0,w-.09);
             g.Pop();
         }
 
@@ -63,8 +64,8 @@ namespace OffDuty.Desktop
             RingAt(p,.775,.043,.027,color,.95,24,3,reduce?0:tick*.032);
             g.Shadow(p.X,.026,p.Y,1.12,1.12,color,.31);
             if(range<1.46) return;
-            double size=Math.Min(1.05,Math.Max(.64,range*.16));
-            if(range<9.6) WorldTag(p,StampBook.Title(id),1.551,color,1.43*size,.36*size);
+            double size=Math.Min(.96,Math.Max(.62,range*.15));
+            if(range<7.8) WorldTag(p,Loc.StampTitle(id),1.52,color,1.42*size,.35*size);
             for(int i=0;i<5;++i)
             {
                 double a=(i*4.74)+(reduce?0:tick*.032);
@@ -76,9 +77,7 @@ namespace OffDuty.Desktop
 
         private static string FeatureTitle(int number)
         {
-            int dept=StampBook.Department(number);
-            if(dept>=0) return StampBook.Title(11+dept);
-            return number==1?"漂移充电桩":number==28?"跨层滑道":number==50?"停机坪强风":"部门机关";
+            return Loc.FeatureName(number);
         }
 
         private void ShowFeature(DepartmentState d,FloorMap map,int tick,bool reduce)
@@ -94,8 +93,9 @@ namespace OffDuty.Desktop
             if(d.Number==28)
             {
                 DrawChuteProp(map,d,tick,reduce);
-                if(Range(p)>1.85 && Range(p)<13)
-                    WorldTag(p,!on?"滑道冷却中":"跨层滑道 · 滑椅直降",1.65,on?0x89f9ff:0xb8c3c0,2.24,.40);
+                if(Range(p)>1.85 && Range(p)<11.5)
+                    WorldTag(p,!on?Loc.T("CHUTE COOLDOWN","滑道冷却中"):Loc.T("EXPRESS CHUTE","跨层滑道 · 直降"),
+                        1.60,on?0x89f9ff:0xb8c3c0,2.10,.38);
                 return;
             }
             if(d.Number==3)
@@ -116,7 +116,7 @@ namespace OffDuty.Desktop
                 RingAt(to,.825,.115,.049,color,.93,24,4,spin);
                 GroundChevron(to,0,.49,.055,color,1);
                 if(Range(to)>1.85 && Range(to)<6.5)
-                    WorldTag(to,"签收口",.55,0xffdb94,1.064,.34);
+                    WorldTag(to,Loc.T("MAIL DROP","签收口"),.55,0xffdb94,1.12,.34);
             }
             if(d.Number==23 && on)
             {
@@ -155,9 +155,9 @@ namespace OffDuty.Desktop
                 }
             }
             else GroundChevron(p,0,.625,.057,color,.94);
-            if(Range(p)>1.85 && Range(p)<11)
-                WorldTag(p,!on&&!d.Wind(tick)?"冷却中":FeatureTitle(d.Number),
-                    d.Number==3?1.19:.528,on||d.Wind(tick)?0xffefb5:0xb8c3c0,1.62,.407);
+            if(Range(p)>1.85 && Range(p)<9.5)
+                WorldTag(p,!on&&!d.Wind(tick)?Loc.T("COOLDOWN","冷却中"):FeatureTitle(d.Number),
+                    d.Number==3?1.19:.528,on||d.Wind(tick)?0xffefb5:0xb8c3c0,1.62,.38);
         }
 
         // A fired seal leaves a brief receipt at the original aim point,
@@ -176,7 +176,7 @@ namespace OffDuty.Desktop
             g.Push();
             g.Move(V3.At(p,.097));
             g.RotateY(.19);
-            var ink=g.Label("加班",96,true);
+            var ink=g.Label(Loc.T("OVERTIME","加班"),96,true);
             g.Image(ink,new V3(-1.04,0,-.619),new V3(1.04,0,-.619),
                 new V3(1.04,0,.619),new V3(-1.04,0,.619),0xb81e26,fade);
             for(int s=-1;s<=1;s+=2)
@@ -276,7 +276,7 @@ namespace OffDuty.Desktop
             if(asleep)
             {
                 StunTapeCoils(p,.74,director?.46:boss?.44:.36,tick,reduced);
-                if(Range(p)>1.75) WorldTag(p,"定身中！",boss?2.54:1.94,0xffe354,.96,.338);
+                if(Range(p)>1.75) WorldTag(p,Loc.T("STUNNED!","定身中！"),boss?2.50:1.92,0xffe354,1.15,.34);
             }
             if(foe.Attack==Strike.Waiting) return;
             double time=Math.Min(1,(tick-foe.WindUp)/(double)Manager.Duration(foe.Attack));
@@ -289,7 +289,7 @@ namespace OffDuty.Desktop
                 RingAt(foe.Aim,rad-.22,.06,.073,0xffdf6a,pulse,44,4,reduced?0:tick*.035);
                 RingAt(foe.Aim,Math.Max(.2,rad*(1-time)),.13,.075,0xfff0b2,.94,40);
                 if(Range(foe.Aim)>1.6 && Range(foe.Aim)<16)
-                    WorldTag(foe.Aim,"KPI 审计冲击波！",1.2,0xff62ab,2.1,.38);
+                    WorldTag(foe.Aim,Loc.T("AUDIT WAVE!","KPI 审计冲击波！"),1.2,0xff62ab,1.95,.36);
                 return;
             }
             if(foe.Attack==Strike.Laser)
@@ -336,7 +336,7 @@ namespace OffDuty.Desktop
             if(!boss)
             {
                 Halo(p.X,1.486,p.Y,.62,.49,0xff3333,pulse*.59);
-                WorldTag(p,"正在拍照",2.029,0xff81ab,1.42,.327);
+                WorldTag(p,Loc.T("SNAPPING!","正在拍照"),2.02,0xff81ab,1.40,.32);
             }
             int multi=boss && foe.Health*2<=foe.Maximum?1:0;
             for(int i=-multi;i<=multi;i++)

@@ -7,25 +7,30 @@ namespace OffDuty.Desktop
 {
     internal sealed partial class MenuDisplay : SignPainter
     {
-        private readonly Canvas3D.Texture logo;
+        private readonly Canvas3D.Texture logoEn, logoZh;
         private MenuLayout layout;
         private GameFlow flow;
         private double time;
-        private static readonly string[] OptionNames={
+        private static readonly string[] OptionNamesEn={
+            "Field of View","Mouse Sensitivity","Grab Mode","Reduced Motion","Master Volume","Mute Audio","Subtitles",
+            "Invert Y-Axis","Map & Book Key","Borderless Fullscreen","VSync","Anti-Aliasing"
+        };
+        private static readonly string[] OptionNamesZh={
             "水平视野","鼠标灵敏度","抓取方式","减少动态","音量","静音","字幕",
             "反转 Y 轴","地图与图鉴按键","无边框全屏","垂直同步","抗锯齿"
         };
 
-        internal MenuDisplay(Canvas3D g,Canvas3D.Texture logo):base(g) {this.logo=logo;}
+        internal MenuDisplay(Canvas3D g,Canvas3D.Texture en,Canvas3D.Texture zh):base(g) {logoEn=en; logoZh=zh;}
 
         internal void Paint(GameFlow game,MenuLayout grid)
         {
+            Loc.Sync(game.Client);
             layout=grid;
             flow=game;
             time=flow.Settings.ReducedMotion?0:game.Seconds;
             Begin(layout.Scale);
             bool door=game.Page==GamePage.Door || game.Page==GamePage.Reopen;
-            if(!door) G.Rect(0,0,W,H,0x051f2a,.68);
+            if(!door) G.Rect(0,0,W,H,0x051f2a,.72);
             At(layout.X,layout.Y);
             switch(game.Page)
             {
@@ -39,10 +44,19 @@ namespace OffDuty.Desktop
             Back();
         }
 
+        private void LangToggle(Rectangle r)
+        {
+            Box(r.X,r.Y+3,r.Width,r.Height,0x05151e,11,.45);
+            Box(r.X,r.Y,r.Width,r.Height,Deep,11,.94);
+            double half=(r.Width-8)*.5;
+            bool en=Loc.IsEn;
+            Box(r.X+4+(en?0:half),r.Y+4,half,r.Height-8,Gold,8);
+            Type("EN",r.X+4+half*.5,r.Y+r.Height*.5,15,en?Ink:Paper);
+            Type("中文",r.X+4+half*1.5,r.Y+r.Height*.5,15,en?Paper:Ink);
+        }
+
         private void Door()
         {
-            // Gate the background shimmer and floating specks independently
-            // of the camera. The keyboard focus remains perfectly stationary.
             for(int i=0;i<35;i++)
             {
                 double x=(i*149%1248)+9*Math.Sin(i+time*.44);
@@ -51,7 +65,6 @@ namespace OffDuty.Desktop
                     Disk(x,y,i%3==0?2:1,0xffeba1,.39+.24*Math.Cos(i+time));
             }
             At(68,45+3*Math.Sin(time*1.72));
-            // Wheels and swept trolley deck beneath the heavy lettering.
             At(99,327,-.074);
             foreach(int x in new[]{71,320})
             {
@@ -74,78 +87,84 @@ namespace OffDuty.Desktop
             Stroke(0,0,0,-23,5,Ink);Stroke(0,0,0,17,6,Ink);Disk(0,0,5,Orange);
             Box(-6,-46,12,10,Ink,3); Box(-12,-54,24,10,Ink,3);Box(-9,-54,18,6,Orange,2);
             Back();
-            G.Image(logo,0,0,550,348);
+            G.Image(Loc.IsEn?logoEn:logoZh,0,0,550,348);
             Back();
+
+            // Clean Top-Right Utility Bar: [B] Collection + [EN | 中文] Language Switcher.
+            if(flow.Page!=GamePage.Reopen)
+            {
+                LangToggle(MenuLayout.DoorLangRect());
+                if(flow.Tower)
+                {
+                    var col=MenuLayout.DoorCollectionRect();
+                    Box(col.X,col.Y+3,col.Width,col.Height,0x05151e,11,.45);
+                    Box(col.X,col.Y,col.Width,col.Height,Deep,11,.94);
+                    Key("B",col.X+22,col.Y+col.Height*.5,26,22,Gold);
+                    Type(Loc.T("Book","收藏册"),col.X+44,col.Y+col.Height*.5,15,White,0,limit:76);
+                    Type(StampBook.Size(flow.AlbumMask)+"/30",col.Right-12,col.Y+col.Height*.5,15,Gold,1);
+                    string equippedTitle=Loc.ActiveTitle(flow.Career);
+                    int grade=StampBook.Level(flow.AlbumMask);
+                    if(!string.IsNullOrEmpty(equippedTitle))
+                    {
+                        Box(col.X+8,col.Bottom+6,col.Width-16,24,Deep,8,.88);
+                        Type("★ "+equippedTitle,col.X+col.Width*.5,col.Bottom+18,13,Gold,limit:col.Width-28);
+                    }
+                    else if(grade>0)
+                    {
+                        Box(col.X+16,col.Bottom+6,col.Width-32,24,Deep,8,.88);
+                        Type(Loc.StampGrade(grade),col.X+col.Width*.5,col.Bottom+18,13,OfficeCast.Enamels[grade],limit:col.Width-44);
+                    }
+                }
+            }
+
+            // Clean Elevator Door: one diegetic shift plaque + two sleek quick-mode cards (no middle clutter).
             if(flow.Tower)
             {
-                At(841,245,-.048);
-                Box(-159,-45,321,103,Deep,13,.44);
-                Box(-162,-50,324,100,Ink,13);
-                Box(-157,-45,314,90,Paper,10);
-                Disk(-144,-31,5,0xba9360);
-                Disk(144,-31,5,0xba9360);
-                Type("每局随机抽四层",0,-14,31,Ink);
-                Type("想先接谁，都听你的",0,21,19,0x23615d);
+                At(836,248,-.042);
+                Box(-152,-38,308,82,Deep,12,.38);
+                Box(-154,-42,308,82,Ink,12);
+                Box(-149,-37,298,72,Paper,9);
+                Disk(-136,-25,4.5,0xba9360);
+                Disk(136,-25,4.5,0xba9360);
+                Type(Loc.T("4 RANDOM FLOORS","每局随机抽四层"),0,-11,24,Ink,limit:260);
+                Type(Loc.T("Rescue coworkers · Beat the clock","想先接谁，都听你的"),0,17,15,0x23615d,bold:false,limit:266);
                 Back();
             }
             if(flow.Page==GamePage.Reopen)
             {
                 Box(171,428,321,58,Ink,16);
-                Type("下一班，准备开门",331,456,24,Gold);
+                Type(Loc.T("OPENING NEXT SHIFT...","下一班，准备开门"),331,456,22,Gold);
                 return;
-            }
-            if(flow.Tower)
-            {
-                At(836,356,-.048);
-                Box(-144,-23,288,50,Deep,13,.4);
-                Box(-144,-26,288,49,Deep,13,.97);
-                Key("B",-92,-2,32,27,Gold);
-                Type(flow.Client.ToggleOverlays?"按键":"按住",-124,-2,15,Paper);
-                Type("下班收藏册",-10,-2,20,White);
-                Type(StampBook.Size(flow.AlbumMask)+" / 30",94,-2,19,Gold);
-                int grade=StampBook.Level(flow.AlbumMask);
-                string equippedTitle=flow.Career!=null?flow.Career.ActiveTitleOrNull():null;
-                if(!string.IsNullOrEmpty(equippedTitle))
-                {
-                    Box(-94,25,188,30,Ink,10);
-                    Type("★ "+equippedTitle,0,40,17,Gold,limit:174);
-                }
-                else if(grade>0)
-                {
-                    Box(-79,25,158,30,Ink,10);
-                    Type(StampBook.Grade(grade),0,40,17,OfficeCast.Enamels[grade]);
-                }
-                Back();
             }
             if(flow.Tower && !flow.PracticeOnly)
             {
-                At(836,472,-.048);
-                Box(-159,-36,324,85,Deep,13,.44);
-                Box(-162,-41,324,84,Ink,12);
-                Box(-157,-36,314,74,flow.OnLesson?0xffefac:0xffd06a,9);
-                Key("V",-119,-3,42,38,Ink,Paper);
-                Type("骗老板批假",24,-11,25,Ink);
-                Type("直播间练习  ·  不计纪录",24,16,16,0x68401f);
+                At(836,472,-.042);
+                Box(-155,-34,314,76,Deep,12,.40);
+                Box(-158,-38,314,76,Ink,12);
+                Box(-153,-33,304,66,flow.OnLesson?0xffefac:0xffd06a,9);
+                Key("V",-118,-1,38,34,Ink,Paper);
+                Type(Loc.T("PTO PRACTICE","骗老板批假"),22,-10,21,Ink,limit:210);
+                Type(Loc.T("Live Studio tutorial · Unranked","直播间练习 · 不计纪录"),22,14,14,0x68401f,bold:false,limit:216);
                 Back();
 
-                At(836,574,-.048);
-                Box(-159,-34,324,80,Deep,13,.44);
-                Box(-162,-39,324,78,Ink,12);
-                Box(-157,-34,314,68,flow.OnExploreCard?0xa8f9e4:0x4ce3be,9);
-                Key("X",-119,-2,42,36,Ink,Paper);
-                Type("自由探索",24,-10,24,Ink);
-                Type("九层全开  ·  无限时漫游",24,15,16,0x114942);
+                At(836,574,-.042);
+                Box(-155,-33,314,74,Deep,12,.40);
+                Box(-158,-37,314,74,Ink,12);
+                Box(-153,-32,304,64,flow.OnExploreCard?0xa8f9e4:0x4ce3be,9);
+                Key("X",-118,-1,38,34,Ink,Paper);
+                Type(Loc.T("FREE ROAM","自由探索"),22,-10,21,Ink,limit:210);
+                Type(Loc.T("All 9 floors · No timer","九层全开 · 无限时漫游"),22,14,14,0x114942,bold:false,limit:216);
                 Back();
             }
-            Button(0,flow.PracticeOnly?"单人练习":"一人下班","play",true);
-            Button(1,"一起玩","team");
-            Button(2,"设置","settings");
-            Button(3,"退出","exit");
-            Box(127,650,412,42,Deep,18,.86);
-            string note=flow.Notice.Length>0?flow.Notice:flow.SaveFailed?"设置只在本次运行中生效":
-                flow.PracticeOnly?"班表缺失或损坏，请重新完整解压":
-                flow.Tower?"WASD 移动   鼠标转向   局内 Esc 看玩法":"WASD 移动     鼠标转向     Esc 菜单";
-            Type(note,333,671,18,flow.Notice.Length>0?Gold:Paper,limit:384);
+            Button(0,flow.PracticeOnly?Loc.T("PRACTICE","单人练习"):Loc.T("PLAY SOLO","一人下班"),"play",true);
+            Button(1,Loc.T("CO-OP","一起玩"),"team");
+            Button(2,Loc.T("SETTINGS","设置"),"settings");
+            Button(3,Loc.T("QUIT","退出"),"exit");
+            Box(127,650,412,38,Deep,16,.84);
+            string note=flow.Notice.Length>0?flow.Notice:flow.SaveFailed?Loc.T("Settings temporary for this session","设置只在本次运行中生效"):
+                flow.PracticeOnly?Loc.T("Roster missing — reinstall cleanly","班表缺失或损坏，请重新完整解压"):
+                Loc.T("WASD Move · Mouse Look · [L] Language · Esc Help","WASD 移动 · 鼠标转向 · [L] 切换语言 · Esc 看玩法");
+            Type(note,333,669,15,flow.Notice.Length>0?Gold:Paper,bold:false,limit:388);
         }
 
         private void Button(int id,string text,string icon,bool main=false)
@@ -169,84 +188,101 @@ namespace OffDuty.Desktop
             double center=x+w/2;
             if(main && !small)
             {
-                Symbol(icon,x+39,y+h/2,31,Ink);
-                Type(text,center-19,y+h/2-1,31,Ink,limit:w-138);
-                Key("Enter",x+w-52,y+h/2-1,71,33,Ink,White);
+                Symbol(icon,x+38,y+h/2,28,Ink);
+                Type(text,center-18,y+h/2-1,26,Ink,limit:w-146);
+                Key("Enter",x+w-50,y+h/2-1,68,30,Ink,White);
             }
             else
             {
-                double t=small?24:25;
-                double group=Width(text,t)+39;
-                Symbol(icon,center-group/2+12,y+h/2,28,Ink);
-                Type(text,center+19,y+h/2-1,t,Ink,limit:w-54);
+                double t=small?20:23;
+                double group=Width(text,t)+36;
+                Symbol(icon,center-group/2+11,y+h/2,24,Ink);
+                Type(text,center+17,y+h/2-1,t,Ink,limit:w-52);
             }
             if(focus)
             {
-                double a=x-21-3*Math.Sin(time*5);
-                Tri(a-12,y+h/2-14,a+7,y+h/2,a-12,y+h/2+14,Deep);
-                Tri(a-10,y+h/2-10,a+4,y+h/2,a-10,y+h/2+10,Gold);
+                double a=x-20-3*Math.Sin(time*5);
+                Tri(a-11,y+h/2-12,a+6,y+h/2,a-11,y+h/2+12,Deep);
+                Tri(a-9,y+h/2-9,a+4,y+h/2,a-9,y+h/2+9,Gold);
             }
         }
 
         private void PaperSheet(double x,double y,double w,double h,int stripe)
         {
-            Box(x+8,y+12,w,h,Deep,26,.42);
-            Box(x,y+6,w,h,0xc99c6b,25);
-            Box(x,y,w,h,Paper,25);
-            Box(x,y,w,97,stripe,25);
-            Box(x,y+68,w,29,stripe);
+            Box(x+8,y+12,w,h,Deep,24,.42);
+            Box(x,y+6,w,h,0xc99c6b,23);
+            Box(x,y,w,h,Paper,23);
+            Box(x,y,w,92,stripe,23);
+            Box(x,y+64,w,28,stripe);
             for(int i=0;i<10;i++)
             {
                 double u=x+w-152+i*13;
-                Stroke(u,y+92,u+34,y+19,6,Paper,.069);
+                Stroke(u,y+86,u+34,y+18,6,Paper,.065);
             }
-            Box(x+w/2-46,y+12,92,11,Deep,6,.83);
-            Box(x+w/2-44,y+19,88,3,White,1,.26);
+            Box(x+w/2-46,y+11,92,10,Deep,5,.82);
+            Box(x+w/2-44,y+17,88,3,White,1,.24);
         }
 
         private void Pause()
         {
-            if(flow.Tower) PaperSheet(389,21,502,677,Ink);
+            if(flow.Tower) PaperSheet(360,34,560,644,Ink);
             else PaperSheet(389,110,502,485,Ink);
             bool online=flow.Room!=null;
-            Type(online?"联机菜单":"暂停一下",640,flow.Tower?77:167,34,White);
+            Type(online?Loc.T("CO-OP MENU","联机菜单"):Loc.T("PAUSED","暂停"),640,flow.Tower?84:162,32,White);
+            string vote=online?flow.Room.MenuVote:"";
+            Type(vote.Length>0?Loc.TranslatePortable(vote):online?Loc.T("Timer stays live in Co-op","联机时倒计时继续运行"):Loc.T("Clock paused — take a breather","时间已暂停，准备好再出发"),
+                640,flow.Tower?154:238,16,0x3c5f5d,bold:false);
             if(flow.Tower)
             {
-                string grip=flow.Settings.TapMode?"点左键拖人，再点放下或装车":"按住左键拖人，松开放下或装车";
-                Type(grip,640,150,20,Ink);
-                Type("右键扔纸团或开火   ·   拖人时右键滑送",640,185,20,0x087162);
-                string hold=flow.Client.ToggleOverlays?"按 ":"按住 ";
-                Type(hold+"Tab 看图和性格   ·   蓝梯按 F 换楼",640,217,19,0x175b86);
-                Type("站请假单，红圈一锁就跑   ·   直播间按 E 搭滑轨",640,552,18,0x9b4332);
-                Type("1/2 换装 · G 道具 · 3/4/5 售货机 · Shift 喷射 · "+hold+"B 收藏册",640,595,17,Ink,limit:470);
-                Type("空格刹车   ·   长按 R 扶正   ·   绿梯停稳 1 秒送达",640,625,18,Ink);
-                Type(online?"达标后房主在绿梯长按 E 收工，队友按 Q 取消":
-                    "达标后在绿梯面板长按 E 收工，也能继续接人",640,659,18,0x087162);
+                // Clean structured 2-column quick controls reference card
+                Box(390,176,500,104,0xf4dfb9,13);
+                string[,] rows={
+                    {Loc.T("LMB","左键"),Loc.T("Grab / Load Cart","拖同事 / 装车"),Loc.T("RMB","右键"),Loc.T("Shoot / Slide Chair","开火 / 滑送椅子")},
+                    {Loc.T("Tab / B","Tab / B"),Loc.T("Floor Map / Book","楼层地图 / 收藏册"),Loc.T("F / E","F / E"),Loc.T("Blue Lift / Interact","蓝梯换楼 / 互动")},
+                    {Loc.T("1 / 2 / G","1 / 2 / G"),Loc.T("Weapon / Gear / Tool","武器 / 装备 / 道具"),Loc.T("3-5 / Shift","3-5 / Shift"),Loc.T("Vending / Jet Boost","售货机 / 喷射推车")}
+                };
+                for(int r=0;r<3;++r)
+                {
+                    double ry=198+r*30;
+                    Key(rows[r,0],436,ry,66,22,Ink,Paper);
+                    Type(rows[r,1],478,ry,14,Ink,0,bold:false,limit:155);
+                    Key(rows[r,2],686,ry,66,22,Ink,Paper);
+                    Type(rows[r,3],728,ry,14,Ink,0,bold:false,limit:155);
+                }
             }
-            string vote=online?flow.Room.MenuVote:"";
-            Type(vote.Length>0?vote:online?"联机时，倒计时仍会继续":"时间停住了，准备好再走。",640,flow.Tower?261:252,20,Ink,bold:false);
-            Button(0,"继续","play",true);
-            Button(1,"设置","settings");
-            Button(2,"回门外","back");
-            Type(online?(flow.Room.IsHost?"房主离开将解散房间":"回门外将离开房间"):"Esc 继续    ·    回门外会结束本局",640,561,17,0x476665);
+            Button(0,Loc.T("RESUME","继续"),"play",true);
+            Button(1,Loc.T("SETTINGS","设置"),"settings");
+            Button(2,Loc.T("MAIN MENU","回门外"),"back");
+            if(flow.Tower)
+            {
+                Type(Loc.T("Tip: Lure Big Boss onto the Leave Form to unlock shortcuts!","提示：把老板引到走廊请假单上盖章，可解锁暗室近路与滑轨！"),
+                    640,564,15,0x8c3c2a,bold:false,limit:510);
+                Type(Loc.T("Space Brake · Hold R Flip Cart · Hold E at Exit Lift to Clock Out","空格刹车 · 长按 R 扶正推车 · 绿梯长按 E 收工"),
+                    640,594,14,0x395c5a,bold:false,limit:510);
+            }
+            Type(online?(flow.Room.IsHost?Loc.T("Leaving closes the room for everyone","房主离开将解散房间"):Loc.T("Leaving disconnects from the room","回门外将离开房间"))
+                :Loc.T("Esc Resume · Main Menu ends this run","Esc 继续 · 回门外会结束本局"),
+                640,flow.Tower?632:560,15,0x476665,bold:false);
         }
 
         private void Settings()
         {
             PaperSheet(285,27,710,633,Ink);
-            Type("设置",326,84,33,White,0);
+            Type(Loc.T("SETTINGS","设置"),316,80,28,White,0);
             for(int t=0;t<2;++t)
             {
                 var r=MenuLayout.SettingsTabRect(t);
                 bool activeTab=flow.SettingsTab==t;
                 Box(r.X,r.Y,r.Width,r.Height,activeTab?Gold:0x1b4f56,11);
-                Type(t==0?"基础":"画面与操作",r.X+r.Width*.5,r.Y+r.Height*.5,19,activeTab?Ink:Paper);
+                Type(t==0?Loc.T("Gameplay","基础"):Loc.T("Display & Controls","画面与操作"),
+                    r.X+r.Width*.5,r.Y+r.Height*.5,16,activeTab?Ink:Paper,limit:r.Width-16);
             }
-            Type("方向键调整  Esc 返回",962,84,16,Paper,1);
+            LangToggle(MenuLayout.SettingsLangRect());
             var p=flow.Settings;
             var c=flow.Client;
             int start=flow.SettingsTab==0?0:7;
             int end=flow.SettingsTab==0?7:12;
+            string[] names=Loc.IsEn?OptionNamesEn:OptionNamesZh;
             for(int i=start;i<end;i++)
             {
                 var b=layout.Item(i);
@@ -259,7 +295,7 @@ namespace OffDuty.Desktop
                     Tri(b.X+12,y-8,b.X+22,y,b.X+12,y+8,Gold);
                 }
                 else Box(b.X+24,b.Bottom,b.Width-48,1,0xd1bb93);
-                Type(OptionNames[i],355,y,21,fg,0);
+                Type(names[i],354,y,19,fg,0,limit:220);
                 if(i==0 || i==1 || i==4)
                 {
                     int value=i==0?p.HorizontalFov:i==1?p.Sensitivity:p.Volume;
@@ -269,39 +305,41 @@ namespace OffDuty.Desktop
                     Box(x,y-4,w*fraction,8,on?Gold:Teal,4);
                     Disk(x+w*fraction,y,10,on?Gold:Teal);
                     Disk(x+w*fraction,y,4,White);
-                    Type(value+(i==0?"°":"%"),897,y,21,fg);
+                    Type(value+(i==0?"°":"%"),897,y,19,fg);
                     Tri(x-34,y,x-24,y-7,x-24,y+7,fg);
                     Tri(x+w+34,y,x+w+24,y-7,x+w+24,y+7,fg);
                 }
                 else if(i==11)
                 {
-                    string quality=c.MsaaSamples==0?"关":c.MsaaSamples+"×";
+                    string quality=c.MsaaSamples==0?Loc.T("Off","关"):c.MsaaSamples+"x";
                     bool pendingRestart=c.MsaaSamples!=flow.ActiveMsaa;
-                    if(pendingRestart) Type("重启生效",735,y,16,on?Gold:0x9b4332,1);
+                    if(pendingRestart) Type(Loc.T("Restart req.","重启生效"),735,y,14,on?Gold:0x9b4332,1);
                     Tri(765,y,775,y-7,775,y+7,fg);
-                    Type(quality,835,y,21,fg);
+                    Type(quality,835,y,19,fg);
                     Tri(905,y,895,y-7,895,y+7,fg);
                 }
                 else
                 {
                     bool toggle=i==2?p.TapMode:i==3?p.ReducedMotion:i==5?p.Muted:i==6?p.Subtitles:
                         i==7?c.InvertY:i==8?c.ToggleOverlays:i==9?c.BorderlessFullscreen:c.VSync;
-                    string label=i==2?(toggle?"点按切换":"按住拖动"):
-                        i==8?(toggle?"按键切换":"按住显示"):toggle?"开":"关";
-                    if(i==9) Type("Alt+Enter / F11",775,y,15,on?Paper:0x476665,1);
-                    Type(label,842,y,20,fg,1);
+                    string label=i==2?(toggle?Loc.T("Tap","点按切换"):Loc.T("Hold","按住拖动")):
+                        i==8?(toggle?Loc.T("Toggle","按键切换"):Loc.T("Hold","按住显示")):
+                        toggle?Loc.T("On","开"):Loc.T("Off","关");
+                    if(i==9) Type("Alt+Enter / F11",772,y,13,on?Paper:0x476665,1,bold:false);
+                    Type(label,846,y,18,fg,1);
                     Box(870,y-14,57,28,toggle?0x10867c:0x728785,14);
                     Disk(884+(toggle?29:0),y,10,toggle?Green:White);
                 }
             }
             if(flow.SettingsTab==1)
-                Type("向下或点击页签可在「基础」与「画面与操作」之间切换",640,498,16,0x476665);
-            Button(12,"恢复默认","repeat");
-            Button(13,"完成","back");
+                Type(Loc.T("Use tabs above or Down arrow · Press [L] to switch language","点击顶部页签切换 · 按 [L] 快速切换 EN / 中文"),
+                    640,498,14,0x476665,bold:false);
+            Button(12,Loc.T("RESET","恢复默认"),"repeat");
+            Button(13,Loc.T("DONE","完成"),"back");
             string vote=flow.Room==null?"":flow.Room.MenuVote;
-            Type(vote.Length>0?vote:flow.Tower?"右键攻击或滑送   ·   1 / 2 换装   ·   G 道具   ·   B 收藏册":
-                "左键抓放    ·    空格刹车    ·    E 互动    ·    长按 R 扶正推车",640,636,
-                vote.Length>0?20:17,0x375955);
+            Type(vote.Length>0?Loc.TranslatePortable(vote)
+                :Loc.T("Arrow keys to adjust · [L] Language · Esc Back","方向键调整 · [L] 语言 · Esc 返回"),
+                640,636,15,0x375955,bold:false);
         }
 
         private static string Time(int ticks)
@@ -315,96 +353,105 @@ namespace OffDuty.Desktop
             var best=flow.Best;
             int color=r.Passed?0x087162:0x803c37;
             PaperSheet(280,44,720,603,color);
-            Type(flow.FreeExplore?"九层自由探索    /    漫游手记":
-                flow.Tower?"四层随机局    /    下班打卡单":"十六楼    /    下班打卡单",326,103,26,White,0);
-            string activeTitle=flow.Career!=null?flow.Career.ActiveTitleOrNull():null;
+            Type(flow.FreeExplore?Loc.T("FREE ROAM  /  TOUR LOG","九层自由探索  /  漫游手记"):
+                flow.Tower?Loc.T("4-FLOOR SHIFT  /  TIME CARD","四层随机局  /  下班打卡单"):Loc.T("FLOOR 16  /  TIME CARD","十六楼  /  下班打卡单"),
+                326,100,23,White,0,limit:350);
+            string activeTitle=Loc.ActiveTitle(flow.Career);
             if(flow.Tower && !string.IsNullOrEmpty(activeTitle))
-                Type("★ "+activeTitle,326,68,16,Gold,0,limit:260);
+                Type("★ "+activeTitle,326,68,15,Gold,0,limit:260);
             if(flow.Tower)
             {
-                Key("B",694,103,34,27,Gold);
-                string delta=flow.AlbumUnsaved?"仅本次运行":flow.NewStamps!=0?"本局 +"+StampBook.Size(flow.NewStamps):"";
-                Type("收藏册  "+StampBook.Size(flow.AlbumMask)+" / 30    "+delta,728,103,18,Paper,0,limit:223);
+                Key("B",702,100,32,25,Gold);
+                string delta=flow.AlbumUnsaved?Loc.T("Session","仅本次"):flow.NewStamps!=0?"+"+StampBook.Size(flow.NewStamps):"";
+                Type(Loc.T("Book ","收藏册 ")+StampBook.Size(flow.AlbumMask)+"/30  "+delta,734,100,16,Paper,0,limit:215);
             }
-            Type(flow.FreeExplore?"探索收工！":r.Passed?r.Delivered==r.Total?"全员下班！":"准点收工！":"时间到了",326,197,40,color,0);
-            string left=r.Passed?"送达 "+r.Delivered+" 人    ·    目标 "+r.Need+" 人":"送达 "+r.Delivered+" 人，还差 "+(r.Need-r.Delivered)+" 人";
-            Type(left,329,248,23,Ink,0);
+            Type(flow.FreeExplore?Loc.T("TOUR COMPLETE!","探索收工！")
+                :r.Passed?r.Delivered==r.Total?Loc.T("FULL CREW OUT!","全员下班！"):Loc.T("SHIFT CLEARED!","准点收工！")
+                :Loc.T("TIME'S UP!","时间到了"),
+                326,192,36,color,0,limit:430);
+            string left=r.Passed
+                ?Loc.T("Delivered "+r.Delivered+"  ·  Quota "+r.Need,"送达 "+r.Delivered+" 人 · 目标 "+r.Need+" 人")
+                :Loc.T("Delivered "+r.Delivered+"  ·  Short by "+(r.Need-r.Delivered),"送达 "+r.Delivered+" 人，还差 "+(r.Need-r.Delivered)+" 人");
+            Type(left,329,244,20,Ink,0,limit:310);
             if(flow.Tower && !flow.Rehearsal && !flow.FreeExplore && flow.EarnedCoins>0)
             {
-                Box(612,230,156,34,Ink,11);
-                Box(614,232,152,30,0xffe48c,9);
-                Type("本局 +"+flow.EarnedCoins+" 币",690,247,17,Ink,limit:142);
+                Box(616,227,150,34,Ink,11);
+                Box(618,229,146,30,0xffe48c,9);
+                Type("+"+flow.EarnedCoins+Loc.T(" COINS"," 币"),691,244,16,Ink,limit:136);
             }
             double appear=Math.Max(0,1-flow.Seconds/.27);
             double scale=flow.Settings.ReducedMotion?1:1+.12*appear*appear;
-            At(868,206,-.172,scale);
+            At(868,204,-.172,scale);
             int stamp=r.Passed?0xc94123:0x8c4d48;
-            Disk(0,0,81,Paper);
-            Arc(0,0,74,5,0,Math.PI*2,stamp);
-            Arc(0,0,66,2,0,Math.PI*2,stamp);
-            Type(flow.Tower?(r.Total-3)+" 人局":"16 F",0,-39,19,stamp);
-            Type(r.Passed?"已下班":"未达标",0,-1,31,stamp);
-            Stroke(-46,23,46,23,3,stamp);
-            if(r.Passed) Check(0,42,1.1,stamp);
-            else Type("重试",0,42,17,stamp);
+            Disk(0,0,78,Paper);
+            Arc(0,0,71,5,0,Math.PI*2,stamp);
+            Arc(0,0,63,2,0,Math.PI*2,stamp);
+            Type(flow.Tower?(r.Total-3)+"P":"16F",0,-37,17,stamp);
+            Type(r.Passed?Loc.T("OFF DUTY","已下班"):Loc.T("OVERTIME","未达标"),0,-1,23,stamp,limit:118);
+            Stroke(-44,22,44,22,3,stamp);
+            if(r.Passed) Check(0,40,1.0,stamp);
+            else Type(Loc.T("RETRY","重试"),0,40,16,stamp);
             Back();
-            Box(323,298,633,97,0xf5dfb8,15);
-            string[] name={"得分","用时","返岗","滑落"};
-            string[] value={r.Points.ToString(),Time(r.Ticks),r.Returns+" 次",r.Drops+" 次"};
+            Box(323,296,633,96,0xf5dfb8,14);
+            string[] name={Loc.T("SCORE","得分"),Loc.T("TIME","用时"),Loc.T("RETURNS","返岗"),Loc.T("DROPS","滑落")};
+            string[] value={r.Points.ToString(),Time(r.Ticks),r.Returns.ToString(),r.Drops.ToString()};
             double[] at={395,566,741,884};
             for(int i=0;i<4;i++)
             {
-                Type(name[i],at[i],322,17,0x526557);
-                Type(value[i],at[i],363,27,Ink);
-                if(i<3) Box(i==0?465:i==1?668:811,318,2,54,0xd5b98f);
+                Type(name[i],at[i],320,15,0x526557);
+                Type(value[i],at[i],361,25,Ink);
+                if(i<3) Box(i==0?465:i==1?668:811,316,2,54,0xd5b98f);
             }
             if(flow.Tower && flow.RoundHighlight!=HighlightKind.None)
             {
-                Box(323,406,633,54,Ink,13);
-                Box(326,409,627,48,0xffdf7a,11);
-                Type(OfficeComedy.HighlightText(flow.RoundHighlight,flow.RoundHighlightCount),
-                    640,433,19,Ink,limit:600);
+                Box(323,404,633,52,Ink,12);
+                Box(326,407,627,46,0xffdf7a,10);
+                Type(Loc.HighlightText(flow.RoundHighlight,flow.RoundHighlightCount),640,430,17,Ink,limit:600);
             }
             else
             {
                 bool neutral=r.Story=="本班 "+r.Total+" 人";
-                Type(neutral?"本班人数":"本班趣事",332,437,19,0x376f66,0);
-                Type(neutral?r.Total+" 人出勤":r.Story,457,437,23,Ink,0,limit:490);
+                Type(neutral?Loc.T("CREW SIZE","本班人数"):Loc.T("HIGHLIGHT","本班趣事"),332,434,17,0x376f66,0);
+                Type(neutral?Loc.T(r.Total+" coworkers",r.Total+" 人出勤"):Loc.TranslatePortable(r.Story),465,434,20,Ink,0,limit:480);
             }
-            for(int i=0;i<40;i++) Box(327+i*15.65,469,9,2,0xc7ab83);
+            for(int i=0;i<40;i++) Box(327+i*15.65,468,9,2,0xc7ab83);
             bool closed=flow.Room!=null && flow.Room.Closed;
-            string line=r.ExtraTicks>0?r.BonusNotice:
-                flow.Room!=null && !flow.Room.IsHost?"团队成绩由房主记录":
-                flow.Session.Shift.Practice?"练习班 · 不计纪录":
-                flow.SaveFailed?"本次成绩未能保存":
-                best==null?"下班达标后，记录本班最快时间和最高分":
-                "同班最好    "+Time(best.FastestTicks)+"     /     "+best.HighScore+" 分";
+            string line=r.ExtraTicks>0?Loc.TranslatePortable(r.BonusNotice):
+                flow.Room!=null && !flow.Room.IsHost?Loc.T("Team record saved by Host","团队成绩由房主记录"):
+                flow.Session.Shift.Practice?Loc.T("Practice shift · Unranked","练习班 · 不计纪录"):
+                flow.SaveFailed?Loc.T("Could not save record","本次成绩未能保存"):
+                best==null?Loc.T("Clear quota to set a personal best","下班达标后记录最快用时和最高分"):
+                Loc.T("Best  "+Time(best.FastestTicks)+"  /  "+best.HighScore+" pts","最好  "+Time(best.FastestTicks)+"  /  "+best.HighScore+" 分");
             if(flow.Tower)
             {
                 bool guest=flow.Room!=null && !flow.Room.IsHost;
-                string record=guest?"团队成绩由房主记录":flow.ScoreFailed && best==null?"同人数随机局 · 本次无法读取或保存纪录":
-                    best==null?"同人数随机局 · 达标后记录最高分和最快时间":
-                    "同人数随机局最好    "+Time(best.FastestTicks)+"     /     "+best.HighScore+" 分";
-                string note=closed?flow.Notice:r.ExtraTicks>0?r.BonusNotice:
-                    !r.Passed?"本局未达标，不计纪录":guest?"可和房主一起再开一局":"已保存本局复测单";
+                string record=guest?Loc.T("Team record saved by Host","团队成绩由房主记录")
+                    :flow.ScoreFailed && best==null?Loc.T("Could not load or save best record","本次无法读取或保存纪录")
+                    :best==null?Loc.T("Clear quota to set your best time & score","达标后记录最高分和最快用时")
+                    :Loc.T("Personal Best  "+Time(best.FastestTicks)+"  /  "+best.HighScore+" pts","最好成绩  "+Time(best.FastestTicks)+"  /  "+best.HighScore+" 分");
+                string note=closed?flow.Notice:r.ExtraTicks>0?Loc.TranslatePortable(r.BonusNotice):
+                    !r.Passed?Loc.T("Quota missed · Unranked","本局未达标，不计纪录")
+                    :guest?Loc.T("Ready up with Host for another shift","可和房主一起再开一局")
+                    :Loc.T("Shift replay ticket saved","已保存本局复测单");
                 if(flow.Rehearsal)
                 {
-                    record="直播间练习  ·  不计成绩和收藏";
-                    note="再来一局会进入随机四层，回主菜单按 V 可重练";
+                    record=Loc.T("Live Studio Practice · Unranked","直播间练习 · 不计成绩和收藏");
+                    note=Loc.T("Play Again enters a random 4-floor shift (Press [V] on menu to replay tutorial)","再来一局进入随机四层，回门外按 V 可重练");
                 }
                 else if(flow.FreeExplore)
                 {
-                    record="九层自由探索  ·  已打卡 "+flow.Career.VisitedFloorCount()+" / "+TowerFloor.Numbers.Count+" 层";
-                    note="探索进度已记入工牌衣橱，不计正式排名";
+                    record=Loc.T("Free Roam · Explored "+flow.Career.VisitedFloorCount()+" / "+TowerFloor.Numbers.Count+" floors",
+                        "九层自由探索 · 已打卡 "+flow.Career.VisitedFloorCount()+" / "+TowerFloor.Numbers.Count+" 层");
+                    note=Loc.T("Exploration progress saved to Wardrobe · Unranked","探索进度已记入工牌衣橱，不计正式排名");
                 }
                 else if(!string.IsNullOrEmpty(flow.StorageNotice)) note=flow.StorageNotice;
-                else if(flow.SaveFailed) note="设置未保存，请检查存储空间和写入权限";
-                Type(record,640,489,19,0x365856,limit:615);
-                Type(note,640,518,17,flow.SaveFailed?0x9e3529:0x476665,limit:615);
+                else if(flow.SaveFailed) note=Loc.T("Settings failed to save — check storage permissions","设置未保存，请检查存储空间和写入权限");
+                Type(record,640,489,17,0x365856,limit:615);
+                Type(note,640,518,15,flow.SaveFailed?0x9e3529:0x476665,bold:false,limit:615);
             }
-            else Type(closed?flow.Notice+"   ·   "+line:line,640,501,19,0x365856,limit:615);
-            Button(0,closed?"重新组队":flow.Room!=null?"回房再玩":"再来一班","repeat",true);
-            Button(1,"回门外","back");
+            else Type(closed?flow.Notice+" · "+line:line,640,501,17,0x365856,limit:615);
+            Button(0,closed?Loc.T("NEW LOBBY","重新组队"):flow.Room!=null?Loc.T("BACK TO LOBBY","回房再玩"):Loc.T("PLAY AGAIN","再来一班"),"repeat",true);
+            Button(1,Loc.T("MAIN MENU","回门外"),"back");
         }
     }
 }

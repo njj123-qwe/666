@@ -49,10 +49,12 @@ namespace OffDuty.Desktop
             Arrow(Mid-180,yMid-5,0,1.28,White);
             Arrow(Mid-145,yMid+3,Math.PI,1.28,White);
             bool arrived=left<=LiftRide.Opening;
-            string title=arrived?Department(effects.Tower.Number(viewer.Floor)):"正在换楼";
-            Type(title,Mid-98,yMid-13,35,White,0,limit:294);
-            for(int i=0;i<4;i++)
-                Box(Mid-96+i*73,yMid+20,66,8,
+            string title=arrived?Department(effects.Tower.Number(viewer.Floor)):Loc.T("ELEVATOR","正在换楼");
+            Type(title,Mid-98,yMid-13,32,White,0,limit:294);
+            int total=Math.Min(9,Math.Max(4,effects.Tower.FloorCount));
+            double segW=(288.0-(total-1)*6)/total;
+            for(int i=0;i<total;i++)
+                Box(Mid-96+i*(segW+6),yMid+20,segW,8,
                     i==viewer.Floor?Gold:effects.Tower.Visited(i)?Blue:0x32616e,4);
         }
     }
