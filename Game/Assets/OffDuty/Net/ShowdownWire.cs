@@ -4,12 +4,24 @@ using OffDuty.Play;
 
 namespace OffDuty.Net
 {
-    // Protocol 6. Values are full confirmed poses. Quantization is display-only:
+    // Protocol 7. Values are full confirmed poses. Quantization is display-only:
     // cm for coordinates and 1/10000 rad for headings. Never feed these back
     // into the host. Unknown floors do not occupy a record in the stream.
     internal static class ShowdownWire
     {
         internal const int ShotEntryBytes = 12;
+        private const int MaxComboModMask = (int)(ComboMod.StunStapler | ComboMod.RicochetPan |
+            ComboMod.RocketChair | ComboMod.JetCart);
+        private const int MaxShotFlagsMask = 15;
+        private const int MaxJetAhead = 400;
+        private const int MaxBoostAhead = 1000;
+        private const int MaxSlowAhead = 150;
+        private const int MaxBigEventAhead = 2000;
+
+        private static ushort ClampUShort(int value)
+        {
+            return (ushort)(value <= 0 ? 0 : value >= ushort.MaxValue ? ushort.MaxValue : value);
+        }
 
         private static void Put(BinaryWriter w, PlanPoint p)
         {
@@ -59,20 +71,26 @@ namespace OffDuty.Net
             Put(w, b.Aim);
             w.Write((short)Math.Round(b.Yaw * 10000));
         }
-        private static Manager ManagerPose(BinaryReader r, int tick, bool chief, int n, FloorMap map, bool deputy = false, bool hostLeft = false)
+        private static Manager ManagerPose(BinaryReader r, int tick, bool chief, int n, FloorMap map,
+            bool deputy = false, bool hostLeft = false, bool director = false)
         {
-            var b = new Manager { Maximum = ViewWire.Byte(r, 12) };
+            int maxCap = director ? ShowdownTuning.DirectorBaseHealth + (n - 1) * 2 : 12;
+            var b = new Manager { Maximum = ViewWire.Byte(r, maxCap) };
             if (b.Maximum == 0) return b;
             // Enemies scale Maximum HP by connected player count k in 1..n at spawn/hire time.
-            ViewWire.Require(deputy
-                ? b.Maximum >= 3 && b.Maximum <= 3 + n / 3
-                : chief
-                    ? b.Maximum >= 6 && b.Maximum <= 6 + (n - 1) * 2 && (b.Maximum - 6) % 2 == 0
-                    : b.Maximum >= 2 && b.Maximum <= 2 + n / 3);
+            ViewWire.Require(director
+                ? b.Maximum >= ShowdownTuning.DirectorBaseHealth &&
+                  b.Maximum <= ShowdownTuning.DirectorBaseHealth + (n - 1) * 2 &&
+                  (b.Maximum - ShowdownTuning.DirectorBaseHealth) % 2 == 0
+                : deputy
+                    ? b.Maximum >= 3 && b.Maximum <= 3 + n / 3
+                    : chief
+                        ? b.Maximum >= 6 && b.Maximum <= 6 + (n - 1) * 2 && (b.Maximum - 6) % 2 == 0
+                        : b.Maximum >= 2 && b.Maximum <= 2 + n / 3);
             b.Health = ViewWire.Byte(r, b.Maximum);
-            b.Attack = (Strike)ViewWire.Byte(r, (int)Strike.Trick);
+            b.Attack = (Strike)ViewWire.Byte(r, (int)Strike.Audit);
             b.Walking = ViewWire.Flag(r);
-            b.Wakes = Time(r, tick + 138);
+            b.Wakes = Time(r, tick + 180);
             b.WindUp = Time(r, tick);
             b.Stunned = Time(r, tick + 310);
             b.Ready = Time(r, tick + 345);
@@ -82,10 +100,13 @@ namespace OffDuty.Net
             b.Position = Point(r);
             b.Aim = Point(r);
             b.Yaw = Angle(r);
-            ViewWire.Require(map.CanStand(b.Position,.30) && b.Alive == (b.OutAt == 0) &&
+            ViewWire.Require(map.CanStand(b.Position, .30) && b.Alive == (b.OutAt == 0) &&
                 (b.Attack == Strike.Waiting || b.Active(tick) && b.Stunned <= tick && b.WindUp > 0 &&
-                 (hostLeft ? b.ImpactAt >= tick : b.ImpactAt > tick) && (deputy ? b.Attack == Strike.Trick : chief ?
-                 b.Attack == Strike.Pie || b.Attack == Strike.Seal : b.Attack == Strike.Report)));
+                 (hostLeft ? b.ImpactAt >= tick : b.ImpactAt > tick) &&
+                 (director ? b.Attack == Strike.Laser || b.Attack == Strike.Audit || b.Attack == Strike.Pie || b.Attack == Strike.Seal
+                  : deputy ? b.Attack == Strike.Trick
+                  : chief ? b.Attack == Strike.Pie || b.Attack == Strike.Seal
+                  : b.Attack == Strike.Report)));
             return b;
         }
 
@@ -118,6 +139,11 @@ namespace OffDuty.Net
                 w.Write((ushort)kit.StoryAt); w.Write((ushort)kit.HitAt);
                 w.Write((ushort)kit.FoundAt); w.Write((byte)kit.Story);
                 w.Write((ushort)kit.RailAt);
+                w.Write((byte)((int)kit.Mods & MaxComboModMask));
+                w.Write(ClampUShort(kit.Coins));
+                w.Write(ClampUShort(kit.StylePoints));
+                w.Write(ClampUShort(kit.JetUntil));
+                w.Write(ClampUShort(kit.BoostUntil));
                 var strip = a.Strip(i);
                 bool present = strip.Until > fx.Tick;
                 w.Write(present);
@@ -152,7 +178,17 @@ namespace OffDuty.Net
                 w.Write((byte)d.Instigator);
                 w.Write((byte)d.Victim);
                 Put(w, d.ClashHere);
+                w.Write(ClampUShort(d.ChuteAt));
             }
+            w.Write((byte)a.BigEvent);
+            w.Write(ClampUShort(a.EventAt));
+            w.Write(ClampUShort(a.EventUntil));
+            sbyte dirFloor = a.DirectorFloor >= 0 && a.DirectorFloor < 4 && fx.Tower.Visited(a.DirectorFloor)
+                ? (sbyte)a.DirectorFloor : (sbyte)-1;
+            w.Write(dirFloor);
+            if (dirFloor >= 0) ManagerPose(w, a.Director);
+            w.Write((byte)a.Highlight);
+            w.Write(ClampUShort(a.HighlightCount));
             // Reserve 3 bytes for shotCount + TowerWire chairCount + feedbackCount.
             long spare = Wire.MaxView + Wire.ExtendedHeaderBytes - w.BaseStream.Position - 3;
             int maxByBytes = spare <= 0 ? 0 : (int)Math.Min(ShowdownFrame.Limit, spare / ShotEntryBytes);
@@ -161,8 +197,9 @@ namespace OffDuty.Net
             for (int i = 0; i < shotCount; ++i)
             {
                 var p = a.Shot(i);
+                byte flags = (byte)((p.Pie ? 1 : 0) | (p.Stun ? 2 : 0) | (p.Ricochet ? 4 : 0) | (p.Laser ? 8 : 0));
                 w.Write((byte)p.Floor); w.Write((byte)p.Owner); w.Write((byte)p.Weapon);
-                w.Write(p.Pie); w.Write((ushort)p.Born); Put(w, p.Position);
+                w.Write(flags); w.Write((ushort)p.Born); Put(w, p.Position);
                 w.Write((short)Math.Round(10000 * p.Yaw));
             }
         }
@@ -180,9 +217,12 @@ namespace OffDuty.Net
                 var k = new StaffKit { Weapon = (Weapon)ViewWire.Byte(r, (int)Weapon.Pan), Wear = (Workwear)ViewWire.Byte(r, 3),
                     Item = (Supply)ViewWire.Byte(r, 4), Album = r.ReadInt32(), FiredAt = Time(r, tick),
                     ReadyAt = Time(r, tick + 56), HurtAt = Time(r, tick), GuardUntil = Time(r, tick + 400),
-                    RushUntil = Time(r, tick + 400), SlowUntil = Time(r, tick + 98), ArmorReady = Time(r, tick + 510),
+                    RushUntil = Time(r, tick + 400), SlowUntil = Time(r, tick + MaxSlowAhead), ArmorReady = Time(r, tick + 510),
                     StoryAt = Time(r, tick), HitAt = Time(r, tick), FoundAt = Time(r, tick),
-                    Story = (Bulletin)ViewWire.Byte(r, (int)Bulletin.Dash), RailAt = Time(r, tick) };
+                    Story = (Bulletin)ViewWire.Byte(r, (int)Bulletin.Taped), RailAt = Time(r, tick),
+                    Mods = (ComboMod)ViewWire.Byte(r, MaxComboModMask), Coins = r.ReadUInt16(),
+                    StylePoints = r.ReadUInt16(), JetUntil = Time(r, tick + MaxJetAhead),
+                    BoostUntil = Time(r, tick + MaxBoostAhead) };
                 int old = before == null ? 0 : before.Kit(i).Album;
                 ViewWire.Require((k.Album & ~StampBook.Valid) == 0 && (k.Album & old) == old &&
                     (k.Weapon == Weapon.Paper || k.Has(StampBook.Gun(k.Weapon))) &&
@@ -226,10 +266,11 @@ namespace OffDuty.Net
                 d.SignedAt = Time(r, tick);
                 d.Forged = ViewWire.Flag(r);
                 d.ClashAt = Time(r, tick);
-                d.Clash = (Mishap)ViewWire.Byte(r, (int)Mishap.Disguise);
-                d.Instigator = (Role)ViewWire.Byte(r, (int)Role.Boss);
-                d.Victim = (Role)ViewWire.Byte(r, (int)Role.Boss);
+                d.Clash = (Mishap)ViewWire.Byte(r, (int)Mishap.Director);
+                d.Instigator = (Role)ViewWire.Byte(r, (int)Role.Director);
+                d.Victim = (Role)ViewWire.Byte(r, (int)Role.Director);
                 d.ClashHere = Point(r);
+                d.ChuteAt = Time(r, tick);
                 ViewWire.Require(d.Left.Role != d.Right.Role && maps[f].SideOpen == d.Approved &&
                     (!d.Approved || d.Found && d.SignedAt >= d.DoorTick) && (!d.Forged || d.Approved) &&
                     (d.Clash == Mishap.None) == (d.ClashAt == 0));
@@ -241,16 +282,34 @@ namespace OffDuty.Net
                 }
                 rooms[f] = d;
             }
+            var bigEvent = (BigEventKind)ViewWire.Byte(r, (int)BigEventKind.YearEndAudit);
+            int eventAt = Time(r, tick);
+            int eventUntil = Time(r, tick + MaxBigEventAhead);
+            ViewWire.Require(eventUntil == 0 ? (bigEvent == BigEventKind.None || eventAt == 0) : eventUntil >= eventAt);
+            int directorFloor = r.ReadSByte();
+            ViewWire.Require(directorFloor >= -1 && directorFloor <= 3 && (directorFloor < 0 || maps[directorFloor] != null));
+            var director = directorFloor >= 0
+                ? ManagerPose(r, tick, false, n, maps[directorFloor], false, hostLeft, true)
+                : default(Manager);
+            var highlight = (HighlightKind)ViewWire.Byte(r, (int)HighlightKind.Shopaholic);
+            int highlightCount = r.ReadUInt16();
             var shots = new PaperShot[ViewWire.Byte(r, ShowdownFrame.Limit)];
             for (int i = 0; i < shots.Length; ++i)
             {
-                var p = new PaperShot { Floor = Floor(r, maps), Owner = ViewWire.Byte(r, n - 1),
-                    Weapon = (Weapon)ViewWire.Byte(r, (int)Weapon.Pan), Pie = ViewWire.Flag(r), Born = Time(r, tick),
-                    Position = Point(r), Yaw = Angle(r) };
-                ViewWire.Require(p.Born > 0 && (hostLeft ? tick - p.Born <= p.Life : tick - p.Born < p.Life) && (!p.Pie || p.Weapon == Weapon.Paper));
+                int floor = Floor(r, maps);
+                int owner = ViewWire.Byte(r, n - 1);
+                var weapon = (Weapon)ViewWire.Byte(r, (int)Weapon.Pan);
+                int flags = ViewWire.Byte(r, MaxShotFlagsMask);
+                var p = new PaperShot { Floor = floor, Owner = owner, Weapon = weapon,
+                    Pie = (flags & 1) != 0, Stun = (flags & 2) != 0,
+                    Ricochet = (flags & 4) != 0, Laser = (flags & 8) != 0,
+                    Born = Time(r, tick), Position = Point(r), Yaw = Angle(r) };
+                ViewWire.Require(p.Born > 0 && (hostLeft ? tick - p.Born <= p.Life : tick - p.Born < p.Life) &&
+                    (!p.Pie || p.Weapon == Weapon.Paper) && !(p.Pie && p.Laser));
                 shots[i] = p;
             }
-            return new ShowdownFrame(kits, rooms, strips, shots, shots.Length, false);
+            return new ShowdownFrame(kits, rooms, strips, shots, shots.Length, false,
+                bigEvent, eventAt, eventUntil, directorFloor, director, highlight, highlightCount);
         }
     }
 }

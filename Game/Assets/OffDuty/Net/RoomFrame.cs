@@ -31,6 +31,13 @@ namespace OffDuty.Net
             for (int i = 0; i < People.Length; ++i)
                 if (RideChanged(People[i], previous.People[i]) ||
                     !string.Equals(People[i].LiftReason ?? "", previous.People[i].LiftReason ?? "")) return true;
+            for (int i = 0; i < Riders.Length; ++i)
+                if (Riders[i].Floor != previous.Riders[i].Floor) return true;
+            var nowShow = Effects.Showdown;
+            var prevShow = previous.Effects.Showdown;
+            if (nowShow != null && prevShow != null &&
+                (nowShow.BigEvent != prevShow.BigEvent || nowShow.DirectorFloor != prevShow.DirectorFloor))
+                return true;
             return false;
         }
 
