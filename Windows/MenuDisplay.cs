@@ -488,22 +488,33 @@ namespace OffDuty.Desktop
                 else if(flow.InCampaign && flow.Session.Shift!=null)
                 {
                     int st=flow.Session.Shift.CampaignStage;
+                    int runTicks=flow.CampaignRunTicks>0?flow.CampaignRunTicks:r.Ticks;
+                    string runStr=Time(runTicks);
                     if(r.Passed && st<5 && flow.CampaignCarry!=null && flow.CampaignCarry.Length>0)
                     {
                         var c=flow.CampaignCarry[0];
                         record=Loc.T("CARRYING TO STAGE "+(st+1)+": "+Loc.WeaponShort(c.Weapon)+(c.WeaponTier>0?" +"+c.WeaponTier:"")+" · "+c.Coins+" Coins",
                             "携装挺进第 "+(st+1)+" 关："+Loc.WeaponShort(c.Weapon)+(c.WeaponTier>0?" +"+c.WeaponTier:"")+" · "+c.Coins+" 摸鱼币");
-                        note=Loc.T("All weapons, combo mods & coins carry over into the next stage!","本局武器、改装组合与摸鱼币将完整继承进下一关！");
+                        note=Loc.T("Speedrun "+runStr+" · All weapons, mods & coins carry over!",
+                            "当前 5 关速通累计 "+runStr+" · 本局武器、改装与摸鱼币完整继承进下一关！");
                     }
                     else if(r.Passed && st>=5)
                     {
-                        record=Loc.T("★ 5-STAGE 996 ESCAPE CAMPAIGN CLEARED!","★ 逃离大厂 5 关全战役大通关！");
-                        note=Loc.T("Chairman Mech defeated — you escaped 996!","终极董事长机甲已宕机，全员光荣下班！");
+                        string grade=GameFlow.SpeedrunGrade(runTicks);
+                        record=Loc.T("★ 5-STAGE CLEAR · SPEEDRUN "+runStr+" · RANK ["+grade+"]",
+                            "★ 逃离大厂 5 关全通关 · 速通 "+runStr+" · 评级 ["+grade+"]");
+                        note=grade=="S+"
+                            ?Loc.T("S+ ANTI-996 SPEEDRUN LEGEND — Chairman Mech dismantled!",
+                                "S+ 反卷速通传说 — 终极董事长机甲已宕机，全员光荣下班！")
+                            :Loc.T("Chairman Mech defeated — clear under 09:00 for S+ Speedrun Medal!",
+                                "终极董事长机甲已宕机 — 5 关总耗时 9 分钟内可斩获 S+ 速通勋章！");
                     }
                     else
                     {
-                        record=Loc.T("Stage "+st+" Failed — Retry keeping your stage-entry loadout","第 "+st+" 关未通过 — 重试将保留进关前装备");
-                        note=Loc.T("Smash the floor Boss first to unlock the Green Lift Keycard!","提示：先干翻本关 Boss 抢到门禁卡才能刷绿梯收工！");
+                        record=Loc.T("Stage "+st+" Failed — Retry keeping your stage-entry loadout",
+                            "第 "+st+" 关未通过 — 重试将保留进关前装备");
+                        note=Loc.T("Exploit the floor Boss's weak-point first to unlock the Green Lift Keycard!",
+                            "提示：善用本关 Boss 弱点机制先夺门禁卡，再带同事刷绿梯收工！");
                     }
                 }
                 else if(!string.IsNullOrEmpty(flow.StorageNotice)) note=flow.StorageNotice;

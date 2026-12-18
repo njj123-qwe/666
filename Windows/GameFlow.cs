@@ -66,6 +66,32 @@ namespace OffDuty.Desktop
         public bool InCampaign {get{return Tower && Session.Shift!=null && Session.Shift.IsCampaign;}}
         internal CampaignLoadout[] CampaignCarry {get;private set;}
         internal int PendingCampaignStage {get;private set;}
+        public int CampaignRunTicks {get;private set;}
+        public int CampaignTotalTicks
+        {
+            get
+            {
+                int cur=0;
+                if(InCampaign)
+                {
+                    if(Room!=null && Room.Frame!=null) cur=Room.Frame.State.Tick;
+                    else if(Session!=null && Session.Simulation!=null) cur=Session.Simulation.Current.Tick;
+                }
+                return CampaignRunTicks+cur;
+            }
+        }
+        public bool OnboardGrabbed {get;private set;}
+        public bool OnboardHitBoss {get;private set;}
+        public bool OnboardBoughtMod {get;private set;}
+        public bool OnboardBossDown {get;private set;}
+        public static string SpeedrunGrade(int ticks)
+        {
+            if(ticks<=0) return "B";
+            if(ticks<27000) return "S+";
+            if(ticks<36000) return "S";
+            if(ticks<45000) return "A";
+            return "B";
+        }
         public int NextCampaignStage
         {
             get
@@ -196,6 +222,7 @@ namespace OffDuty.Desktop
             EarnedCoins=RoundHighlightCount=0;
             RoundHighlight=HighlightKind.None;
             FinalAward=default(RoundAward);
+            OnboardGrabbed=OnboardHitBoss=OnboardBoughtMod=OnboardBossDown=false;
             FloorSince=0;
             prompt="";
             promptTick=0;
@@ -311,6 +338,8 @@ namespace OffDuty.Desktop
                     CountBits(runApprovalsMask),runDirectorsDown,runVisitedMask,runModsMask);
                 if(state.Passed || RoundHighlight==HighlightKind.CeoDefeated)
                     profile.Career.RecordCampaignClear(shift.CampaignStage);
+                if(state.Passed)
+                    CampaignRunTicks+=state.Tick;
                 if(state.Passed && shift.CampaignStage<5 && Session.Simulation!=null && Session.Simulation.Effects.Showdown!=null)
                 {
                     var sd=Session.Simulation.Effects.Showdown;
@@ -397,11 +426,19 @@ namespace OffDuty.Desktop
         private void Observe(Snapshot before,Snapshot state,OfficeEffects fx,PlayerBody p,CartBody cart,
             int slot,bool grab,bool slide,bool gripConfirmed=true,bool launched=false)
         {
+            if(state.Holders.ContainsKey(slot) || state.Delivered.Count>0) OnboardGrabbed=true;
             if(fx.Showdown!=null)
             {
                 var kit=fx.Showdown.Kit(slot);
                 EarnedCoins=kit.Coins;
                 runModsMask|=(int)kit.Mods & 63;
+                if(kit.Mods!=ComboMod.None || kit.WeaponTier>0 || kit.Item!=Supply.None) OnboardBoughtMod=true;
+                if(p.Floor>=0 && p.Floor<fx.Showdown.FloorCount)
+                {
+                    var rm=fx.Showdown.Floor(p.Floor);
+                    if(rm.Boss.HitAt>0 || (rm.Boss.Maximum>0 && rm.Boss.Health<rm.Boss.Maximum)) OnboardHitBoss=true;
+                    if(rm.Boss.Maximum>0 && !rm.Boss.Alive) OnboardBossDown=true;
+                }
                 if(fx.Showdown.Highlight!=HighlightKind.None)
                 {
                     RoundHighlight=fx.Showdown.Highlight;
@@ -626,7 +663,7 @@ namespace OffDuty.Desktop
             if(key==Keys.K && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
             {
                 int stage=NextCampaignStage;
-                if(stage<=1) CampaignCarry=null;
+                if(stage<=1) { CampaignCarry=null; CampaignRunTicks=0; }
                 PendingCampaignStage=0;
                 Session.StartCampaign(stage,1,stage>1?CampaignCarry:null);
                 if(Session.Simulation!=null) Session.Simulation.SetChaosFriendlyFire(Client.ChaosFriendlyFire);
@@ -764,7 +801,7 @@ namespace OffDuty.Desktop
                     }
                     else
                     {
-                        if(Selection!=0) { CampaignCarry=null; PendingCampaignStage=0; }
+                        if(Selection!=0) { CampaignCarry=null; PendingCampaignStage=0; CampaignRunTicks=0; }
                         Leave(Selection==0?GamePage.Reopen:GamePage.Door);
                     }
                     break;

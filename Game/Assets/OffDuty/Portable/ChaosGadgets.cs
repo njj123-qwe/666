@@ -382,6 +382,8 @@ namespace OffDuty.Play
                 if (!abyss)
                 {
                     int dmg = j == 1 ? ShowdownTuning.MicrowaveBossDamage : ShowdownTuning.MicrowaveDamage;
+                    // Stage 4 · 28F KPI Auditor weak-point: Microwave deals +2 bonus Audit Break damage!
+                    if (j == 1 && rooms[floor].BossArchetype == BossKind.KpiAuditor) dmg += 2;
                     HitActor(floor, j, bomb.Owner, dmg, false, 1);
                 }
                 a = rooms[floor].Actor(j);
@@ -532,6 +534,7 @@ namespace OffDuty.Play
             PlanPoint gap;
             if (!FindVoidGapHit(map, a.Position, push, out gap)) return false;
             int dmg = actorSlot == 1 ? 4 : Math.Max(4, a.Health);
+            if (actorSlot == 1 && rooms[floor].BossArchetype == BossKind.KpiAuditor) dmg += 2;
             HitActor(floor, actorSlot, attacker, dmg, false, 1);
             a = rooms[floor].Actor(actorSlot);
             if (a.Alive && !(actorSlot == 1 && a.Attack == Strike.Seal))

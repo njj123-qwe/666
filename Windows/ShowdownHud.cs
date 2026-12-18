@@ -84,6 +84,7 @@ namespace OffDuty.Desktop
             FloatingPopups(k,room);
             ModStrip(k);
             StyleRankBadge(k);
+            FirstDayGuide(k,room);
             ChaosStatusOverlay(k);
             BurnoutOverlays(k);
             EmoteBubbles();
@@ -151,6 +152,47 @@ namespace OffDuty.Desktop
             if(frac>0) Box(Left+48,y+22,(w-56)*frac,3.5,accent,1.5);
         }
 
+        // Non-intrusive Stage 1 First-Day Onboarding 4-Step Micro-Checklist (only on first Campaign run).
+        private void FirstDayGuide(StaffKit k,DepartmentState room)
+        {
+            if(local==null || !local.InCampaign || local.Session.Shift==null ||
+                local.Session.Shift.CampaignStage!=1 || local.Career==null ||
+                local.Career.CampaignClearedMask!=0) return;
+            if(local.MapOpen || local.AlbumOpen || local.EmoteWheelOpen ||
+                Warning || nearVending || player.RideTicks>0 || Driving) return;
+            double y=Top+60;
+            if(k.Mods!=ComboMod.None) y+=24;
+            if(k.StylePoints>0) y+=34;
+            bool stampVisible=local.StampIds!=0 && local.StampAt>=local.FloorSince &&
+                state.Tick-local.StampAt>=0 && state.Tick-local.StampAt<134;
+            if(stampVisible) y+=54;
+            double x=Left, w=238, h=112;
+            Glass(x,y,w,h,Deep,11,.88,0x38bdf8);
+            Box(x+8,y+2,w-16,2,0x38bdf8,1,.85);
+            Type(Loc.T("DAY 1 CHECKLIST","入职首日逃生指南"),x+12,y+15,12,0x7dd3fc,0,limit:w-24);
+            bool[] done={
+                local.OnboardGrabbed || state.Holders.ContainsKey(slot) || state.Delivered.Count>0,
+                local.OnboardHitBoss || (room.Boss.Maximum>0 && room.Boss.Health<room.Boss.Maximum),
+                local.OnboardBoughtMod || k.Mods!=ComboMod.None || k.WeaponTier>0 || k.Item!=Supply.None,
+                local.OnboardBossDown || (room.Boss.Maximum>0 && !room.Boss.Alive)
+            };
+            string[] items={
+                Loc.T("[LMB] Haul 1 Coworker","[左键] 拖起 1 名摸鱼同事"),
+                Loc.T("[RMB/G] Damage Floor Boss","[右键/G] 攻击本关 Boss"),
+                Loc.T("[3-5] Buy Vending Upgrade","[3-5] 售货机买 1 件改装"),
+                Loc.T("KO Boss → [E] Clock Out","击倒 Boss → 绿梯按 [E] 收工")
+            };
+            for(int i=0;i<4;++i)
+            {
+                double ry=y+35+i*20;
+                bool ok=done[i];
+                Box(x+11,ry-6.5,13,13,ok?Green:0x1b3a4a,3.5);
+                if(ok) Type("✓",x+17.5,ry,10,Ink);
+                else Type((i+1).ToString(),x+17.5,ry,9.5,0x7dd3fc);
+                Type(items[i],x+30,ry,12,ok?Green:Paper,0,bold:ok,limit:w-38);
+            }
+        }
+
         private void ImpactFlash(StaffKit k,DepartmentState room)
         {
             if(options.ReducedMotion || state.Tick<=0 || player.RideTicks>0) return;
@@ -204,11 +246,13 @@ namespace OffDuty.Desktop
                     {
                         int dmg=prev-a.Health;
                         bool ko=!a.Alive;
+                        bool weak=j==1 && dmg>=4 && room.BossArchetype!=BossKind.Classic;
                         string txt=ko
                             ? (j==1 && room.BossArchetype==BossKind.CeoMech?Loc.T("★ CEO MECH KO! +400c","★ 董事长机甲宕机！+400币"):
                                j==1?Loc.T("★ BOSS KO! KEYCARD!","★ BOSS 击倒！门禁解锁！"):Loc.T("KO!","击倒！"))
-                            : (dmg>=3?Loc.T("CRIT -","暴击 -")+dmg+"!":"-"+dmg+"!");
-                        PushPop(a.Position,j==1?2.65:1.95,player.Floor,txt,ko?Gold:dmg>=3?0xff4d3b:0xffe46b,ko?65:40,ko||dmg>=3);
+                            : (weak?Loc.T("WEAK POINT -","破防重创 -")+dmg+"!":dmg>=3?Loc.T("CRIT -","暴击 -")+dmg+"!":"-"+dmg+"!");
+                        int popCol=ko?Gold:weak?0x63f5ff:dmg>=3?0xff4d3b:0xffe46b;
+                        PushPop(a.Position,j==1?2.65:1.95,player.Floor,txt,popCol,ko?65:weak?52:40,ko||dmg>=3);
                     }
                     popLastHp[j]=a.Health;
                 }
@@ -594,7 +638,7 @@ namespace OffDuty.Desktop
             var ping=CorporateChat.Evaluate(state,fx,player.Floor,local.FreeExplore);
             if(!ping.Active) return;
             bool inCampaign=local.InCampaign && local.Session.Shift!=null;
-            double y=Top+62+(practice || inCampaign ? 36 : 0);
+            double y=Top+62+(inCampaign ? 54 : practice ? 36 : 0);
             double w=278, h=54;
             double fade=1.0;
             if(ping.Age<10) fade=ping.Age/10.0;
@@ -665,19 +709,19 @@ namespace OffDuty.Desktop
                 switch(room.BossArchetype)
                 {
                     case BossKind.SecurityChief:
-                        text=Loc.T("QUEST: Smash B2 Security Chief for Keycard → Escape via Green Lift!","主线：干翻 B2 保安队长抢门禁卡 → 带同事冲绿梯！");
+                        text=Loc.T("WEAK POINT: Trigger Turbo Forklift to ram Security Chief (-5 HP)!","弱点机制：启动 B2 暴走叉车猛撞保安队长（-5 血重伤）→ 抢门禁卡！");
                         break;
                     case BossKind.HeadChef:
-                        text=Loc.T("QUEST: Dodge sizzling wok oil, KO Head Chef → Escape via Green Lift!","主线：躲开火锅滑油，干翻食堂大厨 → 带人打卡下班！");
+                        text=Loc.T("WEAK POINT: Stun / slip Head Chef for 2x CRIT damage!","弱点机制：咖啡渍滑倒或电击食堂大厨后，攻击造成 2 倍破防暴击！");
                         break;
                     case BossKind.StreamProducer:
-                        text=Loc.T("QUEST: Lure Boss onto Leave Form → Shut down Stream Producer!","主线：骗老板在请假单盖章开近路 → 端掉直播间制片！");
+                        text=Loc.T("WEAK POINT: Lure Boss onto Leave Form to zap Stream Producer (-4 HP)!","弱点机制：诱骗 Boss 踩请假单盖章，直接短路制片人（-4 血+长眩晕）！");
                         break;
                     case BossKind.KpiAuditor:
-                        text=Loc.T("QUEST: Drop via 28F Chute → Defeat the KPI Auditor!","主线：走 28F 跨层滑道突袭 → 击溃 KPI 审计官！");
+                        text=Loc.T("WEAK POINT: Microwave / Stun Stapler / Abyss deals +2 Audit Break!","弱点机制：微波炉 / 定身订书机 / 推下深渊对审计官造成 +2 破防伤害！");
                         break;
                     default:
-                        text=Loc.T("STAGE 5 FINALE: DEFEAT CHAIRMAN MECH TO CALL 18:00 EVAC CHOPPER!","终局决战：击倒加班董事长机甲，召唤 18:00 撤离直升机！");
+                        text=Loc.T("50F FINALE: Crack CEO Mech's 996 Shield with Microwave / Rotor Wind / Pan!","50F 终局：用微波炉 / 停机坪强风 / 黄金锅击碎董事长机甲 996 护盾！");
                         break;
                 }
             }
@@ -737,6 +781,7 @@ namespace OffDuty.Desktop
                 foe.Attack==Strike.Seal?Loc.T("OVERTIME STAMP!","盖加班章！"):
                 foe.Attack==Strike.Pie?Loc.T("INCOMING PIE!","扔大饼！"):
                 chief && room.Applause(state.Tick)?Loc.T("SHIELDED","护驾中"):
+                chief && room.BossArchetype==BossKind.CeoMech && foe.Health*3<=foe.Maximum*2?Loc.T("996 SHIELD · CRACK IT!","996 护盾 · 重击破盾！"):
                 chief && foe.Health*2<=foe.Maximum?Loc.T("ENRAGED · 3x PIE","发火 · 三连饼"):
                 Loc.T("RMB to shoot","右键还击");
             double width=Math.Min(W-2*Left-480,368);

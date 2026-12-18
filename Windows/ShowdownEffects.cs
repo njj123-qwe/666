@@ -464,6 +464,7 @@ namespace OffDuty.Desktop
                     if(Range(new PlanPoint(12,3.0))<18)
                         WorldTag(new PlanPoint(12,3.0),Loc.T("KEYCARD LOCKED · KO BOSS!","门禁锁定 · 干翻 Boss 夺卡！"),2.55,0xff3b3b,2.35,.38);
                 }
+                if(room.Number==50) DrawEvacHelicopter(room,tick,reduced);
                 if(room.BossArchetype==BossKind.CeoMech && room.Boss.Alive)
                 {
                     var bp=room.Boss.Position;
@@ -472,6 +473,12 @@ namespace OffDuty.Desktop
                     double spin=reduced?0:tick*(phase==3?.08:.04);
                     RingAt(bp,1.38,.12,.048,auraCol,.92,36,4,spin);
                     RingAt(bp,1.72,.065,.045,0xffdf6a,.78,36,6,-spin*1.3);
+                    if(phase>=2)
+                    {
+                        // Phase 2/3 Golden 996 Overdrive Shield Cage (crack with Microwave/RotorWind/Pan!)
+                        RingAt(bp,1.18,.10,1.25,0xfacc15,.85,12,2,spin*1.4);
+                        RingAt(bp,1.18,.10,2.05,phase==3?0xff2438:0xf59e0b,.85,12,2,-spin*1.4);
+                    }
                     if(!reduced)
                     {
                         for(int k=0;k<6;++k)
@@ -483,8 +490,9 @@ namespace OffDuty.Desktop
                         }
                     }
                     if(Range(bp)<22)
-                        WorldTag(bp,phase==3?Loc.T("CEO MECH · OVERDRIVE!","董事长机甲 · 暴走！"):
-                            Loc.T("CHAIRMAN MECH (996)","终极加班董事长机甲"),3.55,auraCol,2.25,.40);
+                        WorldTag(bp,phase==3?Loc.T("CEO MECH · 996 SHIELD!","董事长机甲 · 996 护盾暴走！"):
+                            phase==2?Loc.T("CEO MECH · SHIELD UP!","董事长机甲 · 开启 996 护盾！"):
+                            Loc.T("CHAIRMAN MECH (996)","终极加班董事长机甲"),3.55,auraCol,2.35,.40);
                 }
                 else if(room.BossArchetype==BossKind.CeoMech && !room.Boss.Alive && room.Boss.Maximum>0)
                 {
@@ -640,6 +648,117 @@ namespace OffDuty.Desktop
                     }
                 }
             }
+        }
+
+        private void HeliBox(double cx,double cy,double cz,double sx,double sy,double sz,int top,int side,int bot,double alpha=1)
+        {
+            double x0=cx-sx*.5, x1=cx+sx*.5, y0=cy-sy*.5, y1=cy+sy*.5, z0=cz-sz*.5, z1=cz+sz*.5;
+            int front=OfficeMesh.Mix(side,top,.35);
+            int back=OfficeMesh.Mix(side,bot,.35);
+            g.Quad(new V3(x0,y1,z0),new V3(x1,y1,z0),new V3(x1,y1,z1),new V3(x0,y1,z1),top,alpha);
+            g.Quad(new V3(x0,y0,z1),new V3(x1,y0,z1),new V3(x1,y0,z0),new V3(x0,y0,z0),bot,alpha);
+            g.Quad(new V3(x0,y1,z1),new V3(x1,y1,z1),new V3(x1,y0,z1),new V3(x0,y0,z1),front,alpha);
+            g.Quad(new V3(x1,y1,z0),new V3(x0,y1,z0),new V3(x0,y0,z0),new V3(x1,y0,z0),back,alpha);
+            g.Quad(new V3(x0,y1,z0),new V3(x0,y1,z1),new V3(x0,y0,z1),new V3(x0,y0,z0),side,alpha);
+            g.Quad(new V3(x1,y1,z1),new V3(x1,y1,z0),new V3(x1,y0,z0),new V3(x1,y0,z1),side,alpha);
+        }
+
+        private void DrawEvacHelicopter(DepartmentState room,int tick,bool reduced)
+        {
+            bool cleared=!room.Boss.Alive && room.Boss.Maximum>0;
+            double t=reduced?0:tick;
+            double hx=12.0+(reduced?0:Math.Sin(t*.018)*1.75);
+            double hz=cleared?7.6:31.5+(reduced?0:Math.Cos(t*.018)*1.15);
+            double hy=cleared?4.15:5.15+(reduced?0:Math.Sin(t*.055)*.18);
+            double yaw=(cleared?-.32:2.28)+(reduced?0:Math.Sin(t*.015)*.14);
+            double pitchTilt=reduced?0:Math.Sin(t*.04)*.05;
+            double rollTilt=reduced?0:Math.Cos(t*.035)*.06;
+            int hullTop=0x486588, hullSide=0x2d435e, hullBot=0x1b2b40;
+            int stripeCol=cleared?0x34d399:0xfacc15;
+
+            g.Push();
+            g.Move(hx,hy,hz);
+            g.RotateY(yaw);
+            g.RotateX(pitchTilt);
+            g.RotateZ(rollTilt);
+
+            // Twin tactical landing skids + support struts
+            for(int s=-1;s<=1;s+=2)
+            {
+                HeliBox(s*.88,-.92,.10,.11,.10,3.25,0x94a3b8,0x475569,0x1e293b);
+                HeliBox(s*.88,-.86,-1.56,.11,.14,.28,0x94a3b8,0x475569,0x1e293b);
+                HeliBox(s*.72,-.54,-.55,.09,.72,.10,0x64748b,0x334155,0x1e293b);
+                HeliBox(s*.72,-.54,.78,.09,.72,.10,0x64748b,0x334155,0x1e293b);
+            }
+
+            // Main armored fuselage + tapered nose + top turbine cowling
+            HeliBox(0,0,.15,1.56,1.22,3.15,hullTop,hullSide,hullBot);
+            HeliBox(0,-.14,-1.72,1.32,.88,.95,hullTop,hullSide,hullBot);
+            HeliBox(0,.74,.20,1.04,.38,2.15,0x334155,0x1e293b,0x0f172a);
+            // Golden/Emerald "18:00 EVAC" high-contrast side racing stripes
+            for(int s=-1;s<=1;s+=2)
+            {
+                HeliBox(s*.80,-.08,.10,.06,.24,2.85,stripeCol,stripeCol,stripeCol);
+                // Side cabin door window
+                HeliBox(s*.80,.26,.42,.05,.38,.92,0x7dd3fc,0x38bdf8,0x0284c7);
+                // Wingtip stub pylons + aviation red/green navigation beacons
+                HeliBox(s*1.08,-.10,.12,.68,.16,.58,0x334155,0x1e293b,0x0f172a);
+                int nav=s<0?0xff2438:0x22c55e;
+                HeliBox(s*1.44,-.08,.12,.14,.14,.14,nav,nav,nav);
+            }
+            // Glowing cyan panoramic cockpit windshield
+            HeliBox(0,.22,-1.52,1.36,.52,.82,0xbae6fd,0x38bdf8,0x0284c7);
+            // Underside searchlight housing
+            HeliBox(0,-.64,-1.45,.34,.20,.34,0x475569,0x1e293b,cleared?0x34d399:0xfef08a);
+
+            // Long tapered tail boom + horizontal stabilizers + vertical tail fin
+            HeliBox(0,.18,2.92,.44,.46,2.85,hullTop,hullSide,hullBot);
+            HeliBox(0,.18,3.62,1.65,.09,.44,stripeCol,hullSide,hullBot);
+            HeliBox(0,.72,4.28,.16,1.28,.72,stripeCol,hullSide,hullBot);
+            // Blinking red tail strobe (static when reduced)
+            int strobe=(!reduced && (tick/8)%2==0)?0xff2438:0x7f1d1d;
+            HeliBox(0,1.42,4.34,.18,.18,.18,strobe,strobe,strobe);
+
+            // Spinning 4-blade tail rotor on port side of tail fin
+            g.Push();
+            g.Move(-.18,.82,4.32);
+            g.RotateX(reduced?.4:t*.85);
+            HeliBox(0,0,0,.06,.12,1.38,0xfacc15,0xe2e8f0,0x475569);
+            HeliBox(0,0,0,.06,1.38,.12,0xfacc15,0xe2e8f0,0x475569);
+            g.Pop();
+
+            // Top main rotor mast + 4-blade spinning main rotor + subtle motion blur disc
+            HeliBox(0,1.10,.12,.22,.46,.22,0xcbd5e1,0x64748b,0x334155);
+            g.Push();
+            g.Move(0,1.34,.12);
+            g.RotateY(reduced?.55:t*.68);
+            HeliBox(0,0,0,7.4,.06,.26,0x64748b,0x475569,0x1e293b);
+            HeliBox(0,0,0,.26,.06,7.4,0x64748b,0x475569,0x1e293b);
+            // High-visibility yellow blade tips
+            HeliBox(3.52,.01,0,.52,.07,.28,0xfef08a,0xfacc15,0xd97706);
+            HeliBox(-3.52,.01,0,.52,.07,.28,0xfef08a,0xfacc15,0xd97706);
+            HeliBox(0,.01,3.52,.28,.07,.52,0xfef08a,0xfacc15,0xd97706);
+            HeliBox(0,.01,-3.52,.28,.07,.52,0xfef08a,0xfacc15,0xd97706);
+            g.Pop();
+            if(!reduced)
+                g.Shadow(0,1.35,.12,3.75,3.75,cleared?0x6ee7b7:0xbae6fd,.24);
+            g.Pop();
+
+            // Translucent twin searchlight cone sweeping down onto the rooftop deck
+            double beamTargetX=hx+Math.Sin(yaw)*(cleared?.4:2.4);
+            double beamTargetZ=cleared?hz-Math.Cos(yaw)*.4:24.8+(reduced?0:Math.Sin(t*.02)*1.6);
+            int beamCol=cleared?0x34d399:0xffe484;
+            double beamR=cleared?2.35:1.85;
+            var apex=new V3(hx,hy-.66,hz);
+            for(int i=0;i<8;++i)
+            {
+                double a0=i*Math.PI/4+(reduced?0:t*.02);
+                double a1=(i+1)*Math.PI/4+(reduced?0:t*.02);
+                var b0=new V3(beamTargetX+Math.Cos(a0)*beamR,.06,beamTargetZ+Math.Sin(a0)*beamR);
+                var b1=new V3(beamTargetX+Math.Cos(a1)*beamR,.06,beamTargetZ+Math.Sin(a1)*beamR);
+                g.Triangle(apex,b0,b1,beamCol,cleared?.15:.09);
+            }
+            g.Shadow(beamTargetX,.05,beamTargetZ,beamR,beamR,beamCol,cleared?.42:.25);
         }
 
         private void PaperStorm(PlanPoint p,int age,int duration,int count,bool reduced)

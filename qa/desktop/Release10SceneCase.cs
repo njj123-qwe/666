@@ -62,9 +62,15 @@ namespace OffDuty.Desktop.Tests
                 Check.That(window.Render(), "Failed to render 1.0 Door with Campaign card");
                 using (FrameCapture.Read(window, "REL10-door-campaign.png")) { }
 
+                // Verify 5-Stage Speedrun Grade thresholds
+                Check.That(GameFlow.SpeedrunGrade(18000) == "S+" && GameFlow.SpeedrunGrade(30000) == "S" &&
+                    GameFlow.SpeedrunGrade(40000) == "A" && GameFlow.SpeedrunGrade(50000) == "B",
+                    "SpeedrunGrade thresholds mismatch");
+
                 // Press [K] on Door -> enters Stage 1 (B2 Underground Warehouse)!
                 TapKey(window, Keys.K);
                 Check.That(game.Playing && game.InCampaign, "K key did not start Friday Escape Campaign");
+                Check.That(game.Career.CampaignClearedMask == 0, "Fresh profile should show Stage 1 Day-1 Onboarding Checklist");
                 var sim = game.Session.Simulation;
                 Check.That(sim.Effects.Tower.Number(0) == 2, "Campaign Stage 1 must open on B2 Warehouse (2)");
                 Check.That(sim.Effects.Showdown.Floor(0).BossArchetype == BossKind.SecurityChief, "Stage 1 Boss is SecurityChief");
@@ -260,6 +266,67 @@ namespace OffDuty.Desktop.Tests
                 }
                 Check.That(window.Render(), "Failed to render Paper-Storm Explosion + 3D Popups");
                 using (FrameCapture.Read(window, "REL10-paper-storm.png")) { }
+
+                // Aim across the open-air 50F Rooftop toward the hovering 3D Evac Helicopter + Giant H Helipad + Midnight Skyline!
+                for (int t = 0; t < 24; ++t)
+                {
+                    var me = sim.Player(0);
+                    var heliSpot = new PlanPoint(12.0, 31.5);
+                    var delta = heliSpot - me.Position;
+                    double yawToHeli = Math.Atan2(delta.X, -delta.Y);
+                    double turn = GroundMotion.Wrap(yawToHeli - me.Yaw);
+                    game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1)
+                    {
+                        YawDelta = Math.Max(-0.30, Math.Min(0.30, turn)),
+                        PitchDelta = Math.Max(-0.08, Math.Min(0.08, 0.12 - me.Pitch))
+                    });
+                }
+                Check.That(window.Render(), "Failed to render Open-Air 50F Rooftop + Animated 3D Evac Helicopter");
+                using (FrameCapture.Read(window, "REL10-50f-rooftop-chopper.png")) { }
+
+                // Verify Stage 5 Boss Weak-Point: Microwave against Phase 2 Golden 996 Shield deals 5 dmg (3 + 2 Shield Break)!
+                int hpBeforeShieldBreak = sim.Effects.Showdown.Floor(0).Boss.Health;
+                if (hpBeforeShieldBreak * 3 > sim.Effects.Showdown.Floor(0).Boss.Maximum * 2)
+                {
+                    // Walk close and throw one more Microwave to reach Phase 2 Shield first
+                    for (int t = 0; t < 15; ++t)
+                    {
+                        var me = sim.Player(0);
+                        var dBoss = sim.Effects.Showdown.Floor(0).Boss.Position - me.Position;
+                        game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1)
+                        {
+                            YawDelta = Math.Max(-0.32, Math.Min(0.32, GroundMotion.Wrap(Math.Atan2(dBoss.X, -dBoss.Y) - me.Yaw))),
+                            PitchDelta = Math.Max(-0.08, Math.Min(0.08, 0.0 - me.Pitch)),
+                            Forward = dBoss.Length > 3.2 ? 1 : 0
+                        });
+                    }
+                    sim.GiveSupply(0, Supply.Microwave);
+                    game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1) { Kit = KitKeys.Tool });
+                    for (int t = 0; t < ShowdownTuning.MicrowaveFuseTicks + 4; ++t)
+                        game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1));
+                    hpBeforeShieldBreak = sim.Effects.Showdown.Floor(0).Boss.Health;
+                }
+                if (hpBeforeShieldBreak > 0 && hpBeforeShieldBreak * 3 <= sim.Effects.Showdown.Floor(0).Boss.Maximum * 2)
+                {
+                    for (int t = 0; t < 14; ++t)
+                    {
+                        var me = sim.Player(0);
+                        var dBoss = sim.Effects.Showdown.Floor(0).Boss.Position - me.Position;
+                        game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1)
+                        {
+                            YawDelta = Math.Max(-0.32, Math.Min(0.32, GroundMotion.Wrap(Math.Atan2(dBoss.X, -dBoss.Y) - me.Yaw))),
+                            PitchDelta = Math.Max(-0.08, Math.Min(0.08, 0.0 - me.Pitch)),
+                            Forward = dBoss.Length > 2.8 ? 1 : 0
+                        });
+                    }
+                    sim.GiveSupply(0, Supply.Microwave);
+                    game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1) { Kit = KitKeys.Tool });
+                    for (int t = 0; t < ShowdownTuning.MicrowaveFuseTicks + 4; ++t)
+                        game.Room.Step(new PlayerIntent(sim.Current.RoundId, 0, sim.Current.Tick + 1));
+                    int hpAfter = sim.Effects.Showdown.Floor(0).Boss.Health;
+                    Check.That(hpBeforeShieldBreak - hpAfter >= ShowdownTuning.MicrowaveBossDamage + 2 || hpAfter == 0,
+                        "50F CeoMech Phase 2/3 Shield Break should deal 5 damage (3 + 2 bonus), got " + (hpBeforeShieldBreak - hpAfter));
+                }
 
                 // Turn toward Green Exit & 3D Cart to inspect Keycard Laser Barrier + 996 Crimson Turbo Cart + 1st-person Grapple!
                 sim.GiveSupply(0, Supply.Grapple);

@@ -183,12 +183,21 @@ namespace OffDuty.Play
                 if (!southOnly && d > radius) continue;
                 var dir = southOnly ? new PlanPoint(0, 1) : (d > .01 ? diff * (1 / d) : new PlanPoint(0, 1));
                 Pull(floor, j, dir * pushDist, pushDist);
-                TryAbyssKnockout(floor, j, 0, dir * pushDist, map);
+                bool abyss = TryAbyssKnockout(floor, j, 0, dir * pushDist, map);
+                if (!abyss && southOnly && j == 1 && rooms[floor].Number == 50 &&
+                    rooms[floor].BossArchetype == BossKind.CeoMech)
+                {
+                    // 50F Rotor Wind blasts Chairman Mech & shatters its Phase 2/3 996 Shield!
+                    HitActor(floor, j, 0, 2, false, 1);
+                    AwardFloorCoins(floor, -1, 40, 45);
+                }
                 a = rooms[floor].Actor(j);
-                if (stunTicks > 0 && !(j == 1 && a.Attack == Strike.Seal))
+                int finalStun = (southOnly && j == 1 && rooms[floor].BossArchetype == BossKind.CeoMech)
+                    ? Math.Max(stunTicks, 85) : stunTicks;
+                if (finalStun > 0 && !(j == 1 && a.Attack == Strike.Seal))
                 {
                     CancelSpecial(floor, j);
-                    Doze(ref a, Math.Max(a.Stunned, now + stunTicks));
+                    Doze(ref a, Math.Max(a.Stunned, now + finalStun));
                     SetActor(floor, j, a);
                 }
             }
@@ -237,16 +246,22 @@ namespace OffDuty.Play
                 var push = (fdir + new PlanPoint(0, a.Position.Y < fork.Y ? -0.6 : 0.6)) * 2.8;
                 Pull(floor, j, push, 2.8);
                 bool abyss = TryAbyssKnockout(floor, j, 0, push, map);
+                bool bossWeakPoint = turbo && j == 1 && room.BossArchetype == BossKind.SecurityChief;
                 if (turbo && !abyss)
                 {
-                    HitActor(floor, j, 0, j == 1 ? 3 : 4, false, 1);
+                    HitActor(floor, j, 0, bossWeakPoint ? 5 : j == 1 ? 3 : 4, false, 1);
                     RecordHighlight(HighlightKind.ForkliftKo, 1);
+                    if (bossWeakPoint)
+                    {
+                        AwardFloorCoins(floor, -1, 60, 55);
+                        Gag(floor, -1, j, Mishap.Explosion, a.Position);
+                    }
                 }
                 a = room.Actor(j);
                 if (a.Alive && !(j == 1 && a.Attack == Strike.Seal))
                 {
                     CancelSpecial(floor, j);
-                    Doze(ref a, Math.Max(a.Stunned, now + (turbo ? 110 : 75)));
+                    Doze(ref a, Math.Max(a.Stunned, now + (bossWeakPoint ? 140 : turbo ? 110 : 75)));
                     SetActor(floor, j, a);
                 }
             }

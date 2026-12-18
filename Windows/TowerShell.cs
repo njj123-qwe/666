@@ -87,6 +87,150 @@ namespace OffDuty.Desktop
             }
         }
 
+        // Open-air 50F Chairman Rooftop Helipad: zero ceiling, midnight CBD skyscraper ring,
+        // aviation parapet rails, corner red warning beacons, and giant yellow-white "H" pad!
+        private static void RooftopShell(OfficeMesh m,FloorMap map)
+        {
+            double left=map.MinX,right=map.MaxX,north=map.MinY,south=map.MaxY;
+            double midX=(left+right)*.5, midZ=(north+south)*.5;
+            // Low rooftop concrete parapet curb + steel aviation safety rails on all 4 edges
+            m.Box(midX,.44,north-.14,map.Width,.88,.24,0x273549);
+            m.Box(midX,.90,north-.14,map.Width,.08,.28,0xf59e0b);
+            m.Box(midX,.44,south+.12,map.Width,.88,.24,0x273549);
+            m.Box(midX,.90,south+.12,map.Width,.08,.28,0xf59e0b);
+            m.Box(left-.12,.44,midZ,.24,.88,map.Depth,0x273549);
+            m.Box(left-.12,.90,midZ,.28,.08,map.Depth,0xf59e0b);
+            m.Box(right+.12,.44,midZ,.24,.88,map.Depth,0x273549);
+            m.Box(right+.12,.90,midZ,.28,.08,map.Depth,0xf59e0b);
+            // Slim rooftop safety railing bars above concrete parapet (leaves skyline wide open!)
+            for (double y=1.22; y<=1.62; y+=.38)
+            {
+                m.Box(midX,y,north-.14,map.Width,.04,.04,0x64748b);
+                m.Box(midX,y,south+.12,map.Width,.04,.04,0x64748b);
+                m.Box(left-.12,y,midZ,.04,.04,map.Depth,0x64748b);
+                m.Box(right+.12,y,midZ,.04,.04,map.Depth,0x64748b);
+            }
+            // 4 Corner Rooftop Floodlight & Red Aviation Obstruction Towers
+            double[] cx={left+.2,right-.2};
+            double[] cz={north+.2,south-.2};
+            foreach (double x in cx)
+            foreach (double z in cz)
+            {
+                m.Box(x,1.65,z,.22,3.30,.22,0x1e293b);
+                m.Box(x,3.38,z,.30,.24,.30,0xff2438);
+                m.Box(x,2.95,z,.46,.14,.46,0xf59e0b);
+            }
+            // Lift core roof cap & glowing red-trimmed LED propaganda gantry (open sky behind!)
+            m.Box(14,3.16,2.95,12.8,.22,6.0,0x1a2638);
+            m.Box(14,3.30,5.88,12.8,.08,.18,0xf59e0b);
+            var ticker=m.Place(14.4,2.85,5.864);
+            for (int s=-1;s<=1;s+=2)
+                ticker.Box(s*1.08,.18,0,.036,.24,.036,0x1c2733);
+            ticker.SoftBox(0,0,0,2.86,.36,.11,0x121922,.025);
+            for (int s=-1;s<=1;s+=2)
+            {
+                var face=ticker.Place(0,0,s*.058,s<0?Math.PI:0);
+                face.Panel(0,0,0,2.76,.28,0x0c0a0e,0x1a0e12);
+                face.Panel(0,.132,.003,2.74,.026,0xe62e2e);
+                face.Panel(0,-.132,.003,2.74,.022,0xf59e0b);
+            }
+            // Giant yellow-white Helipad "H" markings painted right across the rooftop center!
+            double hx=12.0, hz=14.8;
+            m.Tile(hx-2.2,.005,hz,.48,5.6,0xfacc15,0xfef08a);
+            m.Tile(hx+2.2,.005,hz,.48,5.6,0xfacc15,0xfef08a);
+            m.Tile(hx,.005,hz,4.8,.48,0xfacc15,0xfef08a);
+            for (int s=-1;s<=1;s+=2)
+            {
+                m.Tile(hx,.004,hz+s*3.75,7.2,.32,0xf8fafc);
+                m.Tile(hx+s*3.75,.004,hz,.32,7.2,0xf8fafc);
+            }
+            // 360-degree Midnight Starry Sky Dome + Glowing Moon (radius 96m, well inside View.Far=180m)
+            // Ensures zero uncovered clear pixels from every angle while framing the neon CBD skyline!
+            double skyR=96.0, skyTop=74.0, skyBot=-24.0;
+            int[] skyCols={0x060b16, 0x162447, 0x0d1b38, 0x070f24, 0x040814};
+            double[] skyH={skyBot, 0.0, 14.0, 38.0, skyTop};
+            for (int i=0;i<48;++i)
+            {
+                double a=i*(Math.PI*2/48), b=(i+1)*(Math.PI*2/48);
+                double ax=midX-Math.Sin(a)*skyR, az=midZ-Math.Cos(a)*skyR;
+                double bx=midX-Math.Sin(b)*skyR, bz=midZ-Math.Cos(b)*skyR;
+                for (int k=1;k<skyH.Length;++k)
+                    m.Quad(new V3(ax,skyH[k],az),new V3(bx,skyH[k],bz),
+                        new V3(bx,skyH[k-1],bz),new V3(ax,skyH[k-1],az),
+                        skyCols[k],skyCols[k],skyCols[k-1],skyCols[k-1]);
+                m.Tri(new V3(ax,skyTop,az),new V3(bx,skyTop,bz),new V3(midX,skyTop,midZ),skyCols[4]);
+                m.Tri(new V3(ax,skyBot,az),new V3(bx,skyBot,bz),new V3(midX,skyBot,midZ),skyCols[0]);
+            }
+            // Subtle crisp night stars + glowing golden-ivory full moon high over the south skyline
+            var starRng=new Random(5050);
+            for (int i=0;i<64;++i)
+            {
+                double sa=starRng.NextDouble()*Math.PI*2;
+                double sy=22.0+starRng.NextDouble()*44.0;
+                double sx=midX-Math.Sin(sa)*(skyR-2.0), sz=midZ-Math.Cos(sa)*(skyR-2.0);
+                var sp=m.Place(sx,sy,sz,sa);
+                double szStar=.26+starRng.NextDouble()*.28;
+                int sCol=i%5==0?0xfef08a:i%3==0?0xbae6fd:0xf8fafc;
+                sp.Panel(0,0,0,szStar,szStar,sCol);
+            }
+            var moon=m.Place(midX-Math.Sin(3.52)*(skyR-3.0),36.0,midZ-Math.Cos(3.52)*(skyR-3.0),3.52);
+            moon.Disk(0,0,0,4.2,4.2,0xfff3c4,28);
+            moon.Disk(0,0,.06,3.5,3.5,0xfffbeb,28);
+            // 360-degree towering midnight Fortune-500 neon CBD skyline encircling the 50F rooftop!
+            for (int i=0;i<24;++i)
+            {
+                double ang=i*(Math.PI*2/24)+.12;
+                double dist=50.0+(i%3)*11.0;
+                double tx=midX+Math.Cos(ang)*dist;
+                double tz=midZ+Math.Sin(ang)*dist;
+                double tw=6.4+(i%4)*2.5;
+                double td=6.4+((i+2)%3)*2.3;
+                double th=19.0+(i%5)*6.5;
+                int bodyCol=i%2==0?0x0b1529:0x101d35;
+                int winCol=i%4==0?0xf59e0b:i%4==1?0x38bdf8:i%4==2?0xffd166:0xef4444;
+                m.Box(tx,th*.5-14,tz,tw,th+28,td,bodyCol);
+                // Crisp midnight overtime office floor bands wrapping the distant skyscraper towers
+                for (double wy=2.2; wy<th-1.8; wy+=2.6)
+                {
+                    if (((int)wy+i)%3==0) continue;
+                    m.Box(tx,wy,tz,tw+.10,.36,td+.10,winCol);
+                }
+                // Skyscraper crown logo band + red aviation spire
+                m.Box(tx,th-.5,tz,tw+.16,.55,td+.16,i%3==0?0xff2438:0xf59e0b);
+                if (i%2==0)
+                {
+                    m.Rod(new V3(tx,th,tz),new V3(tx,th+5.6,tz),.14,0x64748b,6);
+                    m.Box(tx,th+5.8,tz,.48,.48,.48,0xff2438);
+                }
+            }
+        }
+
+        private void RooftopGlow(FloorMap map)
+        {
+            GL.glBlendFunc(0x0302,1);
+            // Glowing green & blue elevator portals + corner aviation warning glows + helipad perimeter lights!
+            for (int i=0;i<2;++i)
+            {
+                var door=i==0?map.Delivery:map.BlueLift;
+                double x=door.Center.X,z=i==0?3.01:door.MaxY;
+                int tint=i==0 ? 0x54f8a0 : 0x49b6ff;
+                Halo(x,2.801,z+.138,door.Width*.67,.446,tint,.26);
+                Halo(x,1.926,.127,door.Width*.65,1.36,tint,.32);
+                g.Shadow(x,.034,z,door.Width*.812,2.812,tint,.22);
+            }
+            double[] cx={map.MinX+.2,map.MaxX-.2};
+            double[] cz={map.MinY+.2,map.MaxY-.2};
+            foreach (double x in cx)
+            foreach (double z in cz)
+                Halo(x,3.45,z,.85,.85,0xff2438,.45);
+            for (int k=0;k<8;++k)
+            {
+                double a=k*Math.PI/4;
+                g.Shadow(12.0+Math.Cos(a)*4.4,.04,14.8+Math.Sin(a)*4.4,.42,.42,0xfacc15,.52);
+            }
+            GL.glBlendFunc(0x0302,0x0303);
+        }
+
         private void TowerGlow(FloorMap map)
         {
             GlassGlints(map.MinX,map.MaxY,Math.PI*.5,(int)map.Depth/2,true);

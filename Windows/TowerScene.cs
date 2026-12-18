@@ -10,7 +10,7 @@ namespace OffDuty.Desktop
         // Only the two authored furniture layouts are baked. The cart, directory,
         // toy positions, signs about the next stop and effects are live samples.
         private readonly List<TowerRoom> towerRooms=new List<TowerRoom>(4);
-        private Canvas3D.DrawList towerShell,towerLifts,towerGlow;
+        private Canvas3D.DrawList towerShell,rooftopShell,towerLifts,towerGlow,rooftopGlow;
         private TowerLighting towerLighting;
 
         private sealed class TowerRoom : IDisposable
@@ -41,8 +41,10 @@ namespace OffDuty.Desktop
             if (towerShell==null)
             {
                 towerShell=Bake(m=>TowerShell(m,map));
+                rooftopShell=Bake(m=>RooftopShell(m,map));
                 towerLifts=Bake(m=>TowerLifts(m,map));
                 towerGlow=Own(g.Compile(()=>TowerGlow(map)));
+                rooftopGlow=Own(g.Compile(()=>RooftopGlow(map)));
             }
             // Maps are reconstructed by guests. Key the LRU by visible geometry,
             // not by reference, frame tick, sample history or the hidden itinerary.
@@ -97,7 +99,8 @@ namespace OffDuty.Desktop
             var room=RoomFor(map);
             var frustum=new OfficeFrustum(camera,width/(double)height);
             var pose=new CartPose(cart,state,fx,camera,viewer,width/(double)height);
-            int skyClear=0xffbb7d;
+            bool rooftop=map.Number==50;
+            int skyClear=rooftop?0x0c1732:0xffbb7d;
             if(fx.Showdown!=null && fx.Showdown.EventActive(state.Tick))
             {
                 int evTint=fx.Showdown.BigEvent==BigEventKind.TeamBuilding?0xffe07d:
@@ -109,29 +112,29 @@ namespace OffDuty.Desktop
             else if(state.Remaining<=30*Round.TicksPerSecond)
             {
                 // Deepening Friday 17:59 crimson-amber sunset as Overtime Lockdown closes in.
-                skyClear=OfficeMesh.Mix(skyClear,0xe86452,reduced?.14:.26);
+                skyClear=OfficeMesh.Mix(skyClear,rooftop?0x5c1824:0xe86452,reduced?.14:.26);
             }
             g.World(width,height,camera,skyClear);
             // Fill depth with the visible office first. All OfficeMesh faces
             // are opaque, so covered city and mirror pixels can be rejected
             // before shading. Leave translucent decals for the final pass.
             GL.glDisable(0x0be2);
-            towerShell.Draw();
+            (rooftop?rooftopShell:towerShell).Draw();
             towerLifts.Draw();
             room.Furniture.Draw(ref frustum,false);
             DrawExhibit(map,reduced?0:fx.Tick);
             g.Push();
             g.Scale(1,-1,1);
-            towerShell.Draw();
+            (rooftop?rooftopShell:towerShell).Draw();
             towerLifts.Draw();
             room.Furniture.Draw(ref frustum,true);
             DrawExhibit(map,reduced?0:fx.Tick);
             g.Pop();
             GL.glEnable(0x0be2);
-            TowerSkyline(map);
+            if(!rooftop) TowerSkyline(map);
             g.TowerFloor(map,room.Tiles,.902);
             room.Shading.Draw();
-            towerGlow.Draw();
+            (rooftop?rooftopGlow:towerGlow).Draw();
             TowerSigns(map,fx.Tower,floor,state);
             DepartmentSigns(map);
             DrawPads(map,fx,floor,reduced);

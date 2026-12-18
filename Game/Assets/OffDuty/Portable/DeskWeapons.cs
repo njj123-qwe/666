@@ -189,6 +189,9 @@ namespace OffDuty.Play
                     p.Weapon == Weapon.Pan ? ShowdownTuning.PanDamage : 1;
                 if (ValidPlayer(p.Owner) && kits[p.Owner].WeaponTier > 0)
                     damage += kits[p.Owner].WeaponTier;
+                // Stage 4 · 28F KPI Auditor weak-point: StunStapler shots deal +2 bonus Audit Break damage!
+                if (j == 1 && p.Stun && rooms[floor].BossArchetype == BossKind.KpiAuditor)
+                    damage += 2;
                 int interruptStep = p.Weapon == Weapon.Shredder ? ShowdownTuning.ShredderBossInterruptStep : 2;
                 var hitPos = foe.Position;
                 if (j < 4) HitActor(floor, j, p.Owner, damage, p.Weapon == Weapon.Paper, interruptStep);

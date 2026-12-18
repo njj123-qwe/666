@@ -52,6 +52,17 @@ namespace OffDuty.Play
             rooms[floor].Forged = forged;
             if (!rooms[floor].Found) rooms[floor].DoorTick = now;
             layout.Unlock(floor);
+            // Stage 3 · 23F Stream Producer weak-point: luring Boss onto the PTO Leave Form
+            // short-circuits the broadcast for 4 damage + 150-tick stun!
+            if (rooms[floor].BossArchetype == BossKind.StreamProducer && rooms[floor].Boss.Alive)
+            {
+                Damage(floor, true, -1, 4, 1);
+                if (rooms[floor].Boss.Alive)
+                {
+                    Doze(ref rooms[floor].Boss, Math.Max(rooms[floor].Boss.Stunned, now + 150));
+                    Gag(floor, -1, 1, Mishap.Explosion, rooms[floor].Boss.Position);
+                }
+            }
             for (int i = 0; i < kits.Length; ++i)
             {
                 if (On(i, floor))

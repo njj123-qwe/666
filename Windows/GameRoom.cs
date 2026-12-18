@@ -326,6 +326,7 @@ namespace OffDuty.Desktop
 
         private void StartRoom()
         {
+            if (Room != null && Room.CampaignStage <= 1) CampaignRunTicks = 0;
             observed = null;
             grabPending = false;
             lastGrip = sequence = 0;

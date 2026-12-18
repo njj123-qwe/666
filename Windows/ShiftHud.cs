@@ -269,11 +269,26 @@ namespace OffDuty.Desktop
             if((practice || inCampaign) && (local==null || !local.MapOpen))
             {
                 double tip=Top+60+(Driving?76:0);
-                Glass(Right-192,tip,192,30,inCampaign?0x3b151a:Deep,10,.92,inCampaign?0xe63939:0);
-                string tag=inCampaign
-                    ?Loc.T("996 ESCAPE "+local.Session.Shift.CampaignStage+"/5","逃离大厂 "+local.Session.Shift.CampaignStage+"/5")
-                    :Loc.T("PRACTICE","练习模式");
-                Type(tag,Right-96,tip+15,14,inCampaign?0xffa088:Gold,limit:180);
+                if(inCampaign)
+                {
+                    int runTicks=local.CampaignTotalTicks;
+                    int runSec=Math.Max(0,runTicks/50);
+                    string runStr=(runSec/60).ToString("00")+":"+(runSec%60).ToString("00");
+                    string grade=GameFlow.SpeedrunGrade(runTicks);
+                    int gradeCol=grade=="S+"?Gold:grade=="S"?Green:grade=="A"?0x63f5ff:Paper;
+                    Glass(Right-192,tip,192,48,0x341319,10,.92,0xe63939);
+                    string tag=Loc.T("996 ESCAPE "+local.Session.Shift.CampaignStage+"/5","逃离大厂 "+local.Session.Shift.CampaignStage+"/5");
+                    Type(tag,Right-96,tip+15,13.5,0xffa88f,limit:178);
+                    Box(Right-182,tip+26,172,1,0x5e252e,.5,.75);
+                    Type(Loc.T("RUN ","速通 ")+runStr,Right-178,tip+37,12.5,Paper,0,bold:false,limit:110);
+                    Box(Right-44,tip+29,34,15,gradeCol,5);
+                    Type(grade,Right-27,tip+36.5,11,Ink);
+                }
+                else
+                {
+                    Glass(Right-192,tip,192,30,Deep,10,.92,0);
+                    Type(Loc.T("PRACTICE","练习模式"),Right-96,tip+15,14,Gold,limit:180);
+                }
             }
         }
 

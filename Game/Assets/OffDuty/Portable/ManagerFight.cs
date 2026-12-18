@@ -240,6 +240,21 @@ namespace OffDuty.Play
         {
             var foe = chief ? rooms[floor].Boss : rooms[floor].Snitch;
             if (!foe.Alive) return;
+            bool shieldBroken = false;
+            if (chief)
+            {
+                var arch = rooms[floor].BossArchetype;
+                // Stage 2 · 03F Head Chef weak-point: hitting while stunned/slipped deals 2x crit damage!
+                if (arch == BossKind.HeadChef && foe.Stunned > now)
+                    damage *= 2;
+                // Stage 5 · 50F Chairman Mech Phase 2/3 Golden 996 Shield: heavy/counter hits (>=2 dmg)
+                // shatter the shield for +2 bonus damage + 90-tick stun!
+                else if (arch == BossKind.CeoMech && foe.Health * 3 <= foe.Maximum * 2 && damage >= 2)
+                {
+                    damage += 2;
+                    shieldBroken = true;
+                }
+            }
             if (ValidPlayer(slot)) kits[slot].HitAt = now;
             foe.Health = Math.Max(0, foe.Health - damage);
             foe.HitAt = now;
@@ -260,6 +275,12 @@ namespace OffDuty.Play
                     Tell(i, ceo ? Bulletin.CeoDown : chief ? Bulletin.ChiefDown : Bulletin.SnitchDown);
                 }
                 if (ceo) RecordHighlight(HighlightKind.CeoDefeated, 1);
+            }
+            else if (shieldBroken)
+            {
+                Doze(ref foe, Math.Max(foe.Stunned, now + 90));
+                Gag(floor, -1, 1, Mishap.Explosion, foe.Position);
+                if (ValidPlayer(slot)) Tell(slot, Bulletin.Interrupt);
             }
             else if (foe.Attack != Strike.Waiting &&
                 (!chief || damage >= 2 || (foe.Maximum - foe.Health) % interruptStep == 0))
