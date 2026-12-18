@@ -16,7 +16,7 @@ namespace OffDuty.Desktop
         internal static string StopName(TowerState directory,int index)
         {
             if(directory==null || !directory.Visited(index)) return "?";
-            return Department(directory.Number(index));
+            return OfficeComedy.FloorTitle(directory.Number(index));
         }
 
         private void Tour()
@@ -34,7 +34,7 @@ namespace OffDuty.Desktop
             // Keep the live reticle, clock and phone visible between the two
             // panels. The north side stays fixed when the viewer turns.
             Plate(Left,y,width,h,Deep,18,.97);
-            Type(Department(map.Number),Left+18,y+25,23,White,0);
+            Type(OfficeComedy.FloorTitle(map.Number),Left+18,y+25,23,White,0);
             if(fx.Showdown!=null && local!=null &&
                 StampBook.OnFloor(fx.Showdown.Floor(player.Floor),local.AlbumMask)!=0)
             {
@@ -96,51 +96,58 @@ namespace OffDuty.Desktop
         private void Itinerary(double x,double y,double w,double h,FloorMap map)
         {
             var book=fx.Tower;
+            int count=Math.Max(1,book.FloorCount);
+            bool compact=count>4;
             Plate(x,y,w,h,Deep,18,.97);
-            Type("换楼顺序",x+19,y+26,22,White,0);
+            Type(compact?"9层畅游顺序":"换楼顺序",x+19,y+26,22,White,0);
             Key("F",x+w-115,y+25,30,26,Blue);
             Type("蓝梯换楼",x+w-58,y+25,18,Blue);
-            double row=(h-142)/4;
-            int next=(player.Floor+1)%4;
-            Box(x+41,y+52+row*.5,4,row*3,0x67939a);
-            for(int i=0;i<4;i++)
+            double row=(h-142)/count;
+            int next=(player.Floor+1)%count;
+            if(count>1) Box(x+41,y+52+row*.5,4,row*(count-1),0x67939a);
+            for(int i=0;i<count;i++)
             {
                 bool here=i==player.Floor,seen=book.Visited(i);
                 double cy=y+52+row*(i+.5);
                 int number=book.Number(i);
                 int left=book.Remaining(i);
-                if(here) Box(x+66,cy-row*.5+2,w-78,row-4,0x23575c,10);
-                else if(i!=3) Box(x+71,cy+row*.5-1,w-95,1,0x32555c);
+                if(here) Box(x+66,cy-row*.5+2,w-78,Math.Max(18,row-4),0x23575c,compact?7:10);
+                else if(i!=count-1) Box(x+71,cy+row*.5-1,w-95,1,0x32555c);
                 int accent=here?Gold:i==next?Blue:Paper;
                 if(here || i==next)
                 {
-                    Box(x+9,cy-15,68,31,accent,10);
-                    Type(here?"这里":"下一站",x+43,cy,17,Ink);
+                    double pillH=compact?Math.Min(24,row-4):31;
+                    Box(x+9,cy-pillH*.5,68,pillH,accent,compact?7:10);
+                    Type(here?"这里":"下一站",x+43,cy,compact?14:17,Ink);
                 }
                 else
                 {
-                    Disk(x+43,cy,10,Deep);
-                    Disk(x+43,cy,6,seen?Green:0x9eb8b7);
+                    Disk(x+43,cy,compact?8:10,Deep);
+                    Disk(x+43,cy,compact?5:6,seen?Green:0x9eb8b7);
                 }
                 double label=x+91;
-                int count=0;
+                int peers=0;
                 foreach(int other in state.Connected)
-                    if(Peer(other).Floor==i) ++count;
+                    if(Peer(other).Floor==i) ++peers;
                 bool parked=cart.Floor==i && !cart.Riding;
-                double baseline=cy-(count>0 || parked?12:0);
-                if(seen) Box(label-6,baseline-9,4,19,DepartmentArt.For(number).Color,2);
-                Type(StopName(book,i),label+3,baseline,21,accent,0,limit:w-170);
-                Type(left==0?"已清空":left+" 人",x+w-24,cy,19,left==0?Green:White,1);
-                double mark=label+13;
-                foreach(int other in state.Connected)
+                double baseline=compact?cy:cy-(peers>0 || parked?12:0);
+                if(seen) Box(label-6,baseline-(compact?7:9),4,compact?14:19,DepartmentArt.For(number).Color,2);
+                Type(StopName(book,i),label+3,baseline,compact?16:21,accent,0,limit:w-(compact?166:170));
+                Type(left==0?"已清空":left+" 人",x+w-24,cy,compact?15:19,left==0?Green:White,1);
+                if(!compact)
                 {
-                    var p=Peer(other);
-                    if(p.Floor!=i) continue;
-                    Disk(mark,cy+12,10,CrewColors[other]);
-                    Type((other+1).ToString(),mark,cy+12,15,Ink);
-                    mark+=26;
+                    double mark=label+13;
+                    foreach(int other in state.Connected)
+                    {
+                        var p=Peer(other);
+                        if(p.Floor!=i) continue;
+                        Disk(mark,cy+12,10,CrewColors[other]);
+                        Type((other+1).ToString(),mark,cy+12,15,Ink);
+                        mark+=26;
+                    }
+                    if(parked) Symbol("cart",mark+4,cy+11,25,Blue);
                 }
-                if(parked) Symbol("cart",mark+4,cy+11,25,Blue);
+                else if(parked) Symbol("cart",x+w-74,cy,18,Blue);
             }
             double bottom=y+h;
             int driver=Reach.Owner(state,Reach.Handle);

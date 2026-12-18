@@ -39,16 +39,18 @@ namespace OffDuty.Desktop
             var room=fx.Showdown.Floor(player.Floor);
             int bit=1<<slot;
             var a=map.Annex;
+            int dept=StampBook.Department(map.Number);
             if((room.WeaponMask&bit)==0) SignAt(map,m,a.Armory,"武",RackInk,StampBook.Gun(room.Weapon));
             if((room.ItemMask&bit)==0) SignAt(map,m,a.Tool,"物",BoxInk,6+(int)room.Item);
             var kit=fx.Showdown.Kit(slot);
             if(room.Prize(state.Tick) && !kit.Has(StampBook.Boss)) SignAt(map,m,room.Boss.Position,"锅",0xb35b0b,StampBook.Boss);
             if(room.Found)
             {
-                if(!kit.Has(17+StampBook.Department(map.Number))) SignAt(map,m,a.File,"档",0xb35b0b,17+StampBook.Department(map.Number));
+                if(dept>=0 && !kit.Has(17+dept)) SignAt(map,m,a.File,"档",0xb35b0b,17+dept);
                 if((room.LockerMask&bit)==0) SignAt(map,m,a.Locker,"装",BoxInk,3+(int)room.Wear);
                 if((room.SpareMask&bit)==0) SignAt(map,m,a.Spare,"物",BoxInk,6+(int)room.Spare);
             }
+            SignAt(map,m,a.Vending,"店",0xc97b10);
             if(!room.Approved) SignAt(map,m,a.Form,"假",0xb26012);
             else SignAt(map,m,a.SideDoor,"门",SwitchInk);
             if(a.Rail!=null && room.Approved) SignAt(map,m,a.Rail.Start,"轨",0x068066);
@@ -56,8 +58,13 @@ namespace OffDuty.Desktop
                 if(room.Actor(j).Alive) SignAt(map,m,room.Actor(j).Position,OfficeComedy.Name(room.Job(j)).Substring(0,1),ThreatInk);
             if(room.Snitch.Alive) SignAt(map,m,room.Snitch.Position,"密",ThreatInk,StampBook.Snitch);
             if(room.Boss.Alive) SignAt(map,m,room.Boss.Position,"总",ThreatInk);
-            SignAt(map,m,a.Feature(state.Tick),"机",room.Ready(state.Tick)?SwitchInk:0x727d7b,
-                11+StampBook.Department(map.Number));
+            if(fx.Showdown.DirectorFloor==player.Floor && fx.Showdown.Director.Alive)
+                SignAt(map,m,fx.Showdown.Director.Position,"监",0xd62463);
+            if(map.Number==28)
+                SignAt(map,m,a.Chute,"滑",room.Ready(state.Tick)?0x0f8fa8:0x727d7b);
+            else
+                SignAt(map,m,a.Feature(state.Tick),"机",room.Ready(state.Tick)?SwitchInk:0x727d7b,
+                    dept>=0?11+dept:-1);
         }
 
         private void CoverAnnex(FloorMap map,double m)
@@ -144,7 +151,7 @@ namespace OffDuty.Desktop
                 Type(i==0?"武器":i==1?"补给":i==2?"机关":"反派",x+15,y+21,16,White,0,limit:u*.72-12);
             }
             Plate(Right-w,y,w,42,Deep,13,.96);
-            string hint=FeatureUse[StampBook.Department(map.Number)];
+            string hint=FeatureUseFor(map.Number);
             Type(hint,Right-w*.5,y+21,17,room.Ready(state.Tick)?Green:Paper,limit:w-24);
         }
     }

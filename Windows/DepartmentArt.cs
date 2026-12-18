@@ -13,19 +13,22 @@ namespace OffDuty.Desktop
         internal const double Front=.80;
         private const double Pi=Math.PI;
         private static readonly DepartmentArt[] Directory={
+            new DepartmentArt(1,"地下停车场","限高两米二 · 漂移充电",0xe69e24,0x1e2c3a,0x58e9ff,0x556470),
             new DepartmentArt(3,"深夜食堂","最后一笼留给早班",0xf17729,0x972d1c,0xffad38,0xa8735b),
             new DepartmentArt(8,"快递部","本人拒收",0xffbc22,0x1d344e,0xffca55,0x586884),
             new DepartmentArt(12,"午休中心","请勿叫醒闹钟",0x7164bb,0x312554,0xffb584,0x524887),
             new DepartmentArt(16,"大会场","最后再补充一点",0xac344c,0x601c35,0xffab5d,0x8c545c),
             new DepartmentArt(23,"直播间","椅子，轮到你了",0xfc586a,0x872444,0xff8887,0xa25878),
-            new DepartmentArt(38,"空中花园","全勤奖 · 小花",0x339369,0x145142,0xc0e365,0x54816e)
+            new DepartmentArt(28,"公司中庭","跨层速降 · 禁止逆行",0x20a6b8,0x164152,0x9ef9ff,0x8ba8a8),
+            new DepartmentArt(38,"空中花园","全勤奖 · 小花",0x339369,0x145142,0xc0e365,0x54816e),
+            new DepartmentArt(50,"屋顶停机坪","准点起飞 · 谢绝加班",0xe86c2a,0x2a243d,0xffd75e,0x7a707c)
         };
 
         private DepartmentArt(int number,string name,string aside,int color,int ink,int light,int tileTone)
         {
             Number=number;
             Name=name;
-            Code=number.ToString("00")+"F";
+            Code=number==1?"B1":number.ToString("00")+"F";
             Title=Code+"  "+Name;
             Aside=aside;
             Color=color;
@@ -44,8 +47,8 @@ namespace OffDuty.Desktop
         // stays flush with the solid, even where an angled exhibit sits on top.
         private static OfficeMesh Hero(OfficeMesh m,FloorBlock b,int number)
         {
-            double x=number==8?.415:b.Width*.164;
-            double z=number==8?-.292:number==12?-.478:-.047;
+            double x=number==1?0:number==28?.32:number==50?.22:number==8?.415:b.Width*.164;
+            double z=number==1||number==28||number==50?0:number==8?-.292:number==12?-.478:-.047;
             return m.Place(x,0,z,Front);
         }
 
@@ -58,12 +61,15 @@ namespace OffDuty.Desktop
             var art=For(map.Number);
             switch(map.Number)
             {
+                case 1: art.ParkingBuggy(stand,hero,b); break;
                 case 3: art.SteamKitchen(stand,hero,b); break;
                 case 8: art.SortingGate(stand,hero,b); break;
                 case 12: art.MoonBed(stand,hero,b); break;
                 case 16: art.Rostrum(stand,hero,b); break;
                 case 23: art.CameraSet(stand,hero,b); break;
+                case 28: art.AtriumSculpture(stand,hero,b); break;
                 case 38: art.Conservatory(stand,hero,b); break;
+                case 50: art.HelipadChopper(stand,hero,b); break;
             }
         }
 
@@ -73,15 +79,19 @@ namespace OffDuty.Desktop
         {
             var b=map.Landmark;
             if(b.Kind!=BlockKind.Landmark) return;
-            var hero=Hero(m.Place(b.Center.X,0,b.Center.Y),b,map.Number);
+            var stand=m.Place(b.Center.X,0,b.Center.Y);
+            var hero=Hero(stand,b,map.Number);
             switch(map.Number)
             {
+                case 1: ParkingBeacon(hero,tick); break;
                 case 3: Steam(hero,tick); break;
                 case 8: Scanner(hero,tick); break;
                 case 12: Mobile(hero,tick); break;
                 case 16: Countdown(hero,tick); break;
                 case 23: StudioMeter(hero,tick); break;
+                case 28: AtriumPrism(hero,tick); break;
                 case 38: Sway(hero,tick); break;
+                case 50: ChopperRotor(stand,hero,tick); break;
             }
         }
 
@@ -90,6 +100,7 @@ namespace OffDuty.Desktop
         internal static void PadTrim(OfficeMesh floor,ToyKind kind,int number)
         {
             bool food=number==3;
+            bool parking=number==1;
             for(int s=-1;s<=1;s+=2)
             {
                 var art=floor.Place(s*.801,.001,0,Pi*.5).Tilt(-Pi*.5)
@@ -97,7 +108,7 @@ namespace OffDuty.Desktop
                 for(int j=-3;j<=3;j++)
                 {
                     if(Math.Abs(j)<2) continue;
-                    int color=kind==ToyKind.Sofa?0xe48168:food?0x89d7c3:0xfcc23e;
+                    int color=kind==ToyKind.Sofa?0xe48168:food?0x89d7c3:parking?0x58e9ff:0xfcc23e;
                     art.Panel(0,j*.252,0,.29,.097,color);
                     art.Panel(0,j*.252-.038,.001,.293,.032,0x644050);
                 }
@@ -123,6 +134,16 @@ namespace OffDuty.Desktop
                     art.Panel(.058,.046,.002,.024,.218,0xffedc4);
                     art.Panel(0,-.177,0,.383,.026,0xffd77f);
                     art.Panel(0,-.239,0,.383,.024,0xf1a149);
+                }
+                else if(parking)
+                {
+                    // Underground drift bay chevrons & cyan electric charge stripe.
+                    art.Panel(0,0,0,.38,.36,0x223040);
+                    art.Panel(0,.105,.001,.36,.075,0xffc732);
+                    art.Panel(0,-.105,.001,.36,.075,0xffc732);
+                    art.Panel(0,0,.002,.34,.065,0x58efff);
+                    for(int i=-1;i<=1;i+=2)
+                        art.Place(i*.10,0,.003).Tilt(i*.45).Panel(0,0,0,.045,.26,0x1a2634);
                 }
                 else
                 {

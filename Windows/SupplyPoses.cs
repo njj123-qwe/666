@@ -32,8 +32,12 @@ namespace OffDuty.Desktop
             if(d.Prize(tick) && !kit.Has(StampBook.Boss)) Pickup(d.Boss.Position,StampBook.Boss,tick,reduce);
             if(d.Found)
             {
-                int file=17+StampBook.Department(d.Number);
-                if(!kit.Has(file)) Pickup(a.File,file,tick,reduce);
+                int dept=StampBook.Department(d.Number);
+                if(dept>=0)
+                {
+                    int file=17+dept;
+                    if(!kit.Has(file)) Pickup(a.File,file,tick,reduce);
+                }
                 if((d.LockerMask&bit)==0) Pickup(a.Locker,3+(int)d.Wear,tick,reduce);
                 if((d.SpareMask&bit)==0) Pickup(a.Spare,6+(int)d.Spare,tick,reduce);
             }

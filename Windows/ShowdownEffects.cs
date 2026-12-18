@@ -74,15 +74,30 @@ namespace OffDuty.Desktop
             }
         }
 
+        private static string FeatureTitle(int number)
+        {
+            int dept=StampBook.Department(number);
+            if(dept>=0) return StampBook.Title(11+dept);
+            return number==1?"漂移充电桩":number==28?"跨层滑道":number==50?"停机坪强风":"部门机关";
+        }
+
         private void ShowFeature(DepartmentState d,FloorMap map,int tick,bool reduce)
         {
             var p=map.Annex.Feature(tick);
             bool on=d.Ready(tick);
-            int tint=d.Number==3?0xffb03f:d.Number==8?0xff9148:d.Number==12?0x9ea0ff:
-                d.Number==16?0xff514a:d.Number==23?0xff74ab:0x42f1b1;
+            int tint=d.Number==1?0x4aefff:d.Number==3?0xffb03f:d.Number==8?0xff9148:d.Number==12?0x9ea0ff:
+                d.Number==16?0xff514a:d.Number==23?0xff74ab:d.Number==28?0x58f7ff:d.Number==50?0xffc448:0x42f1b1;
             int color=on||d.Wind(tick)?tint:0x6a8491;
             double spin=reduce?0:tick*.026;
-            double radius=d.Number==23?1.88:d.Number==8?1.38:1.215;
+            double radius=d.Number==23?1.88:d.Number==28?1.45:d.Number==8?1.38:1.215;
+            if(d.Number==1) DrawDriftCharger(map,d,tick,reduce);
+            if(d.Number==28)
+            {
+                DrawChuteProp(map,d,tick,reduce);
+                if(Range(p)>1.85 && Range(p)<13)
+                    WorldTag(p,!on?"滑道冷却中":"跨层滑道 · 滑椅直降",1.65,on?0x89f9ff:0xb8c3c0,2.24,.40);
+                return;
+            }
             if(d.Number==3)
             {
                 var last=new PlanPoint(18.75,15.6);
@@ -141,7 +156,7 @@ namespace OffDuty.Desktop
             }
             else GroundChevron(p,0,.625,.057,color,.94);
             if(Range(p)>1.85 && Range(p)<11)
-                WorldTag(p,!on&&!d.Wind(tick)?"冷却中":StampBook.Title(11+StampBook.Department(d.Number)),
+                WorldTag(p,!on&&!d.Wind(tick)?"冷却中":FeatureTitle(d.Number),
                     d.Number==3?1.19:.528,on||d.Wind(tick)?0xffefb5:0xb8c3c0,1.62,.407);
         }
 

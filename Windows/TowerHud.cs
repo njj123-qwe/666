@@ -81,7 +81,7 @@ namespace OffDuty.Desktop
             double y=H-Top-88;
             Plate(Left,y,193,78,Deep,15,.93);
             Box(Left+12,y+13,5,21,DepartmentArt.For(map.Number).Color,2);
-            Type(Department(map.Number),Left+25,y+23,20,White,0,limit:159);
+            Type(OfficeComedy.FloorTitle(map.Number),Left+25,y+23,20,White,0,limit:159);
             Key("Tab",Left+37,y+55,47,24);
             Type(local!=null && local.Client.ToggleOverlays?"切换看图":"按住看图",Left+99,y+55,16,Paper);
             Type(remaining+" 人",Left+161,y+55,17,remaining==0?Green:Gold);
@@ -131,7 +131,8 @@ namespace OffDuty.Desktop
                 if(room.Found && player.Position.DistanceTo(a.HiddenDoor)<8)
                 {
                     if((room.SpareMask&bit)==0) top=AvoidParcel(a.Spare,x,w,top,height,cutoff);
-                    if(!fx.Showdown.Kit(slot).Has(17+StampBook.Department(room.Number)))
+                    int dept=StampBook.Department(room.Number);
+                    if(dept>=0 && !fx.Showdown.Kit(slot).Has(17+dept))
                         top=AvoidParcel(a.File,x,w,top,height,cutoff);
                 }
                 if((room.ItemMask&bit)==0) top=AvoidParcel(a.Tool,x,w,top,height,cutoff);

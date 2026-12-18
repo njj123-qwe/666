@@ -14,6 +14,16 @@ namespace OffDuty.Desktop
         private static readonly string[] FeatureUse={"碰到巡回餐盘，附近队友一起加速","把同事滑进分拣口，直达绿梯前",
             "踩月亮，让本层反派睡 6 秒","在讲台站定，召集同事去绿梯","带同事入镜，全层获得反弹盾","踩开风道，送滑椅直奔绿梯"};
 
+        private static string FeatureUseFor(int number)
+        {
+            int dept=StampBook.Department(number);
+            if(dept>=0) return FeatureUse[dept];
+            if(number==1) return "踩过漂移充电桩，移速与推车瞬间充能加速";
+            if(number==28) return "把同事滑进中庭跨层滑道，直降下一层绿梯前";
+            if(number==50) return "踩开停机坪螺旋桨气流，顺风滑送直奔绿梯";
+            return "触发本层特色机关";
+        }
+
         private string UpdateLine(StaffKit k)
         {
             switch(k.Story)
@@ -33,7 +43,9 @@ namespace OffDuty.Desktop
                 case Bulletin.Camera:return "摄像头拍到你了 · 右键可以打掉它";
                 case Bulletin.Dash:return "被卷王撞到了！下次往旁边躲";
                 case Bulletin.Archive:
-                    int file=17+StampBook.Department(fx.Showdown.Floor(player.Floor).Number);
+                    int dept=StampBook.Department(fx.Showdown.Floor(player.Floor).Number);
+                    if(dept<0) return "发现绝密档案 · 顺走摸鱼币奖金！";
+                    int file=17+dept;
                     return StampBook.Title(file)+"  ·  "+StampBook.Note(file);
                 case Bulletin.Jackpot:return "捡到黄金甩锅！右键扔出去，回程还能打";
                 case Bulletin.Armory:return GunUse[(int)k.Weapon];
@@ -182,7 +194,7 @@ namespace OffDuty.Desktop
                 else if(hand==null && room.Ready(state.Tick) &&
                     player.Position.DistanceTo(at.Feature(state.Tick))<3.6)
                 {
-                    message=FeatureUse[StampBook.Department(map.Number)];
+                    message=FeatureUseFor(map.Number);
                     accent=Paper;
                 }
                 else if((room.WeaponMask&(1<<slot))==0 && state.Tick-visited<185 && hand==null)

@@ -191,6 +191,7 @@ namespace OffDuty.Desktop
                     ((rgb>>16)+103*sun)*ambient,((rgb>>8&255)+57*sun)*ambient,((rgb&255)+10*sun)*ambient);
             }
             TintTileFinish(DepartmentArt.For(map.Number).TileTone);
+            ApplyExpansionMood(map.Number);
             using (var bitmap=new Bitmap(w,h,PixelFormat.Format32bppArgb))
             {
                 var data=bitmap.LockBits(new Rectangle(0,0,w,h),ImageLockMode.WriteOnly,bitmap.PixelFormat);
@@ -217,6 +218,48 @@ namespace OffDuty.Desktop
                     y+=g*Math.Min(y,255-y)/128;
                     z+=b*Math.Min(z,255-z)/128;
                     pixels[i]=unchecked((int)0xff000000)|(x<<16)|(y<<8)|z;
+                }
+            }
+        }
+
+        private void ApplyExpansionMood(int number)
+        {
+            if (number!=1 && number!=28 && number!=50) return;
+            for (int j=4*Scale;j<h;j++)
+            {
+                double fade=Math.Min(1,(j-4*Scale)/(4.0*Scale));
+                double z=j/(double)Scale;
+                for (int i=0;i<w;i++)
+                {
+                    int idx=j*w+i;
+                    int c=pixels[idx],r=c>>16&255,g=c>>8&255,b=c&255;
+                    double x=i/(double)Scale+map.MinX;
+                    if (number==1)
+                    {
+                        // Cool subterranean concrete with warm sodium-amber pools and cyan charge glow.
+                        double charge=Spill((x-12)/2.6,(z-13.8)/2.6);
+                        double lamp=Spill(((x+24)%8-4)/2.2,((z)%8-4)/2.2);
+                        r=(int)(r*(1-.14*fade)+26*lamp*fade-14*charge*fade);
+                        g=(int)(g*(1-.09*fade)+14*lamp*fade+22*charge*fade);
+                        b=(int)(b*(1+.06*fade)+34*charge*fade);
+                    }
+                    else if (number==28)
+                    {
+                        // Bright sunlit skylight wash down the central atrium and chute plaza.
+                        double sky=Spill((x-12)/9.5,(z-18)/10.5)*fade;
+                        r+=(int)(24*sky);
+                        g+=(int)(34*sky);
+                        b+=(int)(36*sky);
+                    }
+                    else if (number==50)
+                    {
+                        // Vivid golden-orange sunset skyline gleam on the rooftop tarmac.
+                        double sunset=Math.Max(0,1-(x-map.MinX)*.018)*fade;
+                        r+=(int)(28*sunset);
+                        g+=(int)(11*sunset);
+                        b-=(int)(10*sunset);
+                    }
+                    pixels[idx]=unchecked((int)0xff000000)|OfficeMesh.Rgb(r,g,b);
                 }
             }
         }
