@@ -21,6 +21,8 @@ namespace OffDuty.Desktop
         public bool BorderlessFullscreen;
         public bool VSync;
         public bool ChaosFriendlyFire;
+        public bool ProximityVoice;
+        public bool VoiceOpenMic;
         public UiLang Language;
         public int MsaaSamples
         {
@@ -37,16 +39,18 @@ namespace OffDuty.Desktop
             BorderlessFullscreen = false;
             VSync = true;
             ChaosFriendlyFire = true;
+            ProximityVoice = true;
+            VoiceOpenMic = false;
             Language = UiLang.En;
             MsaaSamples = 2;
         }
 
         internal string Encode()
         {
-            return string.Format(CultureInfo.InvariantCulture, "client3|{0}|{1}|{2}|{3}|{4}|{5}|{6}",
+            return string.Format(CultureInfo.InvariantCulture, "client4|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}|{8}",
                 InvertY ? 1 : 0, ToggleOverlays ? 1 : 0, BorderlessFullscreen ? 1 : 0,
                 VSync ? 1 : 0, MsaaSamples, Language == UiLang.Zh ? "zh" : "en",
-                ChaosFriendlyFire ? 1 : 0);
+                ChaosFriendlyFire ? 1 : 0, ProximityVoice ? 1 : 0, VoiceOpenMic ? 1 : 0);
         }
 
         internal static ClientSettings Decode(string text)
@@ -86,7 +90,24 @@ namespace OffDuty.Desktop
                     c.VSync ? 1 : 0, c.MsaaSamples, c.Language == UiLang.Zh ? "zh" : "en");
                 return canonical2 == text ? c : new ClientSettings();
             }
-            if (fields.Length != 8 || fields[0] != "client3" ||
+            if (fields.Length == 8 && fields[0] == "client3" &&
+                int.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out samples) &&
+                (fields[6] == "en" || fields[6] == "zh"))
+            {
+                c.InvertY = fields[1] == "1";
+                c.ToggleOverlays = fields[2] == "1";
+                c.BorderlessFullscreen = fields[3] == "1";
+                c.VSync = fields[4] == "1";
+                c.MsaaSamples = samples;
+                c.Language = fields[6] == "zh" ? UiLang.Zh : UiLang.En;
+                c.ChaosFriendlyFire = fields[7] == "1";
+                string canonical3 = string.Format(CultureInfo.InvariantCulture, "client3|{0}|{1}|{2}|{3}|{4}|{5}|{6}",
+                    c.InvertY ? 1 : 0, c.ToggleOverlays ? 1 : 0, c.BorderlessFullscreen ? 1 : 0,
+                    c.VSync ? 1 : 0, c.MsaaSamples, c.Language == UiLang.Zh ? "zh" : "en",
+                    c.ChaosFriendlyFire ? 1 : 0);
+                return canonical3 == text ? c : new ClientSettings();
+            }
+            if (fields.Length != 10 || fields[0] != "client4" ||
                 !int.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out samples) ||
                 (fields[6] != "en" && fields[6] != "zh"))
                 return c;
@@ -97,6 +118,8 @@ namespace OffDuty.Desktop
             c.MsaaSamples = samples;
             c.Language = fields[6] == "zh" ? UiLang.Zh : UiLang.En;
             c.ChaosFriendlyFire = fields[7] == "1";
+            c.ProximityVoice = fields[8] == "1";
+            c.VoiceOpenMic = fields[9] == "1";
             return c.Encode() == text ? c : new ClientSettings();
         }
 

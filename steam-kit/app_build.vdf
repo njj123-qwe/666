@@ -1,0 +1,15 @@
+"AppBuild"
+{
+	"AppID" "480" // Replace with your assigned Steamworks Partner AppID before publishing
+	"Desc" "OFF DUTY! v1.0.0 Windows x64 Commercial Build"
+	"BuildOutput" "..\output\steampipe_logs\"
+	"ContentRoot" "..\build\Windows\四层公司-1.0.0\"
+	"SetLive" "" // Set to "beta" or "default" when uploading to a branch
+	"Preview" "0"
+	"Local" ""
+
+	"Depots"
+	{
+		"481" "depot_build_win64.vdf" // Replace 481 with your Windows x64 DepotID
+	}
+}

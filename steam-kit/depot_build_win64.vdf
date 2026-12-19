@@ -1,0 +1,16 @@
+"DepotBuildConfig"
+{
+	"DepotID" "481" // Replace with your Windows x64 DepotID
+	"ContentRoot" "..\build\Windows\四层公司-1.0.0\"
+	"FileMapping"
+	{
+		"LocalPath" "*"
+		"DepotPath" "."
+		"recursive" "1"
+	}
+	// When shipping on Steam, drop Valve's official redistributable steam_api64.dll
+	// into the depot staging folder alongside OffDuty.exe (SteamPlatform.cs auto-binds it
+	// for Steam Matchmaking Lobbies, SDR Relay, Friends Invite Overlay, Cloud & Achievements).
+	"FileExclusion" "*.pdb"
+	"FileExclusion" "*.log"
+}

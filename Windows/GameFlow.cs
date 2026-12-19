@@ -92,8 +92,13 @@ namespace OffDuty.Desktop
         public ExitBetrayal FinalBetrayal {get;private set;}
         public bool LobbyRoam {get;private set;}
         public bool MouseLocked {get{return Playing || (Page==GamePage.Room && LobbyRoam && !AlbumOpen);}}
+        public bool MicTransmitting {get{return mic!=null && mic.Transmitting;}}
+        public float MicInputLevel {get{return mic==null?0f:mic.InputLevel;}}
+        public bool PttHeld {get{return pttHeld;}}
         internal LobbyPlayground Lobby {get{return lobby;}}
         private LobbyPlayground lobby;
+        private VoiceCapture mic;
+        private bool pttHeld;
         private int lastBlastSeenTick, lastSlipSeenTick, lastBossHitSeenTick, lastBurnoutSeenTick;
         public static string SpeedrunGrade(int ticks)
         {
@@ -265,6 +270,10 @@ namespace OffDuty.Desktop
                 runVisitedMask=runModsMask=0;
             }
             if(Room!=null) {Room.Dispose();Room=null;}
+            OffDuty.Net.SteamPlatform.LeaveMatchmakingLobby();
+            if(mic!=null) mic.Configure(false,false,false);
+            pttHeld=false;
+            Mixer.ProximityVoiceEnabled=false;
             Mixer.Stop();
             Subtitles.Clear();
             Hints.Clear();
@@ -303,6 +312,8 @@ namespace OffDuty.Desktop
                 dragging=false;
                 if(Room!=null) Room.DropShortcuts();
                 down.Clear();
+                pttHeld=false;
+                if(mic!=null) mic.Configure(false,false,false);
                 input.Clear();
                 Mixer.Stop();
             }
@@ -560,7 +571,7 @@ namespace OffDuty.Desktop
                 }
             }
             Mixer.Listen(state,fx,slot,commands[0].Brake,focused && (fx.Tower==null || Playing),
-                p,cart,ReturningRider(state),riders);
+                p,cart,ReturningRider(state),riders,Room!=null && Room.Frame!=null?Room.Frame.People:null);
             ObserveClientHud(state,fx,p,slot);
             if(before!=null)
             {
@@ -646,6 +657,7 @@ namespace OffDuty.Desktop
             if(!held)
             {
                 if(IsShift(key)) shiftHeld=false;
+                if(key==Keys.Z) { pttHeld=false; SyncMic(); }
                 if(key==Keys.Tab && !Client.ToggleOverlays) MapOpen=false;
                 if(key==Keys.B && !Client.ToggleOverlays) AlbumOpen=false;
                 if(key==Keys.F9 && Room!=null) Room.CancelExit();
@@ -658,6 +670,17 @@ namespace OffDuty.Desktop
             }
             if(!down.Add(key)) return;
             if(IsShift(key)) shiftHeld=true;
+            if(key==Keys.Z && Room!=null && (Playing || (Page==GamePage.Room && LobbyRoam)))
+            {
+                pttHeld=true;
+                SyncMic();
+                return;
+            }
+            if(key==Keys.M && Room!=null && (Playing || Page==GamePage.Room))
+            {
+                CycleVoiceMode();
+                return;
+            }
             if(Page==GamePage.Join && AddressKey(key)) return;
             if(Page==GamePage.Host && HostPasscodeKey(key)) return;
             if(Page==GamePage.Room && LobbyRoam)

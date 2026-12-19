@@ -13,6 +13,8 @@ namespace OffDuty.Net
         private readonly LanClient guest;
         private readonly LocalSession local;
         private readonly ViewBuffer buffer;
+        private VoiceRelay voice;
+        public VoiceRelay Voice { get { return voice; } }
         private bool disposed, ready, waiting;
         private int drops, returns, viewer;
         private int departureAt, exitStarted = -1, cancelDeadline;
@@ -192,9 +194,21 @@ namespace OffDuty.Net
             }
         }
 
+        public void EnableVoice()
+        {
+            if (disposed || Closed || voice != null) return;
+            voice = IsHost ? VoiceRelay.Host(Address, Port, Passcode)
+                : VoiceRelay.Join(Address, Port, Math.Max(0, Slot), Passcode);
+        }
+
         public void Pump(double elapsed = 0)
         {
             if (Closed) return;
+            if (voice != null)
+            {
+                voice.SetLocalSlot(Math.Max(0, Slot));
+                voice.Pump();
+            }
             if (IsHost) { host.Pump(); return; }
             guest.Pump();
             if (waiting && guest.Latest == null)
@@ -304,6 +318,7 @@ namespace OffDuty.Net
         {
             if (disposed) return;
             disposed = true;
+            if (voice != null) { voice.Dispose(); voice = null; }
             if (host != null)
             {
                 host.Dispose();

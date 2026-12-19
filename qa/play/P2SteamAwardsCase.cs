@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Net;
+using System.Threading;
 using OffDuty.Net;
 using OffDuty.Rules;
 using OffDuty.Rules.Tests;
@@ -15,6 +17,7 @@ namespace OffDuty.Play.Tests
         {
             SteamPlatformLifecycleAndConnectLobbyParsing();
             SteamLobbyTransportAndAchievementCloudSync();
+            SteamMatchmakingLobbyAndVoiceRelay();
             WorkplaceChaosAwardsEvaluation();
         }
 
@@ -57,6 +60,66 @@ namespace OffDuty.Play.Tests
             Check.Eq("coins=888;campaign=31", SteamPlatform.CloudReadText("career-summary.txt"));
             SteamPlatform.Shutdown();
             Console.WriteLine("OK P2 SteamLobbyTransport + Achievements (" + SteamPlatform.UnlockedAchievementCount + ") + Cloud mirror");
+        }
+
+        private static void SteamMatchmakingLobbyAndVoiceRelay()
+        {
+            // 1. Steam Matchmaking Lobby creation, metadata & joinable lifecycle
+            ulong lid = SteamPlatform.CreateMatchmakingLobby(4, "tower", 5, "127.0.0.1:51234#996X");
+            Check.Eq(true, lid != 0 && SteamPlatform.CurrentLobbyId == lid, "Created Steam matchmaking lobby");
+            Check.Eq("tower", SteamPlatform.GetLobbyMetadata(lid, "mode"));
+            Check.Eq("5", SteamPlatform.GetLobbyMetadata(lid, "stage"));
+            Check.Eq("127.0.0.1:51234#996X", SteamPlatform.GetLobbyMetadata(lid, "invite"));
+            Check.Eq(true, SteamPlatform.SetLobbyJoinable(false));
+            Check.Eq("0", SteamPlatform.GetLobbyMetadata(lid, "joinable"));
+            SteamPlatform.LeaveMatchmakingLobby();
+            Check.Eq(0UL, SteamPlatform.CurrentLobbyId, "Left Steam matchmaking lobby cleanly");
+
+            // 2. VoiceCodec 16 kHz IMA-ADPCM round-trip fidelity (320 samples -> 163 bytes)
+            var tone = new short[VoiceCodec.FrameSamples];
+            for (int i = 0; i < tone.Length; ++i)
+                tone[i] = (short)(14000 * Math.Sin(2.0 * Math.PI * 440.0 * i / VoiceCodec.SampleRate));
+            var encoded = new byte[VoiceCodec.PayloadBytes];
+            int nBytes = VoiceCodec.EncodeFrame(tone, 0, encoded, 0);
+            Check.Eq(VoiceCodec.PayloadBytes, nBytes, "Expected 163-byte ADPCM voice frame");
+            var decoded = new short[VoiceCodec.FrameSamples];
+            int nOut = VoiceCodec.DecodeFrame(encoded, 0, nBytes, decoded, 0);
+            Check.Eq(VoiceCodec.FrameSamples, nOut);
+            double rmsIn = VoiceCodec.ComputeRms(tone, 0, tone.Length);
+            double rmsOut = VoiceCodec.ComputeRms(decoded, 0, decoded.Length);
+            Check.Eq(true, rmsOut > rmsIn * 0.75 && rmsOut < rmsIn * 1.25, "ADPCM voice RMS preserved");
+
+            // 3. VoiceRelay UDP loopback Host <-> Guest1 <-> Guest2 + passcode rejection
+            using (var host = VoiceRelay.Host(IPAddress.Loopback, 0, "VOX9"))
+            using (var g1 = VoiceRelay.Join(IPAddress.Loopback, host.Port, 1, "VOX9"))
+            using (var g2 = VoiceRelay.Join(IPAddress.Loopback, host.Port, 2, "VOX9"))
+            using (var intruder = VoiceRelay.Join(IPAddress.Loopback, host.Port, 3, "BAD!"))
+            {
+                Check.Eq(true, host.Available && g1.Available && g2.Available, "UDP VoiceRelay sockets bound cleanly");
+                for (int w = 0; w < 5; ++w) { host.Pump(); g1.Pump(); g2.Pump(); Thread.Sleep(4); }
+
+                // Intruder with wrong passcode must be silently dropped
+                intruder.SendSpeech(tone);
+                for (int w = 0; w < 5; ++w) { host.Pump(); g1.Pump(); g2.Pump(); Thread.Sleep(4); }
+                VoiceFrame bad;
+                Check.Eq(false, host.TryDequeue(out bad), "Unauthorized voice packet with wrong passcode must be rejected");
+
+                // Guest 1 speaks -> received by Host AND relayed to Guest 2!
+                Check.Eq(true, g1.SendSpeech(tone));
+                VoiceFrame atHost = default(VoiceFrame), atG2 = default(VoiceFrame);
+                bool gotHost = false, gotG2 = false;
+                for (int w = 0; w < 30 && !(gotHost && gotG2); ++w)
+                {
+                    host.Pump(); g1.Pump(); g2.Pump();
+                    if (!gotHost) gotHost = host.TryDequeue(out atHost);
+                    if (!gotG2) gotG2 = g2.TryDequeue(out atG2);
+                    if (!(gotHost && gotG2)) Thread.Sleep(4);
+                }
+                Check.Eq(true, gotHost && atHost.Slot == 1, "Host received Guest 1 voice frame");
+                Check.Eq(true, gotG2 && atG2.Slot == 1, "Guest 2 received relayed Guest 1 voice frame");
+                Check.Eq(true, VoiceCodec.ComputeRms(atG2.Samples, 0, atG2.Samples.Length) > 0.15, "Relayed voice PCM audible");
+            }
+            Console.WriteLine("OK Steam Matchmaking Lobby + VoiceCodec (163B/20ms) + UDP VoiceRelay verified");
         }
 
         private static void WorkplaceChaosAwardsEvaluation()

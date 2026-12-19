@@ -1,0 +1,23 @@
+{
+  "app_id_placeholder": 480,
+  "game_title_en": "OFF DUTY!",
+  "game_title_zh": "下班了，捞人！",
+  "achievements": [
+    { "id": "ACH_CAMPAIGN_STAGE_1", "en_name": "Basement Breakout", "en_desc": "Clear Campaign Stage 1 (B2 Underground Warehouse) and defeat the Security Chief.", "zh_name": "地库突围", "zh_desc": "通关逃离大厂第 1 关（B2 地下仓库）并击败安保主管。" },
+    { "id": "ACH_CAMPAIGN_STAGE_2", "en_name": "Pantry Stampede", "en_desc": "Clear Campaign Stage 2 (03F Canteen) and break the Catering Manager's lockdown.", "zh_name": "食堂大逃杀", "zh_desc": "通关第 2 关（03F 食堂）并突破后勤主管的加班封锁。" },
+    { "id": "ACH_CAMPAIGN_STAGE_3", "en_name": "Off the Air", "en_desc": "Clear Campaign Stage 3 (23F Live Studio) and silence the Live Director.", "zh_name": "直播间断播", "zh_desc": "通关第 3 关（23F 直播间）并击退带货总监。" },
+    { "id": "ACH_CAMPAIGN_STAGE_4", "en_name": "Audit Shredded", "en_desc": "Clear Campaign Stage 4 (28F Sky Atrium) and defeat the KPI Auditor.", "zh_name": "绩效粉碎机", "zh_desc": "通关第 4 关（28F 玻璃中庭）并击败 KPI 审计官。" },
+    { "id": "ACH_CEO_MECH_CLEAR", "en_name": "Escaped 996!", "en_desc": "Dismantle the 50F Rooftop Chairman Mech and evacuate by helicopter!", "zh_name": "终极反卷！逃离 996", "zh_desc": "在 50F 屋顶停机坪击溃终极董事长机甲，全员登机下班！" },
+    { "id": "ACH_SSS_STYLE", "en_name": "SSS Corporate Menace", "en_desc": "Reach Style Rank SSS (2.0x Coin Multiplier) in a single shift.", "zh_name": "SSS 级职场泥石流", "zh_desc": "单局花式评级达到 SSS（×2.0 摸鱼币倍率）。" },
+    { "id": "ACH_ALLEY_OOP", "en_name": "Air-Toss Alley-Oop!", "en_desc": "Toss a coworker over a desk with [C] and have a teammate catch them mid-air.", "zh_name": "跨桌空中接力！", "zh_desc": "用 [C] 把同事抛过办公桌，并由队友完成空中接力。" },
+    { "id": "ACH_MICROWAVE_BLAST", "en_name": "DING! Breakroom Demolition", "en_desc": "Blast multiple enemies with an Overloaded Microwave explosion.", "zh_name": "叮！茶水间拆迁办", "zh_desc": "使用过载微波炉一发炸飞多名职场反派。" },
+    { "id": "ACH_FRIENDLY_CHAOS", "en_name": "HR Incident Report", "en_desc": "Launch a teammate with a friendly blast, coffee spill, or badge grapple.", "zh_name": "塑料同事认证", "zh_desc": "在友伤整活模式中用爆炸、咖啡渍或工牌抓钩成功坑飞队友。" },
+    { "id": "ACH_FORKLIFT_KO", "en_name": "OSHA Violation", "en_desc": "Knock a Boss or rival into the B2 Patrol Forklift or off an open abyss.", "zh_name": "工伤事故现场", "zh_desc": "把老板或反派轰进 B2 巡逻叉车路线或高空深渊。" },
+    { "id": "ACH_STAMP_01", "en_name": "Paperweight Pro", "en_desc": "Collect Stamp #01 in the Corporate Escape Book.", "zh_name": "废稿初体验", "zh_desc": "解锁收藏册第 01 号印章。" },
+    { "id": "ACH_STAMP_02", "en_name": "Staple Gunner", "en_desc": "Collect Stamp #02 (Auto Stapler).", "zh_name": "订书机战神", "zh_desc": "解锁收藏册第 02 号印章（自动订书机）。" },
+    { "id": "ACH_STAMP_03", "en_name": "Stamp Artillery", "en_desc": "Collect Stamp #03 (Stamp Cannon).", "zh_name": "公章重炮手", "zh_desc": "解锁收藏册第 03 号印章（公章炮）。" },
+    { "id": "ACH_STAMP_04", "en_name": "Paper Shredder", "en_desc": "Collect Stamp #04 (Shredder).", "zh_name": "碎纸机风暴", "zh_desc": "解锁收藏册第 04 号印章（碎纸机）。" },
+    { "id": "ACH_STAMP_05", "en_name": "Golden Pan Legend", "en_desc": "Collect Stamp #05 (Golden Frying Pan).", "zh_name": "黄金平底锅传说", "zh_desc": "解锁收藏册第 05 号印章（黄金平底锅）。" },
+    { "id": "ACH_STAMP_25", "en_name": "Leave Approved!", "en_desc": "Bait a Boss into stamping your Leave Form to unlock a secret shortcut.", "zh_name": "骗老板亲批假条", "zh_desc": "成功把老板引到请假单上盖章，开启暗室滑轨近路！" }
+  ]
+}

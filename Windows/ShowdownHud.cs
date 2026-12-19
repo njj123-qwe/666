@@ -96,6 +96,7 @@ namespace OffDuty.Desktop
             BurnoutOverlays(k);
             HotPotatoAndVipBadges();
             EmoteBubbles();
+            ProximityVoiceOverlays();
             if(!busy) CorporateImToast(practice);
             if(local!=null && local.EmoteWheelOpen) DrawEmoteWheel();
             if(!busy)
@@ -479,6 +480,53 @@ namespace OffDuty.Desktop
                 Box(0,0,12,H,0xffc94a,0,a*.7);
                 Box(W-12,0,12,H,0xffc94a,0,a*.7);
             }
+        }
+
+        private void ProximityVoiceOverlays()
+        {
+            if(local==null || local.Room==null) return;
+            // 1. Live 3D sound-wave badge above speaking teammates' heads!
+            int mask=local.Mixer.SpeakingMask;
+            if(mask!=0 && peersInView!=null)
+            {
+                foreach(int other in state.Connected)
+                {
+                    if(other==slot || (mask&(1<<other))==0) continue;
+                    var p=Peer(other);
+                    if(p.Floor!=player.Floor || p.RideTicks>0) continue;
+                    System.Drawing.PointF pt;
+                    if(!G.Camera.Project(V3.At(p.Position,2.52),G.Width,G.Height,out pt)) continue;
+                    double ux=pt.X/Scale, uy=pt.Y/Scale;
+                    if(ux<Left || ux>Right || uy<Top || uy>H-Top) continue;
+                    double lvl=local.Mixer.VoiceLevel(other);
+                    bool muffled=fx.Showdown!=null && other<fx.Showdown.Count && fx.Showdown.Kit(other).Downed(state.Tick);
+                    int acc=muffled?Gold:Green;
+                    string tag=muffled?Loc.T("🔊 P"+(other+1)+" (Muffled)","🔊 P"+(other+1)+"（虚弱变糊）")
+                        :Loc.T("🔊 P"+(other+1),"🔊 P"+(other+1)+" 语音中");
+                    double bw=Math.Max(78,Width(tag,13)+28);
+                    Glass(ux-bw*.5,uy-26,bw,24,Deep,9,.90,acc);
+                    // Mini live equalizer bars
+                    for(int b=0;b<3;++b)
+                    {
+                        double h=4+Math.Min(12,lvl*16*(0.55+0.45*Math.Abs(Math.Sin(state.Tick*.35+b*1.4))));
+                        Box(ux-bw*.5+8+b*4,uy-14-h*.5,2.5,h,acc,1);
+                    }
+                    Type(tag,ux+8,uy-14,12,acc);
+                }
+            }
+            // 2. Compact bottom-left Mic / PTT status pill (only in Co-op Room!)
+            bool voiceOn=local.Client.ProximityVoice;
+            bool talk=local.MicTransmitting || (voiceOn && local.PttHeld);
+            double px=Left, py=H-Top-32;
+            string micLabel=!voiceOn?Loc.T("🔇 Voice Off · [M]","🔇 近场麦关闭 · [M]")
+                :talk?Loc.T("🎙 TALKING (3D Proximity)","🎙 3D 近场语音通话中...")
+                :local.Client.VoiceOpenMic?Loc.T("🎙 Open Mic · [M]","🎙 自由麦待命 · [M]")
+                :Loc.T("🎙 [Z] Push-to-Talk · [M]","🎙 按住 [Z] 近场说话 · [M]");
+            double mw=Math.Max(168,Width(micLabel,12)+24);
+            int bg=talk?0x0d4a3a:voiceOn?Deep:0x361c22;
+            int fg=talk?Green:voiceOn?0xc7e6e2:0xfca5a5;
+            Glass(px,py,mw,26,bg,9,.88,talk?Green:voiceOn?0x3a6e6c:0x9e3529);
+            Type(micLabel,px+mw*.5,py+13,12,fg,limit:mw-12);
         }
 
         private void EmoteBubbles()

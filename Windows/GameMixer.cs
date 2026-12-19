@@ -36,7 +36,16 @@ namespace OffDuty.Desktop
         private readonly OfficeFoley foley = new OfficeFoley();
         private readonly TowerAudio tower = new TowerAudio();
         private readonly OfficeMusic music = new OfficeMusic();
+        private readonly ProximityVoiceMixer voice = new ProximityVoiceMixer();
         public bool MusicEnabled { get; set; }
+        public bool ProximityVoiceEnabled
+        {
+            get { lock (gate) return voice.Enabled; }
+            set { lock (gate) { voice.Enabled = value; if (!value) voice.Clear(); } }
+        }
+        public int SpeakingMask { get { lock (gate) return voice.SpeakingMask; } }
+        public double VoiceLevel(int slot) { lock (gate) return voice.SlotLevel(slot); }
+        public void PushVoiceFrame(int slot, short[] pcm16k) { lock (gate) voice.PushFrame(slot, pcm16k); }
         private bool inTower, listening;
         private int floor,ride,earliest;
 
@@ -122,6 +131,7 @@ namespace OffDuty.Desktop
             foley.Clear();
             tower.Clear();
             music.Clear();
+            voice.Clear();
             FlushQueue();
         }
 
@@ -161,6 +171,7 @@ namespace OffDuty.Desktop
             foley.Clear();
             tower.Clear();
             music.Clear();
+            voice.Clear();
             FlushQueue();
         }
 
@@ -205,7 +216,7 @@ namespace OffDuty.Desktop
         }
 
         internal void Listen(Snapshot state,OfficeEffects fx,int slot,bool brake,bool focused,
-            PlayerBody viewer,CartBody cart,PassengerBody runner,PassengerBody[] riders=null)
+            PlayerBody viewer,CartBody cart,PassengerBody runner,PassengerBody[] riders=null,PlayerBody[] people=null)
         {
             lock(gate)
             {
@@ -233,6 +244,7 @@ namespace OffDuty.Desktop
                         fx.Showdown.Floor(viewer.Floor).BossArchetype==BossKind.CeoMech &&
                         fx.Showdown.Floor(viewer.Floor).Boss.Alive);
                     music.Observe(MusicEnabled && local && volume>0 && !state.Finished && fx.Showdown!=null,panic);
+                    voice.Observe(state,fx,slot,viewer,local && volume>0 && !state.Finished?people:null);
                     if(runner.Floor!=viewer.Floor) runner=default(PassengerBody);
                     if(cart.Floor!=viewer.Floor || cart.Riding) cart=default(CartBody);
                 }
@@ -303,7 +315,9 @@ namespace OffDuty.Desktop
             if(inTower)
             {
                 tower.Add(bus,side,n,volume,priority,foreground);
-                if(MusicEnabled) music.Add(bus,side,n,volume,priority,tower.Speaking?n:foreground);
+                bool voiceAudible=false;
+                voice.Add(bus,side,n,volume,out voiceAudible);
+                if(MusicEnabled) music.Add(bus,side,n,volume,priority,(tower.Speaking || voiceAudible)?n:foreground);
             }
             for(int i=0;i<n;++i)
             {

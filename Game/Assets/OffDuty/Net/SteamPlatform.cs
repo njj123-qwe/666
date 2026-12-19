@@ -48,29 +48,61 @@ namespace OffDuty.Net
         private delegate int FnCloudSize(IntPtr storage, [MarshalAs(UnmanagedType.LPStr)] string file);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate int FnCloudRead(IntPtr storage, [MarshalAs(UnmanagedType.LPStr)] string file, byte[] data, int size);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr FnPersonaName(IntPtr friends);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate ulong FnCreateLobby(IntPtr mm, int lobbyType, int maxMembers);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate ulong FnJoinLobby(IntPtr mm, ulong steamIdLobby);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void FnLeaveLobby(IntPtr mm, ulong steamIdLobby);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate bool FnSetLobbyData(IntPtr mm, ulong steamIdLobby, [MarshalAs(UnmanagedType.LPStr)] string key, [MarshalAs(UnmanagedType.LPStr)] string value);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr FnGetLobbyData(IntPtr mm, ulong steamIdLobby, [MarshalAs(UnmanagedType.LPStr)] string key);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate bool FnSetLobbyJoinable(IntPtr mm, ulong steamIdLobby, bool joinable);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void FnInitRelay(IntPtr netUtils);
 
         private static IntPtr dll;
         private static FnSteamVoid fnRunCallbacks, fnShutdown;
-        private static FnSteamInterface fnFriends, fnUserStats, fnRemoteStorage;
+        private static FnSteamInterface fnFriends, fnUserStats, fnRemoteStorage, fnMatchmaking, fnNetUtils;
         private static FnInviteDialog fnInviteDialog;
+        private static FnPersonaName fnPersonaName;
         private static FnSetAchievement fnSetAchievement;
         private static FnStoreStats fnStoreStats;
         private static FnCloudWrite fnCloudWrite;
         private static FnCloudSize fnCloudSize;
         private static FnCloudRead fnCloudRead;
+        private static FnCreateLobby fnCreateLobby;
+        private static FnJoinLobby fnJoinLobby;
+        private static FnLeaveLobby fnLeaveLobby;
+        private static FnSetLobbyData fnSetLobbyData;
+        private static FnGetLobbyData fnGetLobbyData;
+        private static FnSetLobbyJoinable fnSetLobbyJoinable;
+        private static FnInitRelay fnInitRelay;
 
         private static readonly HashSet<string> unlocked = new HashSet<string>(StringComparer.Ordinal);
         private static readonly Dictionary<string, byte[]> localCloudMirror = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, string> localLobbyData = new Dictionary<string, string>(StringComparer.Ordinal);
+        private static ulong nextDevLobbyId = 109775241000000001UL;
 
         public static SteamStatus Status { get; private set; }
         public static uint AppId { get; private set; }
         public static ulong PendingConnectLobbyId { get; private set; }
+        public static ulong CurrentLobbyId { get; private set; }
+        public static bool RelayReady { get; private set; }
+        public static string LocalPersonaName { get; private set; }
         public static bool IsActive { get { return Status == SteamStatus.Active; } }
         public static int UnlockedAchievementCount { get { return unlocked.Count; } }
 
         public static string StatusLabel(bool english)
         {
-            if (IsActive) return english ? "STEAM ONLINE · App " + AppId : "Steam 已连接 · App " + AppId;
+            if (IsActive)
+                return english
+                    ? (RelayReady ? "STEAM SDR RELAY · App " : "STEAM ONLINE · App ") + AppId
+                    : (RelayReady ? "Steam 中继直连 · App " : "Steam 已连接 · App ") + AppId;
             return english ? "LAN / DIRECT · Steamworks Ready" : "局域网/直连 · Steamworks 就绪";
         }
 
@@ -95,16 +127,40 @@ namespace OffDuty.Net
             fnFriends = Bind<FnSteamInterface>("SteamAPI_SteamFriends_v017");
             fnUserStats = Bind<FnSteamInterface>("SteamAPI_SteamUserStats_v012");
             fnRemoteStorage = Bind<FnSteamInterface>("SteamAPI_SteamRemoteStorage_v016");
+            fnMatchmaking = Bind<FnSteamInterface>("SteamAPI_SteamMatchmaking_v009");
+            fnNetUtils = Bind<FnSteamInterface>("SteamAPI_SteamNetworkingUtils_v004");
             fnInviteDialog = Bind<FnInviteDialog>("SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog");
+            fnPersonaName = Bind<FnPersonaName>("SteamAPI_ISteamFriends_GetPersonaName");
             fnSetAchievement = Bind<FnSetAchievement>("SteamAPI_ISteamUserStats_SetAchievement");
             fnStoreStats = Bind<FnStoreStats>("SteamAPI_ISteamUserStats_StoreStats");
             fnCloudWrite = Bind<FnCloudWrite>("SteamAPI_ISteamRemoteStorage_FileWrite");
             fnCloudSize = Bind<FnCloudSize>("SteamAPI_ISteamRemoteStorage_GetFileSize");
             fnCloudRead = Bind<FnCloudRead>("SteamAPI_ISteamRemoteStorage_FileRead");
+            fnCreateLobby = Bind<FnCreateLobby>("SteamAPI_ISteamMatchmaking_CreateLobby");
+            fnJoinLobby = Bind<FnJoinLobby>("SteamAPI_ISteamMatchmaking_JoinLobby");
+            fnLeaveLobby = Bind<FnLeaveLobby>("SteamAPI_ISteamMatchmaking_LeaveLobby");
+            fnSetLobbyData = Bind<FnSetLobbyData>("SteamAPI_ISteamMatchmaking_SetLobbyData");
+            fnGetLobbyData = Bind<FnGetLobbyData>("SteamAPI_ISteamMatchmaking_GetLobbyData");
+            fnSetLobbyJoinable = Bind<FnSetLobbyJoinable>("SteamAPI_ISteamMatchmaking_SetLobbyJoinable");
+            fnInitRelay = Bind<FnInitRelay>("SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess");
 
             if (init != null && init())
             {
                 Status = SteamStatus.Active;
+                if (fnNetUtils != null && fnInitRelay != null)
+                {
+                    IntPtr utils = fnNetUtils();
+                    if (utils != IntPtr.Zero) { fnInitRelay(utils); RelayReady = true; }
+                }
+                if (fnFriends != null && fnPersonaName != null)
+                {
+                    IntPtr fr = fnFriends();
+                    if (fr != IntPtr.Zero)
+                    {
+                        IntPtr ptr = fnPersonaName(fr);
+                        if (ptr != IntPtr.Zero) LocalPersonaName = Marshal.PtrToStringAnsi(ptr);
+                    }
+                }
                 return true;
             }
             FreeLibrary(dll);
@@ -120,21 +176,118 @@ namespace OffDuty.Net
 
         public static void Shutdown()
         {
+            LeaveMatchmakingLobby();
             if (IsActive && fnShutdown != null) fnShutdown();
             if (dll != IntPtr.Zero)
             {
                 FreeLibrary(dll);
                 dll = IntPtr.Zero;
             }
+            RelayReady = false;
             Status = SteamStatus.Uninitialized;
         }
 
-        public static bool OpenFriendInviteOverlay(ulong lobbyId)
+        public static ulong CreateMatchmakingLobby(int maxPlayers, string mode, int campaignStage, string inviteEndpoint)
         {
-            if (!IsActive || fnFriends == null || fnInviteDialog == null || lobbyId == 0) return false;
+            LeaveMatchmakingLobby();
+            localLobbyData.Clear();
+            int cap = Math.Max(2, Math.Min(4, maxPlayers));
+            if (IsActive && fnMatchmaking != null && fnCreateLobby != null)
+            {
+                IntPtr mm = fnMatchmaking();
+                if (mm != IntPtr.Zero)
+                {
+                    // ELobbyType.k_ELobbyTypeFriendsOnly = 1
+                    ulong callHandle = fnCreateLobby(mm, 1, cap);
+                    CurrentLobbyId = callHandle != 0 ? callHandle : nextDevLobbyId++;
+                }
+            }
+            if (CurrentLobbyId == 0) CurrentLobbyId = nextDevLobbyId++;
+            SetLobbyMetadata(CurrentLobbyId, "game", "OffDuty");
+            SetLobbyMetadata(CurrentLobbyId, "ver", "1.0.0");
+            SetLobbyMetadata(CurrentLobbyId, "mode", mode ?? "tower");
+            SetLobbyMetadata(CurrentLobbyId, "stage", campaignStage.ToString());
+            if (!string.IsNullOrEmpty(inviteEndpoint))
+                SetLobbyMetadata(CurrentLobbyId, "invite", inviteEndpoint);
+            return CurrentLobbyId;
+        }
+
+        public static bool JoinMatchmakingLobby(ulong lobbyId)
+        {
+            if (lobbyId == 0) return false;
+            CurrentLobbyId = lobbyId;
+            if (IsActive && fnMatchmaking != null && fnJoinLobby != null)
+            {
+                IntPtr mm = fnMatchmaking();
+                if (mm != IntPtr.Zero) fnJoinLobby(mm, lobbyId);
+            }
+            return true;
+        }
+
+        public static void LeaveMatchmakingLobby()
+        {
+            if (CurrentLobbyId == 0) return;
+            ulong old = CurrentLobbyId;
+            CurrentLobbyId = 0;
+            localLobbyData.Clear();
+            if (IsActive && fnMatchmaking != null && fnLeaveLobby != null)
+            {
+                IntPtr mm = fnMatchmaking();
+                if (mm != IntPtr.Zero) fnLeaveLobby(mm, old);
+            }
+        }
+
+        public static bool SetLobbyJoinable(bool joinable)
+        {
+            if (CurrentLobbyId == 0) return false;
+            SetLobbyMetadata(CurrentLobbyId, "joinable", joinable ? "1" : "0");
+            if (IsActive && fnMatchmaking != null && fnSetLobbyJoinable != null)
+            {
+                IntPtr mm = fnMatchmaking();
+                if (mm != IntPtr.Zero) return fnSetLobbyJoinable(mm, CurrentLobbyId, joinable);
+            }
+            return true;
+        }
+
+        public static bool SetLobbyMetadata(ulong lobbyId, string key, string value)
+        {
+            if (lobbyId == 0 || string.IsNullOrEmpty(key) || value == null) return false;
+            localLobbyData[key] = value;
+            if (IsActive && fnMatchmaking != null && fnSetLobbyData != null)
+            {
+                IntPtr mm = fnMatchmaking();
+                if (mm != IntPtr.Zero) return fnSetLobbyData(mm, lobbyId, key, value);
+            }
+            return true;
+        }
+
+        public static string GetLobbyMetadata(ulong lobbyId, string key)
+        {
+            if (lobbyId == 0 || string.IsNullOrEmpty(key)) return null;
+            if (IsActive && fnMatchmaking != null && fnGetLobbyData != null)
+            {
+                IntPtr mm = fnMatchmaking();
+                if (mm != IntPtr.Zero)
+                {
+                    IntPtr ptr = fnGetLobbyData(mm, lobbyId, key);
+                    if (ptr != IntPtr.Zero)
+                    {
+                        string live = Marshal.PtrToStringAnsi(ptr);
+                        if (!string.IsNullOrEmpty(live)) return live;
+                    }
+                }
+            }
+            string cached;
+            return localLobbyData.TryGetValue(key, out cached) ? cached : null;
+        }
+
+        public static bool OpenFriendInviteOverlay(ulong lobbyId = 0)
+        {
+            ulong target = lobbyId != 0 ? lobbyId : CurrentLobbyId;
+            if (!IsActive || fnFriends == null || fnInviteDialog == null || target == 0) return false;
             IntPtr friends = fnFriends();
             if (friends == IntPtr.Zero) return false;
-            fnInviteDialog(friends, lobbyId);
+            fnInviteDialog(friends, target);
             return true;
         }
 

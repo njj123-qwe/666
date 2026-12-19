@@ -97,7 +97,7 @@ namespace OffDuty.Desktop
             if (Room == null) return;
             if (SteamPlatform.IsActive)
             {
-                SteamPlatform.OpenFriendInviteOverlay(0);
+                SteamPlatform.OpenFriendInviteOverlay(SteamPlatform.CurrentLobbyId);
                 Notice = Loc.T("Opened Steam Friends Invite Overlay", "已呼出 Steam 好友邀请浮层");
                 Mixer.Select(true);
             }
@@ -108,10 +108,54 @@ namespace OffDuty.Desktop
             }
         }
 
+        internal void CycleVoiceMode()
+        {
+            if (!Client.ProximityVoice)
+            {
+                Client.ProximityVoice = true;
+                Client.VoiceOpenMic = false;
+                Notice = Loc.T("3D Voice: Push-to-Talk [Z]", "3D 近场语音：按键说话 [Z]");
+            }
+            else if (!Client.VoiceOpenMic)
+            {
+                Client.VoiceOpenMic = true;
+                Notice = Loc.T("3D Voice: Open Mic (Auto Gate)", "3D 近场语音：自由麦（自动降噪门限）");
+            }
+            else
+            {
+                Client.ProximityVoice = false;
+                Client.VoiceOpenMic = false;
+                Notice = Loc.T("3D Voice: Muted ([M] to unmute)", "3D 近场语音：已静音（按 [M] 开启）");
+            }
+            clientDirty = true;
+            Save();
+            SyncMic();
+            Mixer.Select(false);
+        }
+
+        private void SyncMic()
+        {
+            bool live = Room != null && Tower && Client.ProximityVoice && (Playing || (Page == GamePage.Room && LobbyRoam));
+            Mixer.ProximityVoiceEnabled = Room != null && Tower && Client.ProximityVoice;
+            if (live && Room.Voice == null) Room.EnableVoice();
+            if (live && mic == null)
+                mic = new VoiceCapture(delegate(short[] pcm) { if (Room != null && Room.Voice != null) Room.Voice.SendSpeech(pcm, 0); });
+            if (mic != null) mic.Configure(live, Client.VoiceOpenMic, pttHeld);
+        }
+
+        private void DrainRoomVoice()
+        {
+            if (Room == null || Room.Voice == null || !Client.ProximityVoice) return;
+            VoiceFrame vf;
+            while (Room.Voice.TryDequeue(out vf))
+                Mixer.PushVoiceFrame(vf.Slot, vf.Samples);
+        }
+
         internal void CycleRoomMode()
         {
             if (Room == null || !Room.IsHost || !Tower) return;
             Room.CampaignStage = (Room.CampaignStage + 1) % 6;
+            SteamPlatform.SetLobbyMetadata(SteamPlatform.CurrentLobbyId, "stage", Room.CampaignStage.ToString());
             Notice = Room.CampaignStage == 0
                 ? Loc.T("Room set to Random 4-Floor Shift", "房间已切回：随机四层大厂班表")
                 : Loc.T("Room set to " + Loc.CampaignStageName(Room.CampaignStage), "房间已切换：" + Loc.CampaignStageName(Room.CampaignStage));
@@ -140,7 +184,11 @@ namespace OffDuty.Desktop
                 var content = Tower ? OffDuty.Net.Session.ForTower(csv) : new Session(csv, OfficeAssets.Revision);
                 Room = hosting ? LanRoom.Host(content, Session, ip, port, cleanCode, allowPublic)
                     : LanRoom.Join(content, ip, port, cleanCode, allowPublic);
-                if (hosting) Room.ChaosFriendlyFire = Client.ChaosFriendlyFire;
+                if (hosting)
+                {
+                    Room.ChaosFriendlyFire = Client.ChaosFriendlyFire;
+                    SteamPlatform.CreateMatchmakingLobby(4, Tower ? "tower" : "classic", Room.CampaignStage, Room.InviteString);
+                }
                 hostPasscodeFocused = false;
                 Switch(hosting ? GamePage.Room : GamePage.Connecting);
                 return true;
@@ -334,6 +382,8 @@ namespace OffDuty.Desktop
             lastGrip = sequence = 0;
             roomClock.Reset();
             Begin(Room.Frame.State.RoundId);
+            SteamPlatform.SetLobbyJoinable(false);
+            SyncMic();
             ObserveRoom();
         }
 
@@ -341,6 +391,7 @@ namespace OffDuty.Desktop
         {
             if (Room.Closed) { Leave(GamePage.Lan); return; }
             if (!Room.Rematch()) return;
+            SteamPlatform.SetLobbyJoinable(true);
             Mixer.Stop();
             Hints.Clear();
             Best = null;
@@ -386,6 +437,7 @@ namespace OffDuty.Desktop
         private void AdvanceRoom(TimeSpan elapsed)
         {
             Room.Pump(elapsed.TotalSeconds);
+            DrainRoomVoice();
             if (Room.Closed)
             {
                 var message = Room.Error;
@@ -410,6 +462,7 @@ namespace OffDuty.Desktop
                 else
                 {
                     if (Room.ReadyToOpen) Notice = "";
+                    SyncMic();
                     if (Tower && lobby != null)
                         lobby.Step(elapsed, Room, input, Settings, Mixer, LobbyRoam, focused);
                 }
@@ -454,7 +507,9 @@ namespace OffDuty.Desktop
         public void Dispose()
         {
             Save();
+            if (mic != null) { mic.Dispose(); mic = null; }
             if (Room != null) { Room.Dispose(); Room = null; }
+            SteamPlatform.LeaveMatchmakingLobby();
             Mixer.Stop();
         }
     }

@@ -423,7 +423,69 @@ namespace OffDuty.Desktop.Tests
                 var silentPcm = new short[1920];
                 game.Mixer.MixStereo(silentPcm);
                 Check.That(silentPcm.All(v => v == 0), "Studio BGM did not silence on Stop()");
-                Console.WriteLine("OK Studio AudioPack(28) + Bilingual Voices + 8-bar Stereo BGM verified, peak=" + bgmPeak + " stereoDiff=" + stereoDiff);
+
+                // 6. Verify Real-Time 3D Proximity Voice Chat DSP (Stereo Pan + Floor/Lift Cutoff + 996 Downed Muffle)
+                var vSim = OfficeSimulation.Open(TowerPlan.Campaign(1, 2), 9961);
+                var vMix = new GameMixer(assets);
+                vMix.Open(vSim.Current.RoundId);
+                vMix.Apply(new PlaySettings { Volume = 100, Muted = false });
+                vMix.ProximityVoiceEnabled = true;
+                var voiceTone = new short[VoiceCodec.FrameSamples];
+                for (int vi = 0; vi < voiceTone.Length; ++vi)
+                    voiceTone[vi] = (short)(18000 * Math.Sin(2.0 * Math.PI * 1800.0 * vi / VoiceCodec.SampleRate));
+
+                // Speaker P2 positioned directly to the RIGHT of Listener P1 (facing North, yaw=0) on Floor 0!
+                var vPeople = new[] {
+                    new PlayerBody { Floor = 0, Position = new PlanPoint(12.0, 12.0), Yaw = 0, RideTicks = 0 },
+                    new PlayerBody { Floor = 0, Position = new PlanPoint(14.0, 12.0), Yaw = 0, RideTicks = 0 }
+                };
+                vMix.Listen(vSim.Current, vSim.Effects, 0, false, true, vPeople[0], vSim.Cart, default(PassengerBody), null, vPeople);
+                // Drain the opening shift bell before isolating 3D Proximity Voice DSP output.
+                vMix.MixStereo(new short[1920 * 100]);
+                for (int f = 0; f < 3; ++f) vMix.PushVoiceFrame(1, voiceTone);
+                var proxStereo = new short[1920 * 3];
+                vMix.MixStereo(proxStereo);
+                double sumL = 0, sumR = 0;
+                for (int si = 0; si < proxStereo.Length; si += 2) { sumL += Math.Abs(proxStereo[si]); sumR += Math.Abs(proxStereo[si + 1]); }
+                Check.That(sumR > sumL * 1.8 && sumR > 200000, "3D Proximity Voice should pan strongly to RIGHT ear when speaker is right of listener");
+                Check.That((vMix.SpeakingMask & (1 << 1)) != 0, "SpeakingMask must flag active speaker P2 for 3D head wave HUD");
+
+                // Speaker P2 changes floor (sealed elevator cutoff!) -> instant attenuation to silence!
+                vSim.Tick(null);
+                vPeople[1].Floor = 1;
+                vMix.Listen(vSim.Current, vSim.Effects, 0, false, true, vPeople[0], vSim.Cart, default(PassengerBody), null, vPeople);
+                for (int f = 0; f < 4; ++f) vMix.PushVoiceFrame(1, voiceTone);
+                var settle = new short[1920 * 3];
+                vMix.MixStereo(settle);
+                var cutoffPcm = new short[1920];
+                vMix.MixStereo(cutoffPcm);
+                Check.That(W4bPcm.Peak(cutoffPcm) < 80, "Different-floor / sealed-lift voice must cut off cleanly, peak=" + W4bPcm.Peak(cutoffPcm));
+
+                // Speaker P2 returns to Floor 0 while 996 Downed -> 520 Hz muffle attenuates 1.8 kHz tone dramatically!
+                vSim.ForceDownPlayer(1);
+                vSim.Tick(null);
+                vPeople[1].Floor = 0;
+                vMix.Listen(vSim.Current, vSim.Effects, 0, false, true, vPeople[0], vSim.Cart, default(PassengerBody), null, vPeople);
+                for (int f = 0; f < 4; ++f) vMix.PushVoiceFrame(1, voiceTone);
+                var mufWarm = new short[1920 * 2];
+                vMix.MixStereo(mufWarm);
+                var mufPcm = new short[1920 * 2];
+                vMix.MixStereo(mufPcm);
+                double mufR = 0;
+                for (int si = 0; si < mufPcm.Length; si += 2) mufR += Math.Abs(mufPcm[si + 1]);
+                Check.That(mufR > 5000 && mufR < sumR * 0.55, "996 Downed muffle filter should attenuate high frequencies cleanly");
+
+                vMix.Stop();
+                var vZero = new short[1920];
+                vMix.MixStereo(vZero);
+                Check.That(vZero.All(v => v == 0), "ProximityVoiceMixer did not silence cleanly on Stop()");
+
+                // Verify client4 settings persistence (ProximityVoice & VoiceOpenMic)
+                var cs = new ClientSettings { ProximityVoice = true, VoiceOpenMic = true, Language = UiLang.Zh };
+                var csDecoded = ClientSettings.Decode(cs.Encode());
+                Check.That(csDecoded.ProximityVoice && csDecoded.VoiceOpenMic && csDecoded.Language == UiLang.Zh,
+                    "ClientSettings client4 voice prefs failed round-trip");
+                Console.WriteLine("OK Studio AudioPack(28) + Bilingual Voices + 8-bar Stereo BGM + 3D Proximity Voice DSP verified, peak=" + bgmPeak + " stereoDiff=" + stereoDiff);
                 FrameCapture.CheckGl();
             }
         }
