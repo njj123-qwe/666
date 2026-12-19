@@ -354,18 +354,34 @@ namespace OffDuty.Desktop
                 var ffRect=MenuLayout.SettingsFfRect();
                 bool ff=c.ChaosFriendlyFire;
                 Box(ffRect.X,ffRect.Y,ffRect.Width,ffRect.Height,ff?0x4f2418:0x173e47,12);
-                Type(Loc.T("Chaos Friendly Fire","友伤整活物理"),ffRect.X+34,ffRect.Y+25,18,Paper,0,limit:220);
-                Type(ff?Loc.T("Blasts & coffee knock teammates!","爆炸与咖啡渍可坑飞队友！")
-                    :Loc.T("Safe mode · No friendly knockback","安全模式 · 关闭队友误伤"),
-                    ffRect.X+260,ffRect.Y+25,13,ff?Gold:0xa6c5c2,0,bold:false,limit:250);
-                Box(ffRect.Right-76,ffRect.Y+11,57,28,ff?0xd94826:0x607a7c,14);
-                Disk(ffRect.Right-62+(ff?29:0),ffRect.Y+25,10,ff?Gold:White);
+                Type(Loc.T("Chaos Friendly Fire","友伤整活物理"),ffRect.X+16,ffRect.Y+20,16,Paper,0,limit:210);
+                Type(ff?Loc.T("Blasts knock teammates!","爆炸与咖啡可坑飞队友！")
+                    :Loc.T("Safe · No team knockback","安全 · 关闭队友误伤"),
+                    ffRect.X+16,ffRect.Y+42,12,ff?Gold:0xa6c5c2,0,bold:false,limit:216);
+                Box(ffRect.Right-64,ffRect.Y+14,50,26,ff?0xd94826:0x607a7c,13);
+                Disk(ffRect.Right-51+(ff?24:0),ffRect.Y+27,9,ff?Gold:White);
+
+                var vxRect=MenuLayout.SettingsVoiceRect();
+                bool vx=c.ProximityVoice;
+                string vMode=!vx?Loc.T("Muted","静音"):c.VoiceOpenMic?Loc.T("Open Mic","自由麦"):Loc.T("PTT [Z]","按键 [Z]");
+                Box(vxRect.X,vxRect.Y,vxRect.Width,vxRect.Height,vx?0x114541:0x2c242e,12);
+                Type(Loc.T("3D Proximity Voice","3D 近场语音"),vxRect.X+16,vxRect.Y+20,16,Paper,0,limit:190);
+                Type(vx?Loc.T("Click or [M] · Mode: ","点击或 [M] 切麦 · ")+vMode
+                    :Loc.T("Click or [M] to enable mic","点击或按 [M] 开启近场语音"),
+                    vxRect.X+16,vxRect.Y+42,12,vx?Green:0xd4a3a3,0,bold:false,limit:204);
+                // Mode badge + live mic meter bar
+                Box(vxRect.Right-84,vxRect.Y+10,72,22,vx?(c.VoiceOpenMic?0x0f766e:0x1b5e63):0x5c2c33,8);
+                Type(vMode,vxRect.Right-48,vxRect.Y+21,12,vx?Gold:0xfca5a5,limit:66);
+                Box(vxRect.Right-84,vxRect.Y+38,72,8,Deep,4);
+                double meter=vx?Math.Max(0.12,Math.Min(1.0,flow.MicInputLevel)):0;
+                if(meter>0) Box(vxRect.Right-84,vxRect.Y+38,72*meter,8,meter>0.35?Green:Gold,4);
             }
             Button(12,Loc.T("RESET","恢复默认"),"repeat");
             Button(13,Loc.T("DONE","完成"),"back");
             string vote=flow.Room==null?"":flow.Room.MenuVote;
+            string padTag=flow.GamepadConnected?Loc.T(" · 🎮 Gamepad Active"," · 🎮 手柄已连接"):"";
             Type(vote.Length>0?Loc.TranslatePortable(vote)
-                :Loc.T("Arrow keys to adjust · [L] Language · Esc Back","方向键调整 · [L] 语言 · Esc 返回"),
+                :Loc.T("Arrows adjust · [L] Language · [M] Voice · Esc Back","方向键调整 · [L] 语言 · [M] 语音 · Esc 返回")+padTag,
                 640,636,15,0x375955,bold:false);
         }
 

@@ -17,6 +17,7 @@ namespace OffDuty.Desktop
         private readonly FrameClock roomClock = new FrameClock();
         private IPAddress[] interfaces = new IPAddress[0];
         private int nic, sequence, lastGrip, pendingSlide;
+        private double lastProfileSyncAt;
         private Snapshot observed;
         private bool grabPending;
         private string address = "";
@@ -133,14 +134,39 @@ namespace OffDuty.Desktop
             Mixer.Select(false);
         }
 
+        internal void TryAutoJoinPendingSteamLobby()
+        {
+            ulong lobbyId = SteamPlatform.ConsumePendingConnectLobby();
+            if (lobbyId == 0 || Room != null || Session.Stage != SessionStage.Door) return;
+            SteamPlatform.JoinMatchmakingLobby(lobbyId);
+            string invite = SteamPlatform.GetLobbyMetadata(lobbyId, "invite");
+            IPAddress ip;
+            int port;
+            string code;
+            if (!string.IsNullOrEmpty(invite) && LanRoom.TryParseInvite(invite, true, out ip, out port, out code))
+            {
+                allowPublicJoin = true;
+                address = invite;
+                if (Join(ip, port, code, true))
+                {
+                    Notice = Loc.T("Joining Steam Friend Lobby #" + lobbyId, "正在自动加入 Steam 好友大厅 #" + lobbyId);
+                    return;
+                }
+            }
+            Switch(GamePage.Join);
+            Notice = Loc.T("Connected to Steam Lobby #" + lobbyId + " — paste host invite if direct IP needed",
+                "已响应 Steam 好友大厅 #" + lobbyId + " — 若需直连请粘贴房主邀请码");
+        }
+
         private void SyncMic()
         {
-            bool live = Room != null && Tower && Client.ProximityVoice && (Playing || (Page == GamePage.Room && LobbyRoam));
+            bool inSettingsTest = Page == GamePage.Settings && SettingsTab == 1 && Client.ProximityVoice;
+            bool live = (Room != null && Tower && Client.ProximityVoice && (Playing || (Page == GamePage.Room && LobbyRoam))) || inSettingsTest;
             Mixer.ProximityVoiceEnabled = Room != null && Tower && Client.ProximityVoice;
-            if (live && Room.Voice == null) Room.EnableVoice();
+            if (Room != null && Tower && Client.ProximityVoice && Room.Voice == null) Room.EnableVoice();
             if (live && mic == null)
-                mic = new VoiceCapture(delegate(short[] pcm) { if (Room != null && Room.Voice != null) Room.Voice.SendSpeech(pcm, 0); });
-            if (mic != null) mic.Configure(live, Client.VoiceOpenMic, pttHeld);
+                mic = new VoiceCapture(delegate(short[] pcm) { if (Room != null && Room.Voice != null && (Playing || LobbyRoam)) Room.Voice.SendSpeech(pcm, 0); });
+            if (mic != null) mic.Configure(live, Client.VoiceOpenMic || inSettingsTest, pttHeld);
         }
 
         private void DrainRoomVoice()
@@ -372,11 +398,45 @@ namespace OffDuty.Desktop
             }
         }
 
+        internal string CrewDisplayName(int slot)
+        {
+            if (Room != null && Room.Voice != null)
+            {
+                var cp = Room.Voice.Profile(slot);
+                if (cp.Valid && !string.IsNullOrEmpty(cp.Name)) return cp.Name;
+            }
+            if (Room != null && slot == Room.Slot && !string.IsNullOrEmpty(SteamPlatform.LocalPersonaName))
+                return SteamPlatform.LocalPersonaName;
+            return "P" + (slot + 1);
+        }
+
+        private void SyncLocalCrewProfile(bool force = false)
+        {
+            if (Room == null || !Tower || Room.Closed) return;
+            if (!force && Seconds - lastProfileSyncAt < 1.5) return;
+            lastProfileSyncAt = Seconds;
+            if (Room.Voice == null) Room.EnableVoice();
+            if (Room.Voice == null) return;
+            int s = Math.Max(0, Math.Min(3, Room.Slot));
+            string myName = !string.IsNullOrEmpty(SteamPlatform.LocalPersonaName)
+                ? SteamPlatform.LocalPersonaName
+                : (s == 0 ? Loc.T("Host", "房主") : "P" + (s + 1));
+            Room.Voice.BroadcastProfile(s, profile.Career.EquippedHeadgear, profile.Career.EquippedPerk,
+                profile.Career.EquippedCart, myName);
+        }
+
         private void StartRoom()
         {
             if (Room != null && Room.CampaignStage <= 1) CampaignRunTicks = 0;
-            if (Room != null && Room.IsHost && Session != null && Session.Simulation != null && profile.Career.EquippedPerk > 0)
-                Session.Simulation.ApplyPerk(0, profile.Career.EquippedPerk);
+            if (Room != null && Room.IsHost && Session != null && Session.Simulation != null)
+            {
+                for (int s = 0; s < 4; ++s)
+                {
+                    int pk = s == 0 ? profile.Career.EquippedPerk
+                        : (Room.Voice != null && Room.Voice.Profile(s).Valid ? Room.Voice.Profile(s).Perk : 0);
+                    if (pk > 0) Session.Simulation.ApplyPerk(s, pk);
+                }
+            }
             observed = null;
             grabPending = false;
             lastGrip = sequence = 0;
@@ -462,6 +522,7 @@ namespace OffDuty.Desktop
                 else
                 {
                     if (Room.ReadyToOpen) Notice = "";
+                    SyncLocalCrewProfile();
                     SyncMic();
                     if (Tower && lobby != null)
                         lobby.Step(elapsed, Room, input, Settings, Mixer, LobbyRoam, focused);
@@ -507,6 +568,7 @@ namespace OffDuty.Desktop
         public void Dispose()
         {
             Save();
+            gamepad.Dispose();
             if (mic != null) { mic.Dispose(); mic = null; }
             if (Room != null) { Room.Dispose(); Room = null; }
             SteamPlatform.LeaveMatchmakingLobby();

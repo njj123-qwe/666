@@ -178,7 +178,8 @@ namespace OffDuty.Desktop
                 Box(x, cardTop, 140, cardH, me ? Ink : joined ? 0xd8e9d8 : 0xf3dbb4, 15);
                 Disk(x + 70, cardTop + 44, 28, joined ? CrewColors[i] : 0xe7c99d);
                 Type((i + 1).ToString(), x + 70, cardTop + 43, 27, joined ? Ink : 0x8e7358);
-                string who = i == 0 ? Loc.T("Host", "房主") : Loc.T("Crew", "队友");
+                string who = joined ? flow.CrewDisplayName(i) : "";
+                if (joined && who == "P" + (i + 1)) who = i == 0 ? Loc.T("Host", "房主") : Loc.T("Crew", "队友");
                 Type(!joined ? Loc.T("Open", "空位") : who + (me ? Loc.T(" (You)", " · 我") : ""),
                     x + 70, cardTop + 96, 17, me ? White : Ink, limit: 126);
                 if (joined)

@@ -14,6 +14,7 @@ namespace OffDuty.Desktop
         private IntentBuffer pending=new IntentBuffer();
         private IntentBuffer grip=new IntentBuffer();
         private double pendingYaw, pendingPitch;
+        private double padForward, padStrafe;
         private bool w,a,s,d,d5Held,shiftBoost;
         private bool release;
         public bool MouseHeld {get;private set;}
@@ -29,7 +30,7 @@ namespace OffDuty.Desktop
         internal void ClearExceptGrip()
         {
             pending=new IntentBuffer();
-            pendingYaw=pendingPitch=0;
+            pendingYaw=pendingPitch=padForward=padStrafe=0;
             w=a=s=d=d5Held=shiftBoost=false;
         }
 
@@ -69,8 +70,22 @@ namespace OffDuty.Desktop
                 case Keys.Space:pending.SetBrake(down); break;
                 case Keys.Q:pending.SetCancel(down); break;
             }
-            pending.Forward=(w?1:0)-(s?1:0);
-            pending.Strafe=(d?1:0)-(a?1:0);
+            UpdateAxes();
+        }
+
+        internal void SetGamepadMove(double forward,double strafe)
+        {
+            padForward=forward;
+            padStrafe=strafe;
+            UpdateAxes();
+        }
+
+        private void UpdateAxes()
+        {
+            double kf=(w?1:0)-(s?1:0);
+            double ks=(d?1:0)-(a?1:0);
+            pending.Forward=kf!=0?kf:padForward;
+            pending.Strafe=ks!=0?ks:padStrafe;
         }
 
         internal void SetBoost(bool held)
@@ -113,6 +128,11 @@ namespace OffDuty.Desktop
         {
             double gain=MouseGain*sensitivity/100;
             AccumulateLook(dx*gain,dy*(invertY?gain:-gain));
+        }
+
+        internal void LookRadians(double yawDelta,double pitchDelta)
+        {
+            AccumulateLook(yawDelta,pitchDelta);
         }
 
         public PlayerIntent Read(long round,int slot,int sequence,bool tap)

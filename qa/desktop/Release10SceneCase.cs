@@ -204,6 +204,18 @@ namespace OffDuty.Desktop.Tests
                 Check.That(game.Client.ChaosFriendlyFire != ffBefore, "Settings FF toggle did not flip");
                 // Re-enable FF for chaos play
                 if (!game.Client.ChaosFriendlyFire) game.ToggleChaosFriendlyFire();
+                // Verify Settings Tab 1 3D Proximity Voice mode card click cycle (PTT -> OpenMic -> Muted -> PTT)
+                var vxRect = MenuLayout.SettingsVoiceRect();
+                Check.That(game.Client.ProximityVoice && !game.Client.VoiceOpenMic, "Default voice mode should be PTT [Z]");
+                game.Click(true, vxRect.X + 80, vxRect.Y + 20, W, H);
+                game.Click(false, vxRect.X + 80, vxRect.Y + 20, W, H);
+                Check.That(game.Client.ProximityVoice && game.Client.VoiceOpenMic, "Voice click 1 -> Open Mic");
+                game.Click(true, vxRect.X + 80, vxRect.Y + 20, W, H);
+                game.Click(false, vxRect.X + 80, vxRect.Y + 20, W, H);
+                Check.That(!game.Client.ProximityVoice, "Voice click 2 -> Muted");
+                game.Click(true, vxRect.X + 80, vxRect.Y + 20, W, H);
+                game.Click(false, vxRect.X + 80, vxRect.Y + 20, W, H);
+                Check.That(game.Client.ProximityVoice && !game.Client.VoiceOpenMic, "Voice click 3 -> Back to PTT [Z]");
                 TapKey(window, Keys.Escape);
 
                 // 3. Verify Co-op Room Campaign Selector, FF Toggle, Steam Invite UI & 3D Interactive Lobby Playground!
@@ -479,6 +491,15 @@ namespace OffDuty.Desktop.Tests
                 var vZero = new short[1920];
                 vMix.MixStereo(vZero);
                 Check.That(vZero.All(v => v == 0), "ProximityVoiceMixer did not silence cleanly on Stop()");
+
+                // Verify XInput Gamepad deadzone, cubic aim curve, and live state mapping
+                Check.That(GamepadInput.NormalizeStick(5000, 0.22) == 0, "Gamepad deadzone must suppress small stick drift");
+                Check.That(GamepadInput.NormalizeStick(32767, 0.22) > 0.99 && GamepadInput.NormalizeStick(-32768, 0.22) < -0.99,
+                    "Gamepad full stick deflection must normalize to +/-1.0");
+                double gyaw, gpitch, gpitchInv;
+                GamepadInput.ComputeLookDelta(0.8, 0.5, 0.016, 100, false, out gyaw, out gpitch);
+                GamepadInput.ComputeLookDelta(0.8, 0.5, 0.016, 100, true, out gyaw, out gpitchInv);
+                Check.That(gyaw > 0 && gpitch > 0 && Math.Abs(gpitch + gpitchInv) < 1e-9, "Gamepad look curve & InvertY mismatch");
 
                 // Verify client4 settings persistence (ProximityVoice & VoiceOpenMic)
                 var cs = new ClientSettings { ProximityVoice = true, VoiceOpenMic = true, Language = UiLang.Zh };

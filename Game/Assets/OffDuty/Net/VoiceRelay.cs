@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 
 namespace OffDuty.Net
 {
@@ -11,6 +12,15 @@ namespace OffDuty.Net
         public int Slot;
         public ushort Sequence;
         public short[] Samples; // 320 samples @ 16 kHz mono
+    }
+
+    public struct CrewProfile
+    {
+        public byte Headgear;
+        public byte Perk;
+        public byte CartSkin;
+        public string Name;
+        public bool Valid;
     }
 
     // Non-blocking UDP sidecar relay for real-time 3D proximity voice chat.
@@ -24,6 +34,7 @@ namespace OffDuty.Net
         private readonly IPEndPoint hostEndpoint;
         private readonly IPEndPoint[] peerEndpoints = new IPEndPoint[4];
         private readonly long[] peerSeenMs = new long[4];
+        private readonly CrewProfile[] profiles = new CrewProfile[4];
         private readonly Queue<VoiceFrame> incoming = new Queue<VoiceFrame>();
         private readonly byte[] recvBuf = new byte[VoiceCodec.MaxPacketBytes + 16];
         private readonly byte[] sendBuf = new byte[VoiceCodec.MaxPacketBytes];
@@ -84,6 +95,60 @@ namespace OffDuty.Net
         public void SetLocalSlot(int slot)
         {
             if (slot >= 0 && slot < 4) LocalSlot = slot;
+        }
+
+        public CrewProfile Profile(int slot)
+        {
+            lock (gate)
+            {
+                return slot >= 0 && slot < 4 ? profiles[slot] : default(CrewProfile);
+            }
+        }
+
+        private int BuildProfilePacket(byte[] buf, int slot, CrewProfile prof)
+        {
+            WriteHeader(buf, slot, ++txSeq, 2);
+            buf[16] = prof.Headgear;
+            buf[17] = prof.Perk;
+            buf[18] = prof.CartSkin;
+            byte[] nameBytes = string.IsNullOrEmpty(prof.Name) ? new byte[0] : Encoding.UTF8.GetBytes(prof.Name);
+            int nLen = Math.Min(24, nameBytes.Length);
+            buf[19] = (byte)nLen;
+            if (nLen > 0) Buffer.BlockCopy(nameBytes, 0, buf, 20, nLen);
+            return 20 + nLen;
+        }
+
+        public bool BroadcastProfile(int slot, int headgear, int perk, int cartSkin, string name)
+        {
+            if (slot < 0 || slot >= 4) return false;
+            var prof = new CrewProfile
+            {
+                Headgear = (byte)Math.Max(0, Math.Min(15, headgear)),
+                Perk = (byte)Math.Max(0, Math.Min(15, perk)),
+                CartSkin = (byte)Math.Max(0, Math.Min(15, cartSkin)),
+                Name = string.IsNullOrEmpty(name) ? "" : (name.Length > 16 ? name.Substring(0, 16) : name),
+                Valid = true
+            };
+            lock (gate)
+            {
+                profiles[slot] = prof;
+                if (!Available) return false;
+                int total = BuildProfilePacket(sendBuf, slot, prof);
+                if (isHost)
+                {
+                    long now = clock.ElapsedMilliseconds;
+                    for (int i = 1; i < 4; ++i)
+                    {
+                        if (peerEndpoints[i] == null || now - peerSeenMs[i] > 12000) continue;
+                        try { socket.SendTo(sendBuf, total, SocketFlags.None, peerEndpoints[i]); }
+                        catch (SocketException) { }
+                    }
+                    return true;
+                }
+                if (hostEndpoint == null) return false;
+                try { socket.SendTo(sendBuf, total, SocketFlags.None, hostEndpoint); return true; }
+                catch (SocketException) { return false; }
+            }
         }
 
         private void WriteHeader(byte[] buf, int slot, ushort seq, byte flags)
@@ -177,8 +242,43 @@ namespace OffDuty.Net
                     var ipEnd = remote as IPEndPoint;
                     if (isHost && slot > 0 && slot < 4 && ipEnd != null)
                     {
+                        bool freshPeer = peerEndpoints[slot] == null || !peerEndpoints[slot].Equals(ipEnd);
                         peerEndpoints[slot] = ipEnd;
                         peerSeenMs[slot] = now;
+                        if (freshPeer)
+                        {
+                            // Push all cached crew profiles (Host + existing teammates) to the newly registered peer!
+                            for (int p = 0; p < 4; ++p)
+                            {
+                                if (!profiles[p].Valid) continue;
+                                int pLen = BuildProfilePacket(sendBuf, p, profiles[p]);
+                                try { socket.SendTo(sendBuf, pLen, SocketFlags.None, ipEnd); }
+                                catch (SocketException) { }
+                            }
+                        }
+                    }
+                    if (flags == 2 && n >= 20)
+                    {
+                        int nLen = Math.Min(24, Math.Min(recvBuf[19], n - 20));
+                        string nm = nLen > 0 ? Encoding.UTF8.GetString(recvBuf, 20, nLen) : "";
+                        profiles[slot] = new CrewProfile
+                        {
+                            Headgear = recvBuf[16],
+                            Perk = recvBuf[17],
+                            CartSkin = recvBuf[18],
+                            Name = nm,
+                            Valid = true
+                        };
+                        if (isHost)
+                        {
+                            for (int i = 1; i < 4; ++i)
+                            {
+                                if (i == slot || peerEndpoints[i] == null || now - peerSeenMs[i] > 12000) continue;
+                                try { socket.SendTo(recvBuf, n, SocketFlags.None, peerEndpoints[i]); }
+                                catch (SocketException) { }
+                            }
+                        }
+                        continue;
                     }
                     if ((flags & 1) == 0 || n < VoiceCodec.PacketHeaderBytes + 3) continue;
 

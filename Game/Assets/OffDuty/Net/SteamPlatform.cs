@@ -64,10 +64,20 @@ namespace OffDuty.Net
         private delegate bool FnSetLobbyJoinable(IntPtr mm, ulong steamIdLobby, bool joinable);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate void FnInitRelay(IntPtr netUtils);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate uint FnCreateListenP2P(IntPtr sockets, int virtualPort, int nOptions, IntPtr options);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate bool FnCloseListenSocket(IntPtr sockets, uint listenSocket);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int FnAcceptConnection(IntPtr sockets, uint conn);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate bool FnCloseConnection(IntPtr sockets, uint conn, int reason, [MarshalAs(UnmanagedType.LPStr)] string debug, bool linger);
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate int FnSendMessage(IntPtr sockets, uint conn, byte[] data, uint size, int flags, out long outMessageNumber);
 
         private static IntPtr dll;
         private static FnSteamVoid fnRunCallbacks, fnShutdown;
-        private static FnSteamInterface fnFriends, fnUserStats, fnRemoteStorage, fnMatchmaking, fnNetUtils;
+        private static FnSteamInterface fnFriends, fnUserStats, fnRemoteStorage, fnMatchmaking, fnNetUtils, fnNetSockets;
         private static FnInviteDialog fnInviteDialog;
         private static FnPersonaName fnPersonaName;
         private static FnSetAchievement fnSetAchievement;
@@ -82,6 +92,11 @@ namespace OffDuty.Net
         private static FnGetLobbyData fnGetLobbyData;
         private static FnSetLobbyJoinable fnSetLobbyJoinable;
         private static FnInitRelay fnInitRelay;
+        private static FnCreateListenP2P fnCreateListenP2P;
+        private static FnCloseListenSocket fnCloseListenSocket;
+        private static FnAcceptConnection fnAcceptConnection;
+        private static FnCloseConnection fnCloseConnection;
+        private static FnSendMessage fnSendMessage;
 
         private static readonly HashSet<string> unlocked = new HashSet<string>(StringComparer.Ordinal);
         private static readonly Dictionary<string, byte[]> localCloudMirror = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -93,6 +108,7 @@ namespace OffDuty.Net
         public static ulong PendingConnectLobbyId { get; private set; }
         public static ulong CurrentLobbyId { get; private set; }
         public static bool RelayReady { get; private set; }
+        public static bool SocketsReady { get { return IsActive && fnNetSockets != null && fnSendMessage != null; } }
         public static string LocalPersonaName { get; private set; }
         public static bool IsActive { get { return Status == SteamStatus.Active; } }
         public static int UnlockedAchievementCount { get { return unlocked.Count; } }
@@ -129,6 +145,7 @@ namespace OffDuty.Net
             fnRemoteStorage = Bind<FnSteamInterface>("SteamAPI_SteamRemoteStorage_v016");
             fnMatchmaking = Bind<FnSteamInterface>("SteamAPI_SteamMatchmaking_v009");
             fnNetUtils = Bind<FnSteamInterface>("SteamAPI_SteamNetworkingUtils_v004");
+            fnNetSockets = Bind<FnSteamInterface>("SteamAPI_SteamNetworkingSockets_v012");
             fnInviteDialog = Bind<FnInviteDialog>("SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog");
             fnPersonaName = Bind<FnPersonaName>("SteamAPI_ISteamFriends_GetPersonaName");
             fnSetAchievement = Bind<FnSetAchievement>("SteamAPI_ISteamUserStats_SetAchievement");
@@ -143,6 +160,11 @@ namespace OffDuty.Net
             fnGetLobbyData = Bind<FnGetLobbyData>("SteamAPI_ISteamMatchmaking_GetLobbyData");
             fnSetLobbyJoinable = Bind<FnSetLobbyJoinable>("SteamAPI_ISteamMatchmaking_SetLobbyJoinable");
             fnInitRelay = Bind<FnInitRelay>("SteamAPI_ISteamNetworkingUtils_InitRelayNetworkAccess");
+            fnCreateListenP2P = Bind<FnCreateListenP2P>("SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2P");
+            fnCloseListenSocket = Bind<FnCloseListenSocket>("SteamAPI_ISteamNetworkingSockets_CloseListenSocket");
+            fnAcceptConnection = Bind<FnAcceptConnection>("SteamAPI_ISteamNetworkingSockets_AcceptConnection");
+            fnCloseConnection = Bind<FnCloseConnection>("SteamAPI_ISteamNetworkingSockets_CloseConnection");
+            fnSendMessage = Bind<FnSendMessage>("SteamAPI_ISteamNetworkingSockets_SendMessageToConnection");
 
             if (init != null && init())
             {
@@ -279,6 +301,51 @@ namespace OffDuty.Net
             }
             string cached;
             return localLobbyData.TryGetValue(key, out cached) ? cached : null;
+        }
+
+        public static ulong ConsumePendingConnectLobby()
+        {
+            ulong id = PendingConnectLobbyId;
+            PendingConnectLobbyId = 0;
+            return id;
+        }
+
+        public static uint OpenP2PListenSocket(int virtualPort = 0)
+        {
+            if (!SocketsReady || fnCreateListenP2P == null) return 0;
+            IntPtr socks = fnNetSockets();
+            return socks != IntPtr.Zero ? fnCreateListenP2P(socks, virtualPort, 0, IntPtr.Zero) : 0;
+        }
+
+        public static void CloseP2PListenSocket(uint listenSocket)
+        {
+            if (!SocketsReady || listenSocket == 0 || fnCloseListenSocket == null) return;
+            IntPtr socks = fnNetSockets();
+            if (socks != IntPtr.Zero) fnCloseListenSocket(socks, listenSocket);
+        }
+
+        public static bool SendP2PMessage(uint conn, byte[] data, int length, bool reliable = true)
+        {
+            if (!SocketsReady || conn == 0 || data == null || length <= 0 || length > data.Length) return false;
+            IntPtr socks = fnNetSockets();
+            if (socks == IntPtr.Zero) return false;
+            long msgNum;
+            // k_nSteamNetworkingSend_Reliable = 8, k_nSteamNetworkingSend_UnreliableNoDelay = 5
+            return fnSendMessage(socks, conn, data, (uint)length, reliable ? 8 : 5, out msgNum) == 1;
+        }
+
+        public static bool AcceptP2PConnection(uint conn)
+        {
+            if (!SocketsReady || conn == 0 || fnAcceptConnection == null) return false;
+            IntPtr socks = fnNetSockets();
+            return socks != IntPtr.Zero && fnAcceptConnection(socks, conn) == 1;
+        }
+
+        public static void CloseP2PConnection(uint conn)
+        {
+            if (!SocketsReady || conn == 0 || fnCloseConnection == null) return;
+            IntPtr socks = fnNetSockets();
+            if (socks != IntPtr.Zero) fnCloseConnection(socks, conn, 0, null, false);
         }
 
         public static bool OpenFriendInviteOverlay(ulong lobbyId = 0)

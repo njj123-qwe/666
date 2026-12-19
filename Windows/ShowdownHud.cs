@@ -501,9 +501,10 @@ namespace OffDuty.Desktop
                     double lvl=local.Mixer.VoiceLevel(other);
                     bool muffled=fx.Showdown!=null && other<fx.Showdown.Count && fx.Showdown.Kit(other).Downed(state.Tick);
                     int acc=muffled?Gold:Green;
-                    string tag=muffled?Loc.T("🔊 P"+(other+1)+" (Muffled)","🔊 P"+(other+1)+"（虚弱变糊）")
-                        :Loc.T("🔊 P"+(other+1),"🔊 P"+(other+1)+" 语音中");
-                    double bw=Math.Max(78,Width(tag,13)+28);
+                    string who=local.CrewDisplayName(other);
+                    string tag=muffled?Loc.T(who+" (Muffled)",who+"（虚弱变糊）")
+                        :Loc.T(who+" Voice",who+" 语音中");
+                    double bw=Math.Max(82,Width(tag,13)+32);
                     Glass(ux-bw*.5,uy-26,bw,24,Deep,9,.90,acc);
                     // Mini live equalizer bars
                     for(int b=0;b<3;++b)
@@ -511,22 +512,24 @@ namespace OffDuty.Desktop
                         double h=4+Math.Min(12,lvl*16*(0.55+0.45*Math.Abs(Math.Sin(state.Tick*.35+b*1.4))));
                         Box(ux-bw*.5+8+b*4,uy-14-h*.5,2.5,h,acc,1);
                     }
-                    Type(tag,ux+8,uy-14,12,acc);
+                    Type(tag,ux+9,uy-14,12,acc);
                 }
             }
-            // 2. Compact bottom-left Mic / PTT status pill (only in Co-op Room!)
+            // 2. Compact Mic / PTT status pill cleanly docked ABOVE the bottom-left Floor card (zero overlap!)
             bool voiceOn=local.Client.ProximityVoice;
             bool talk=local.MicTransmitting || (voiceOn && local.PttHeld);
-            double px=Left, py=H-Top-32;
-            string micLabel=!voiceOn?Loc.T("🔇 Voice Off · [M]","🔇 近场麦关闭 · [M]")
-                :talk?Loc.T("🎙 TALKING (3D Proximity)","🎙 3D 近场语音通话中...")
-                :local.Client.VoiceOpenMic?Loc.T("🎙 Open Mic · [M]","🎙 自由麦待命 · [M]")
-                :Loc.T("🎙 [Z] Push-to-Talk · [M]","🎙 按住 [Z] 近场说话 · [M]");
-            double mw=Math.Max(168,Width(micLabel,12)+24);
+            double px=Left, py=H-Top-94;
+            string micLabel=!voiceOn?Loc.T("MIC OFF · [M]","近场麦关闭 · [M]")
+                :talk?Loc.T("TALKING · 3D PROXIMITY","3D 近场通话中...")
+                :local.Client.VoiceOpenMic?Loc.T("OPEN MIC · [M]","自由麦待命 · [M]")
+                :Loc.T("PTT [Z] · [M] Mode","按住 [Z] 说话 · [M]");
+            double mw=Math.Max(156,Width(micLabel,12)+36);
             int bg=talk?0x0d4a3a:voiceOn?Deep:0x361c22;
             int fg=talk?Green:voiceOn?0xc7e6e2:0xfca5a5;
-            Glass(px,py,mw,26,bg,9,.88,talk?Green:voiceOn?0x3a6e6c:0x9e3529);
-            Type(micLabel,px+mw*.5,py+13,12,fg,limit:mw-12);
+            int led=talk?Green:voiceOn?Gold:0xff5a4a;
+            Glass(px,py,mw,26,bg,9,.90,talk?Green:voiceOn?0x3a6e6c:0x9e3529);
+            Disk(px+14,py+13,4.5,led);
+            Type(micLabel,px+24,py+13,12,fg,0,limit:mw-32);
         }
 
         private void EmoteBubbles()

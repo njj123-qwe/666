@@ -95,9 +95,12 @@ namespace OffDuty.Desktop
         public bool MicTransmitting {get{return mic!=null && mic.Transmitting;}}
         public float MicInputLevel {get{return mic==null?0f:mic.InputLevel;}}
         public bool PttHeld {get{return pttHeld;}}
+        public bool GamepadConnected {get{return gamepad.Connected;}}
+        public bool GamepadActive {get{return gamepad.Active;}}
         internal LobbyPlayground Lobby {get{return lobby;}}
         private LobbyPlayground lobby;
         private VoiceCapture mic;
+        private readonly GamepadInput gamepad=new GamepadInput();
         private bool pttHeld;
         private int lastBlastSeenTick, lastSlipSeenTick, lastBossHitSeenTick, lastBurnoutSeenTick;
         public static string SpeedrunGrade(int ticks)
@@ -201,6 +204,7 @@ namespace OffDuty.Desktop
                 if(lobby==null) lobby=new LobbyPlayground(Room.ChaosFriendlyFire);
                 else lobby.ResetClock();
             }
+            if(mic!=null && page!=GamePage.Settings && Room==null) mic.Configure(false,false,false);
             Notice="";
             Selection=selected;
             pressed=-1;
@@ -314,6 +318,7 @@ namespace OffDuty.Desktop
                 down.Clear();
                 pttHeld=false;
                 if(mic!=null) mic.Configure(false,false,false);
+                gamepad.StopRumble();
                 input.Clear();
                 Mixer.Stop();
             }
@@ -323,6 +328,8 @@ namespace OffDuty.Desktop
         public void Advance(TimeSpan elapsed)
         {
             OffDuty.Net.SteamPlatform.RunCallbacks();
+            if(Page==GamePage.Door && Room==null && OffDuty.Net.SteamPlatform.PendingConnectLobbyId!=0)
+                TryAutoJoinPendingSteamLobby();
             if(Exiting || (!focused && Room==null)) return;
             double previous=Seconds;
             Seconds+=Math.Max(0,elapsed.TotalSeconds);
@@ -474,7 +481,7 @@ namespace OffDuty.Desktop
                 {
                     var rm=fx.Showdown.Floor(p.Floor);
                     if(rm.Boss.HitAt>0 || (rm.Boss.Maximum>0 && rm.Boss.Health<rm.Boss.Maximum)) OnboardHitBoss=true;
-                    if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; }
+                    if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; gamepad.TriggerRumble(0.35,0.55,0.09); }
                     if(rm.Boss.Maximum>0 && !rm.Boss.Alive) OnboardBossDown=true;
                 }
                 if(kit.Slipping(state.Tick) && state.Tick-lastSlipSeenTick>60) { lastSlipSeenTick=state.Tick; ++RunSlips; }
@@ -486,6 +493,7 @@ namespace OffDuty.Desktop
                     {
                         lastBlastSeenTick=pr.Born;
                         ++RunBlasts;
+                        gamepad.TriggerRumble(0.95,0.70,0.28);
                     }
                 }
                 if(commands[0].GachaPressed) ++RunGachaSpins;
@@ -630,6 +638,22 @@ namespace OffDuty.Desktop
                 input.Look(dx,dy,Settings.Sensitivity,Client.InvertY);
         }
 
+        internal void LookRadians(double yawDelta,double pitchDelta)
+        {
+            if((Playing && !riding && !AlbumOpen) || (Page==GamePage.Room && LobbyRoam && !AlbumOpen))
+                input.LookRadians(yawDelta,pitchDelta);
+        }
+
+        internal void SetGamepadMove(double forward,double strafe)
+        {
+            input.SetGamepadMove(forward,strafe);
+        }
+
+        internal void PollGamepad(double dtSeconds)
+        {
+            if(focused && !Exiting) gamepad.Poll(this,dtSeconds);
+        }
+
         internal void ToggleLobbyRoam()
         {
             if(Page!=GamePage.Room || !Tower || Room==null || Room.View!=null) return;
@@ -676,7 +700,7 @@ namespace OffDuty.Desktop
                 SyncMic();
                 return;
             }
-            if(key==Keys.M && Room!=null && (Playing || Page==GamePage.Room))
+            if(key==Keys.M && (Room!=null || Page==GamePage.Settings))
             {
                 CycleVoiceMode();
                 return;
@@ -1067,6 +1091,7 @@ namespace OffDuty.Desktop
                 else if(lanExtra==18) InviteSteamFriends();
                 else if(lanExtra==19) ToggleChaosFriendlyFire();
                 else if(lanExtra==20) ToggleLobbyRoam();
+                else if(lanExtra==21) CycleVoiceMode();
                 return;
             }
             if(next!=from || next<0) return;

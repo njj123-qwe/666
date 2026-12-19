@@ -12,6 +12,7 @@ namespace OffDuty.Desktop
         private Mesh computer;
         private readonly Mesh[] badges=new Mesh[4],bands=new Mesh[4],headgears=new Mesh[5];
         internal int HeadgearIndex;
+        internal readonly int[] SlotHeadgears={-1,-1,-1,-1};
         private readonly Dictionary<string,CharacterModel[]> models=new Dictionary<string,CharacterModel[]>();
         private readonly Pose[] poses=new Pose[11];
 
@@ -305,8 +306,9 @@ namespace OffDuty.Desktop
                 int t=a.Frame+43*a.Slot;
                 expression=(a.RagdollTumble || a.RagdollSlip)?m.Alert:t%149<5?m.Sleeping:t%214<65?m.Smile:m.Content;
                 head.Place(matrix,bands[a.Slot]);
-                if (HeadgearIndex > 0 && HeadgearIndex < headgears.Length && headgears[HeadgearIndex] != null)
-                    head.Place(matrix,headgears[HeadgearIndex]);
+                int hg=(a.Slot>=0 && a.Slot<SlotHeadgears.Length && SlotHeadgears[a.Slot]>=0)?SlotHeadgears[a.Slot]:HeadgearIndex;
+                if (hg > 0 && hg < headgears.Length && headgears[hg] != null)
+                    head.Place(matrix,headgears[hg]);
                 a.Torso.Move(0,.274,-.135).Turn(Math.PI).Size(1.46,1.46,1).Place(matrix,m.Card);
                 a.Torso.Move(0,.194,-.155).Turn(Math.PI).Size(1.46,1.46,1).Place(matrix,badges[a.Slot]);
             }

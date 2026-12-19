@@ -86,7 +86,8 @@ namespace OffDuty.Desktop
         internal static Rectangle RoomPlaygroundRect() { return new Rectangle(700,88,188,38); }
         internal static Rectangle RoomModeRect() { return new Rectangle(337,254,386,34); }
         internal static Rectangle RoomFfRect() { return new Rectangle(735,254,219,34); }
-        internal static Rectangle SettingsFfRect() { return new Rectangle(320,474,640,50); }
+        internal static Rectangle SettingsFfRect() { return new Rectangle(320,472,312,56); }
+        internal static Rectangle SettingsVoiceRect() { return new Rectangle(648,472,312,56); }
 
         internal int LanExtraAt(int x,int y)
         {
@@ -113,6 +114,7 @@ namespace OffDuty.Desktop
             else if(Page==GamePage.Settings && settingsTab==1)
             {
                 if(SettingsFfRect().Contains(localX,localY)) return 19;
+                if(SettingsVoiceRect().Contains(localX,localY)) return 21;
             }
             return -1;
         }

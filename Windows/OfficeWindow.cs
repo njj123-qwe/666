@@ -250,6 +250,7 @@ namespace OffDuty.Desktop
             if(active) mouse.Sample(Game);
             var elapsed=frame.Elapsed;
             frame.Restart();
+            if(active) Game.PollGamepad(elapsed.TotalSeconds);
             var page=Game.Page;
             Game.Advance(elapsed);
             if(page!=Game.Page) Transition();

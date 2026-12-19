@@ -37,8 +37,24 @@ namespace OffDuty.Desktop
             var settings=game.Settings;
             cast.CollectorLevel=game.Tower?StampBook.Level(game.AlbumMask):0;
             cast.GloveSkinIndex=game.Career!=null?game.Career.EquippedSkin:0;
-            cast.HeadgearIndex=game.Career!=null?game.Career.EquippedHeadgear:0;
+            int myHeadgear=game.Career!=null?game.Career.EquippedHeadgear:0;
+            cast.HeadgearIndex=myHeadgear;
+            int mySlot=game.Room!=null?game.Room.Slot:0;
+            for(int s=0;s<4;++s)
+            {
+                if(game.Room!=null && game.Room.Voice!=null)
+                {
+                    var cp=game.Room.Voice.Profile(s);
+                    cast.SlotHeadgears[s]=cp.Valid?cp.Headgear:(s==mySlot?myHeadgear:0);
+                }
+                else cast.SlotHeadgears[s]=s==mySlot?myHeadgear:0;
+            }
             scene.CartSkinIndex=game.Career!=null?game.Career.EquippedCart:0;
+            if(game.Room!=null && game.Room.Voice!=null)
+            {
+                var hp=game.Room.Voice.Profile(0);
+                if(hp.Valid && !game.Room.IsHost) scene.CartSkinIndex=hp.CartSkin;
+            }
             var layout=new MenuLayout(game.Page,width,height,game.Room!=null && game.Room.IsHost,game.SettingsTab);
             if(game.Room!=null && game.Room.View!=null)
             {

@@ -118,8 +118,28 @@ namespace OffDuty.Play.Tests
                 Check.Eq(true, gotHost && atHost.Slot == 1, "Host received Guest 1 voice frame");
                 Check.Eq(true, gotG2 && atG2.Slot == 1, "Guest 2 received relayed Guest 1 voice frame");
                 Check.Eq(true, VoiceCodec.ComputeRms(atG2.Samples, 0, atG2.Samples.Length) > 0.15, "Relayed voice PCM audible");
+
+                // 4. Per-slot CrewProfile sync (Headgear, Perk, CartSkin, Nickname) over UDP sidecar!
+                Check.Eq(true, host.BroadcastProfile(0, 4, 4, 1, "CEO_Buster"));
+                Check.Eq(true, g1.BroadcastProfile(1, 3, 1, 2, "DemoIntern"));
+                for (int w = 0; w < 25; ++w)
+                {
+                    host.Pump(); g1.Pump(); g2.Pump();
+                    if (host.Profile(1).Valid && g2.Profile(1).Valid && g2.Profile(0).Valid) break;
+                    Thread.Sleep(4);
+                }
+                Check.Eq(true, host.Profile(1).Valid && host.Profile(1).Headgear == 3 && host.Profile(1).Perk == 1 && host.Profile(1).Name == "DemoIntern",
+                    "Host received Guest 1 CrewProfile (Headgear/Perk/Name)");
+                Check.Eq(true, g2.Profile(1).Valid && g2.Profile(1).Headgear == 3 && g2.Profile(1).Name == "DemoIntern",
+                    "Guest 2 received relayed Guest 1 CrewProfile");
+                Check.Eq(true, g2.Profile(0).Valid && g2.Profile(0).Headgear == 4 && g2.Profile(0).CartSkin == 1 && g2.Profile(0).Name == "CEO_Buster",
+                    "Guest 2 received Host CrewProfile");
             }
-            Console.WriteLine("OK Steam Matchmaking Lobby + VoiceCodec (163B/20ms) + UDP VoiceRelay verified");
+            // 5. Steam P2P sockets & ConsumePendingConnectLobby safe fallback checks
+            Check.Eq(false, SteamPlatform.SocketsReady);
+            Check.Eq(0u, SteamPlatform.OpenP2PListenSocket(0));
+            Check.Eq(false, SteamPlatform.SendP2PMessage(0, new byte[] { 1, 2 }, 2));
+            Console.WriteLine("OK Steam Matchmaking Lobby + VoiceCodec + UDP VoiceRelay + P1-P4 CrewProfile sync verified");
         }
 
         private static void WorkplaceChaosAwardsEvaluation()
