@@ -25,6 +25,8 @@ namespace OffDuty.Desktop
         private struct WinRect { public int Left, Top, Right, Bottom; }
 
         [DllImport("user32")] private static extern bool PeekMessage(out NativeMessage msg, IntPtr hWnd, uint min, uint max, uint remove);
+        [DllImport("user32")] private static extern bool TranslateMessage(ref NativeMessage msg);
+        [DllImport("user32")] private static extern IntPtr DispatchMessage(ref NativeMessage msg);
         [DllImport("user32")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
         [DllImport("winmm")] private static extern uint timeBeginPeriod(uint period);
         [DllImport("winmm")] private static extern uint timeEndPeriod(uint period);
@@ -207,12 +209,31 @@ namespace OffDuty.Desktop
             }
         }
 
+        private void DrainRawMouseQueue()
+        {
+            // High-polling (1000Hz-4000Hz) gaming mice flood WM_INPUT (0x00FF) every 0.25-1ms.
+            // Dispatching queued WM_INPUT directly prevents OnIdle from aborting and starving frame rendering!
+            NativeMessage raw;
+            for (int n = 0; n < 64 && PeekMessage(out raw, Handle, 0x00FF, 0x00FF, 1); ++n)
+                DispatchMessage(ref raw);
+        }
+
         private void OnIdle(object sender, EventArgs e)
         {
             NativeMessage msg;
             while (loopHooked && IsHandleCreated && !IsDisposed && Game != null &&
-                (active || Game.Room != null) && !PeekMessage(out msg, IntPtr.Zero, 0, 0, 0))
+                (active || Game.Room != null))
             {
+                DrainRawMouseQueue();
+                if (PeekMessage(out msg, IntPtr.Zero, 0, 0, 0))
+                {
+                    if (msg.Msg == 0x00FF)
+                    {
+                        DrainRawMouseQueue();
+                        continue;
+                    }
+                    break;
+                }
                 pace.Restart();
                 StepFrame();
                 if (!active && Game.Room == null)
@@ -233,9 +254,12 @@ namespace OffDuty.Desktop
                 {
                     double left = UncappedFrameMs - pace.Elapsed.TotalMilliseconds;
                     if (left > 1.5) Thread.Sleep((int)(left - 1.0));
-                    while (pace.Elapsed.TotalMilliseconds < UncappedFrameMs &&
-                        !PeekMessage(out msg, IntPtr.Zero, 0, 0, 0))
+                    while (pace.Elapsed.TotalMilliseconds < UncappedFrameMs)
+                    {
+                        DrainRawMouseQueue();
+                        if (PeekMessage(out msg, IntPtr.Zero, 0, 0, 0) && msg.Msg != 0x00FF) break;
                         Thread.SpinWait(20);
+                    }
                 }
             }
         }

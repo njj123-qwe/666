@@ -27,15 +27,55 @@ namespace OffDuty.Desktop
             MakeQuirks();
         }
 
+        private readonly PlanPoint[] rivalPrevPos=new PlanPoint[5], rivalCurPos=new PlanPoint[5];
+        private readonly double[] rivalPrevYaw=new double[5], rivalCurYaw=new double[5];
+        private readonly bool[] rivalHasPos=new bool[5];
+        private int rivalSnapTick=-1, rivalSnapFloor=-1;
+        private long rivalSnapRound=-1;
+
+        private void SyncRivalHistory(ShowdownFrame world,int tick)
+        {
+            if(rivalSnapRound!=round || rivalSnapFloor!=activeFloor || tick<rivalSnapTick)
+            {
+                Array.Clear(rivalHasPos,0,rivalHasPos.Length);
+                rivalSnapRound=round;
+                rivalSnapFloor=activeFloor;
+                rivalSnapTick=-1;
+            }
+            if(rivalSnapTick==tick) return;
+            var room=world.Floor(activeFloor);
+            Manager[] actors={room.Snitch,room.Boss,room.Left.Body,room.Right.Body,world.Director};
+            bool[] valid={true,true,true,true,world.DirectorFloor==activeFloor};
+            for(int i=0;i<5;++i)
+            {
+                if(!valid[i] || actors[i].Maximum==0) { rivalHasPos[i]=false; continue; }
+                if(rivalHasPos[i] && rivalCurPos[i].DistanceTo(actors[i].Position)<=2.2)
+                {
+                    rivalPrevPos[i]=rivalCurPos[i];
+                    rivalPrevYaw[i]=rivalCurYaw[i];
+                }
+                else
+                {
+                    rivalPrevPos[i]=actors[i].Position;
+                    rivalPrevYaw[i]=actors[i].Yaw;
+                }
+                rivalCurPos[i]=actors[i].Position;
+                rivalCurYaw[i]=actors[i].Yaw;
+                rivalHasPos[i]=true;
+            }
+            rivalSnapTick=tick;
+        }
+
         private void ShowdownFigures(PlayerBody[] players,ShowdownFrame world,int tick,int viewer,bool reduced)
         {
+            SyncRivalHistory(world,tick);
             var room=world.Floor(activeFloor);
-            Rival(room.Snitch,Role.Snitch,tick,reduced,false,BossKind.Classic);
-            Rival(room.Boss,Role.Boss,tick,reduced,room.Applause(tick),room.BossArchetype);
-            Rival(room.Left.Body,room.Left.Role,tick,reduced,room.Left.Working(tick),BossKind.Classic);
-            Rival(room.Right.Body,room.Right.Role,tick,reduced,room.Right.Working(tick),BossKind.Classic);
+            Rival(room.Snitch,Role.Snitch,tick,reduced,false,BossKind.Classic,0);
+            Rival(room.Boss,Role.Boss,tick,reduced,room.Applause(tick),room.BossArchetype,1);
+            Rival(room.Left.Body,room.Left.Role,tick,reduced,room.Left.Working(tick),BossKind.Classic,2);
+            Rival(room.Right.Body,room.Right.Role,tick,reduced,room.Right.Working(tick),BossKind.Classic,3);
             if(world.DirectorFloor==activeFloor)
-                Rival(world.Director,Role.Director,tick,reduced,world.Director.Attack!=Strike.Waiting,BossKind.Classic);
+                Rival(world.Director,Role.Director,tick,reduced,world.Director.Attack!=Strike.Waiting,BossKind.Classic,4);
             if(room.Boss.Impact>0 && room.Boss.Impact==room.Boss.WindUp+Manager.Duration(Strike.Seal) &&
                 tick-room.Boss.Impact<26)
             {
@@ -52,10 +92,22 @@ namespace OffDuty.Desktop
         private static readonly float[] NormalAmbient = { .56f, .60f, .68f, 1f };
         private static readonly float[] HitFlashAmbient = { 2.55f, 2.35f, 1.90f, 1f };
 
-        private void Rival(Manager f,Role job,int tick,bool reduce,bool active,BossKind archetype)
+        private void Rival(Manager f,Role job,int tick,bool reduce,bool active,BossKind archetype,int trackIdx)
         {
             if(f.Maximum==0 || (!f.Alive && (reduce || tick-f.OutAt>=48))) return;
-            var at=V3.At(f.Position,0);
+            double smoothTick=RenderTime>0?RenderTime:tick;
+            PlanPoint smoothPos=f.Position;
+            double smoothYaw=f.Yaw;
+            if(!reduce && trackIdx>=0 && trackIdx<5 && rivalHasPos[trackIdx])
+            {
+                double a=RenderAlpha;
+                smoothPos=new PlanPoint(
+                    rivalPrevPos[trackIdx].X+(rivalCurPos[trackIdx].X-rivalPrevPos[trackIdx].X)*a,
+                    rivalPrevPos[trackIdx].Y+(rivalCurPos[trackIdx].Y-rivalPrevPos[trackIdx].Y)*a);
+                double dy=Angle(rivalCurYaw[trackIdx]-rivalPrevYaw[trackIdx]);
+                smoothYaw=rivalPrevYaw[trackIdx]+dy*a;
+            }
+            var at=V3.At(smoothPos,0);
             int lod;
             if(!InView(at,false,out lod)) return;
             if(job==Role.None) return;
@@ -70,25 +122,25 @@ namespace OffDuty.Desktop
             bool running=job==Role.Overtime;
             bool clap=job==Role.Flatter;
             double strength=reduce?.25:1;
-            double outTime=f.Alive?0:(tick-f.OutAt)/48.0;
+            double outTime=f.Alive?0:Math.Max(0,Math.Min(1,(smoothTick-f.OutAt)/48.0));
             // Stay solid for the comic blast-away tumble & bounce, then shrink smoothly in final 25%
             double fade=outTime<=0?1:(outTime<.75?1.0:Math.Max(0,1.0-(outTime-.75)/.25));
-            double hit=f.HitAt==0?0:Math.Max(0,1-(tick-f.HitAt)/12.0);
+            double hit=f.HitAt==0?0:Math.Max(0,1-(smoothTick-f.HitAt)/12.0);
             bool hitFlash=hit>.55 && f.Alive && !reduce;
             double scale=(mech?1.56:director?1.24:boss?1.18:job==Role.Credit?.95:job==Role.Meeting?1.014:job==Role.Flatter?.82:.87)*fade;
             double girth=mech?1.22:director?.96:boss?1.04:job==Role.Blame?1.12:job==Role.Monitor?.99:running?.71:.8;
-            double p=tick*(boss?.185:running && active?.447:.214);
+            double p=smoothTick*(boss?.185:running && active?.447:.214);
             bool sleep=f.Stunned>tick;
             bool warning=f.Attack!=Strike.Waiting;
-            double t=warning?Math.Min(1,(tick-f.WindUp)/(double)Manager.Duration(f.Attack)):0;
-            double back=f.Impact!=0?Math.Max(0,1-(tick-f.Impact)/18.0):0;
+            double t=warning?Math.Min(1,Math.Max(0,(smoothTick-f.WindUp)/(double)Manager.Duration(f.Attack))):0;
+            double back=f.Impact!=0?Math.Max(0,1-(smoothTick-f.Impact)/18.0):0;
             double build=active?1:Smooth(Math.Min(1,t*3.1));
             double step=f.Walking?Math.Sin(p):0;
-            double bob=(Math.Abs(step)*.047+Math.Sin(tick*.086)*.012)*strength;
+            double bob=(Math.Abs(step)*.047+Math.Sin(smoothTick*.086)*.012)*strength;
             double squash=(hit*.16+build*.046)*strength;
             // Directional impact recoil jolt + parabolic comic ragdoll launch & bounce on KO!
-            var facing=PlanPoint.Forward(f.Yaw);
-            var sideVec=PlanPoint.Right(f.Yaw);
+            var facing=PlanPoint.Forward(smoothYaw);
+            var sideVec=PlanPoint.Right(smoothYaw);
             V3 koOffset=new V3(0,0,0);
             if(!f.Alive)
             {
@@ -103,7 +155,7 @@ namespace OffDuty.Desktop
                 double recoilDist=hit*hit*(boss?.26:.42)*strength;
                 koOffset=new V3(-facing.X*recoilDist, hit*.06*strength, -facing.Y*recoilDist);
             }
-            var rig=Joint.At(at+koOffset,f.Yaw);
+            var rig=Joint.At(at+koOffset,smoothYaw);
             if(!f.Alive)
                 rig=rig.Move(0,.55,0).Nod(outTime*Math.PI*1.65).Lean(outTime*2.35).Move(0,-.55,0).Size(scale,scale,scale);
             else

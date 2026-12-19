@@ -247,8 +247,8 @@ namespace OffDuty.Desktop
                 string toolName = kit.Item == OffDuty.Play.Supply.None ? Loc.T("Reloading", "充能中") : Loc.ToolShort(kit.Item);
                 gear = Loc.WeaponShort(kit.Weapon) + " · " + toolName + "  |  ";
             }
-            Type(gear + Loc.T("[WASD] Walk · [RMB] Shoot · [1] Guns · [G] Throw · [B] Gear · [V] Voice · [Tab] Menu",
-                "[WASD] 走动 · [右键] 试枪 · [1] 切武器 · [G] 无限道具 · [B] 换装 · [V] 表情 · [Tab] 菜单"),
+            Type(gear + Loc.T("[WASD] Walk · [Space] Jump · [RMB] Shoot · [1] Guns · [G] Throw · [B] Gear · [Tab] Menu",
+                "[WASD] 走动 · [空格] 跳跃 · [右键] 试枪 · [1] 切武器 · [G] 无限道具 · [B] 换装 · [Tab] 菜单"),
                 640, 674, 14, Paper, limit: 1012);
             if (flow.EmoteWheelOpen)
             {

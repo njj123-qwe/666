@@ -81,7 +81,7 @@ namespace OffDuty.Desktop
 
         internal void LookRaw(int dx, int dy)
         {
-            if (Playing && !riding && !AlbumOpen)
+            if (MouseLocked && !riding)
                 input.LookRaw(dx, dy, Settings.Sensitivity, Client.InvertY);
         }
 

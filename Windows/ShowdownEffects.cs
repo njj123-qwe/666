@@ -215,8 +215,8 @@ namespace OffDuty.Desktop
             {
                 var ball=scene.Shot(i);
                 if(ball.Floor!=floor) continue;
-                var p=ball.Position;
                 var dir=PlanPoint.Forward(ball.Yaw);
+                var p=ball.Position+dir*(ball.Speed*RenderAlpha/50.0);
                 var side=PlanPoint.Right(ball.Yaw);
                 double y=ball.Laser?1.36:1.34;
                 if(ball.Laser)

@@ -82,7 +82,7 @@ namespace OffDuty.Desktop
 
         internal void Input(IntPtr message,GameFlow game)
         {
-            if(!locked || !relative || !game.Playing || !Foreground) return;
+            if(!locked || !relative || !game.MouseLocked || !Foreground) return;
             uint size=48;
             Raw raw;
             if(GetRawInputData(message,0x10000003,out raw,ref size,24)!=48 || raw.Type!=0) return;
@@ -93,7 +93,7 @@ namespace OffDuty.Desktop
         internal void Sample(GameFlow game)
         {
             // Terminal services and absolute pointing devices may have no relative counts.
-            if(!locked || relative && !absolute || !game.Playing || !Foreground) return;
+            if(!locked || relative && !absolute || !game.MouseLocked || !Foreground) return;
             Point next=Cursor.Position;
             if(next==last) return;
             game.LookRaw(next.X-last.X,next.Y-last.Y);

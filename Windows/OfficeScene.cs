@@ -13,6 +13,7 @@ namespace OffDuty.Desktop
         private readonly Canvas3D.DrawList outside, room, reflected, contacts;
         private readonly Canvas3D.Texture floor;
         private bool disposed;
+        internal double RenderAlpha;
 
         public OfficeScene(Canvas3D canvas)
         {

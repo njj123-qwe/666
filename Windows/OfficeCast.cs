@@ -18,6 +18,8 @@ namespace OffDuty.Desktop
         private FloorMap activeMap=OfficeLayout.Classic;
         private int activeFloor;
         private bool disposed,hasRocketChair;
+        internal FirstPersonFeel Feel;
+        internal double RenderTime, RenderAlpha;
 
         private bool OnStage(PlayerBody p)
         {

@@ -140,8 +140,15 @@ namespace OffDuty.Desktop
             var motionState=motion[7+slot];
             double approach=Smooth(1.63-(pose.Handle-view.Eye).Length)*motionState.Wheel;
             double show=motionState.Ready;
+            double smoothTime=RenderTime>0?RenderTime:tick;
             double gait=motionState.Walk*(reduced?.16:1);
-            double breathe=(reduced?.18:1)*Math.Sin(tick*.057);
+            double breathe=(reduced?.18:1)*Math.Sin(smoothTime*.057);
+            // Organic high-refresh mouse-sway, figure-8 stride & jump/land hand lag!
+            double swayX=(!reduced && Feel!=null)?Feel.HandSwayX:0;
+            double swayY=(!reduced && Feel!=null)?(Feel.HandSwayY+Feel.HandJumpY):0;
+            double walkBobX=(!reduced && Feel!=null)?Feel.HandBobX:0;
+            double walkBobY=(!reduced && Feel!=null)?Feel.HandBobY:0;
+            double stridePhase=(!reduced && Feel!=null)?Feel.StridePhase:motionState.Stride;
             for (int s=-1;s<=1;s+=2)
             {
                 Joint hand;
@@ -163,10 +170,10 @@ namespace OffDuty.Desktop
                 else
                 {
                     double offer=(s==1?1:.27)*show;
-                    double bob=.019*s*gait*Math.Sin(motionState.Stride)+breathe*.004;
+                    double bob=.019*s*gait*Math.Sin(stridePhase)+breathe*.004;
                     double distance=.54+.074*offer+bob;
-                    V3 p=camera.Point(-s*(.631-.171*offer)*distance*fov,
-                        -(.93-.161*offer)*distance*fov/aspect+bob*.67,distance);
+                    V3 p=camera.Point(-s*(.631-.171*offer)*distance*fov+swayX+walkBobX,
+                        -(.93-.161*offer)*distance*fov/aspect+bob*.67+swayY+walkBobY,distance);
                     if(s<0 && kit!=null && CollectorLevel>0 && !busy)
                         p=p+(camera.Y*.047-camera.X*(.076*fov))*(1-approach);
                     bool tug=s==1 && motionState.Tug>approach;
@@ -216,20 +223,21 @@ namespace OffDuty.Desktop
                 }
                 if(s==1 && kit!=null && !busy && !pose.Driving && motionState.Tug<.08 &&
                     motionState.Send<.12 && motionState.Receive<.12)
-                    ArmedHand(kit.Kit(slot),camera,fov,aspect,.011*gait*Math.Sin(motionState.Stride)+breathe*.003,
-                        tick,reduced,ref hand,ref elbow,ref curl,ref thumb);
+                    ArmedHand(kit.Kit(slot),camera,fov,aspect,.011*gait*Math.Sin(stridePhase)+breathe*.003,
+                        smoothTime,swayX+walkBobX,swayY+walkBobY,reduced,ref hand,ref elbow,ref curl,ref thumb);
                 if(s==-1 && kit!=null && !busy && !pose.Driving)
                 {
                     var leftItem=kit.Kit(slot).Item;
                     bool holdChaos=leftItem==Supply.Microwave || leftItem==Supply.CoffeeSpill || leftItem==Supply.Grapple;
                     if(holdChaos && motionState.Receive<.12)
                     {
-                        // Naturally cradled lower-left grip so fingers wrap under the prop without blocking viewport!
-                        var lPos=camera.Move(.44*fov,-.42*fov/aspect+.010*Math.Sin(tick*.09),.58);
-                        hand=new Joint(lPos.P,camera.X,camera.Z,camera.Y).Nod(.34).Lean(-.24).Turn(-.18);
+                        // Naturally cradled lower-left grip with smooth spring sway & walk bob!
+                        var lPos=camera.Move(.44*fov+swayX*.85-walkBobX*.7,
+                            -.42*fov/aspect+.009*Math.Sin(smoothTime*.09)+swayY*.85+walkBobY,.58);
+                        hand=new Joint(lPos.P,camera.X,camera.Z,camera.Y).Nod(.34+swayY*1.6).Lean(-.24-swayX*2.2).Turn(-.18);
                         elbow=lPos.Point(.16,-.16,-.24);
                         curl=.84; thumb=.78;
-                        var propJoint=lPos.Move(-.01,.048,.038).Turn(-.26+(reduced?0:Math.Sin(tick*.12)*.05)).Nod(-.08);
+                        var propJoint=lPos.Move(-.01,.048,.038).Turn(-.26+(reduced?0:Math.Sin(smoothTime*.12)*.05)+swayX*2.0).Nod(-.08+swayY*1.8);
                         if(leftItem==Supply.Microwave)
                             propJoint.Move(0,.006,.012).Turn(Math.PI-.30).Size(.46,.46,.46).Place(matrix,handMicrowave);
                         else if(leftItem==Supply.CoffeeSpill)

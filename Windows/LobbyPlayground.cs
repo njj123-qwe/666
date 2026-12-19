@@ -22,12 +22,16 @@ namespace OffDuty.Desktop
         private readonly FrameClock clock = new FrameClock();
         private readonly PlayerIntent[] intents = new PlayerIntent[4];
         private readonly PlayerBody[] renderPeople = new PlayerBody[4];
+        private readonly PlayerBody[] prevPeople = new PlayerBody[4];
         private readonly PassengerBody[] renderRiders = new PassengerBody[7];
         private readonly bool[] peerWasReady = new bool[4];
+        private CartBody prevCart;
+        private bool havePrev;
         private int sequence, gadgetCycle, replenishTicks;
         private int lastLocalSlot = -1;
 
         internal OfficeSimulation Sim { get { return sim; } }
+        internal double RenderFraction { get { return clock.Fraction; } }
 
         internal LobbyPlayground(bool chaosFriendlyFire)
         {
@@ -57,6 +61,9 @@ namespace OffDuty.Desktop
             if (steps <= 0) return;
             for (int step = 0; step < steps; ++step)
             {
+                for (int p = 0; p < 4; ++p) prevPeople[p] = sim.Player(p);
+                prevCart = sim.Cart;
+                havePrev = true;
                 ++sequence;
                 for (int i = 0; i < 4; ++i)
                 {
@@ -108,19 +115,41 @@ namespace OffDuty.Desktop
         }
 
         internal void PrepareRender(LanRoom room, bool roam, double seconds, PlaySettings settings,
-            out View view, out CartBody cart, out PlayerBody[] people, out PassengerBody[] riders, out int viewer)
+            GameInput input, out View view, out CartBody cart, out PlayerBody[] people, out PassengerBody[] riders, out int viewer)
         {
             int local = room == null ? 0 : Math.Max(0, Math.Min(3, room.Slot));
+            double alpha = havePrev ? clock.Fraction : 1.0;
             for (int i = 0; i < 4; ++i) renderPeople[i] = sim.Player(i);
             int n = Math.Min(renderRiders.Length, sim.Current.Total);
             for (int r = 0; r < n; ++r) renderRiders[r] = sim.Passenger(r);
             cart = sim.Cart;
+            if (havePrev && prevCart.Floor == cart.Floor && prevCart.Position.DistanceTo(cart.Position) <= 2.0)
+            {
+                cart.Position = new PlanPoint(
+                    prevCart.Position.X + (cart.Position.X - prevCart.Position.X) * alpha,
+                    prevCart.Position.Y + (cart.Position.Y - prevCart.Position.Y) * alpha);
+                double cd = Math.Atan2(Math.Sin(cart.Yaw - prevCart.Yaw), Math.Cos(cart.Yaw - prevCart.Yaw));
+                cart.Yaw = Math.Atan2(Math.Sin(prevCart.Yaw + cd * alpha), Math.Cos(prevCart.Yaw + cd * alpha));
+            }
             people = renderPeople;
             riders = renderRiders;
             if (roam)
             {
                 viewer = local;
-                view = new View(renderPeople[local], settings.HorizontalFov);
+                var me = renderPeople[local];
+                PlanPoint pos = me.Position;
+                if (havePrev && prevPeople[local].Floor == me.Floor && prevPeople[local].Position.DistanceTo(me.Position) <= 2.0)
+                    pos = new PlanPoint(
+                        prevPeople[local].Position.X + (me.Position.X - prevPeople[local].Position.X) * alpha,
+                        prevPeople[local].Position.Y + (me.Position.Y - prevPeople[local].Position.Y) * alpha);
+                double yaw = me.Yaw + (input != null ? input.PendingYaw : 0);
+                yaw = Math.Atan2(Math.Sin(yaw), Math.Cos(yaw));
+                double pitch = Math.Max(-GameInput.PitchLimit, Math.Min(GameInput.PitchLimit, me.Pitch + (input != null ? input.PendingPitch : 0)));
+                me.Position = pos;
+                me.Yaw = yaw;
+                me.Pitch = pitch;
+                renderPeople[local] = me;
+                view = new View(V3.At(pos, 1.55), yaw, pitch, settings.HorizontalFov, me.Floor, me.RideTicks);
             }
             else
             {

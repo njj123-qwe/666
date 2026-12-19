@@ -98,6 +98,10 @@ namespace OffDuty.Desktop
         public bool GamepadConnected {get{return gamepad.Connected;}}
         public bool GamepadActive {get{return gamepad.Active;}}
         internal LobbyPlayground Lobby {get{return lobby;}}
+        internal GameInput InputState {get{return input;}}
+        internal bool SpaceHeld {get{return down.Contains(Keys.Space);}}
+        internal bool ShiftHeld {get{return shiftHeld;}}
+        internal double LobbyRenderFraction {get{return lobby!=null?lobby.RenderFraction:0;}}
         private LobbyPlayground lobby;
         private VoiceCapture mic;
         private readonly GamepadInput gamepad=new GamepadInput();
@@ -485,11 +489,12 @@ namespace OffDuty.Desktop
                 {
                     var rm=fx.Showdown.Floor(p.Floor);
                     if(rm.Boss.HitAt>0 || (rm.Boss.Maximum>0 && rm.Boss.Health<rm.Boss.Maximum)) OnboardHitBoss=true;
-                    if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; gamepad.TriggerRumble(0.35,0.55,0.09); TriggerHitStop(0.032); }
+                    // Never micro-freeze on ordinary rapid hits (feels like stutter); reserve hit-stop for huge KOs & blasts!
+                    if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; gamepad.TriggerRumble(0.32,0.48,0.08); }
                     if(rm.Boss.Maximum>0 && !rm.Boss.Alive)
                     {
                         OnboardBossDown=true;
-                        if(rm.Boss.OutAt>lastBossOutSeenTick) { lastBossOutSeenTick=rm.Boss.OutAt; gamepad.TriggerRumble(0.85,0.90,0.22); TriggerHitStop(0.055); }
+                        if(rm.Boss.OutAt>lastBossOutSeenTick) { lastBossOutSeenTick=rm.Boss.OutAt; gamepad.TriggerRumble(0.85,0.90,0.22); TriggerHitStop(0.044); }
                     }
                 }
                 if(kit.Slipping(state.Tick) && state.Tick-lastSlipSeenTick>60) { lastSlipSeenTick=state.Tick; ++RunSlips; }
@@ -502,7 +507,7 @@ namespace OffDuty.Desktop
                         lastBlastSeenTick=pr.Born;
                         ++RunBlasts;
                         gamepad.TriggerRumble(0.95,0.70,0.28);
-                        if(pr.Floor==p.Floor && p.Position.DistanceTo(pr.Position)<14) TriggerHitStop(0.048);
+                        if(pr.Floor==p.Floor && p.Position.DistanceTo(pr.Position)<14) TriggerHitStop(0.038);
                     }
                 }
                 if(commands[0].GachaPressed) ++RunGachaSpins;

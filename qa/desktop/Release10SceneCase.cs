@@ -259,6 +259,32 @@ namespace OffDuty.Desktop.Tests
                 game.ConsumeHitStop(0.05);
                 Check.That(game.HitStopRemain == 0, "ConsumeHitStop should clamp cleanly at zero");
 
+                // Verify FirstPersonFeel continuous high-refresh dynamics (Head-Bob, Strafe Tilt, Jump+Landing Dip, Look-Sway, ReducedMotion)
+                var feel = new FirstPersonFeel();
+                var fpBody = new PlayerBody { Position = new PlanPoint(12, 12), Velocity = new PlanPoint(4.5, 0), Yaw = 0, Pitch = 0 };
+                var fpView = new View(V3.At(fpBody.Position, 1.55), 0, 0, 85, 0, 0);
+                double maxBob = 0, maxRoll = 0, maxJump = 0, minDip = 0, maxSway = 0;
+                for (int fi = 0; fi < 60; ++fi)
+                {
+                    double tSec = fi * (1.0 / 60.0);
+                    double yaw = fi >= 20 && fi < 30 ? (fi - 19) * 0.06 : (fi >= 30 ? 0.6 : 0);
+                    var v = new View(V3.At(fpBody.Position, 1.55), yaw, 0, 85, 0, 0);
+                    bool jumpPress = fi == 10;
+                    feel.Step(tSec, v, fpBody, false, jumpPress, false, false);
+                    maxBob = Math.Max(maxBob, Math.Abs(feel.HandBobY));
+                    maxRoll = Math.Max(maxRoll, Math.Abs(feel.RollOffset));
+                    maxJump = Math.Max(maxJump, feel.JumpHeight);
+                    if (fi > 42) minDip = Math.Min(minDip, feel.EyeOffsetY);
+                    maxSway = Math.Max(maxSway, Math.Abs(feel.HandSwayX));
+                }
+                Check.That(maxBob > 0.005, "FirstPersonFeel must produce organic walking bob");
+                Check.That(maxRoll > 0.015, "FirstPersonFeel must produce responsive A/D strafe camera roll tilt");
+                Check.That(maxJump > 0.50, "On-foot [Space] press must trigger crisp jump arc, peak=" + maxJump);
+                Check.That(maxSway > 0.012, "Mouse yaw whip must produce spring-damped hand/weapon look sway");
+                feel.Step(1.2, fpView, fpBody, false, false, false, true);
+                Check.That(feel.EyeOffsetY == 0 && feel.RollOffset == 0 && feel.HandSwayX == 0,
+                    "ReducedMotion must cleanly zero FirstPersonFeel offsets");
+
                 // Toggle [Tab] -> Enter Interactive 3D Lobby Playground free-walk roam!
                 TapKey(window, Keys.Tab);
                 Check.That(game.LobbyRoam && game.MouseLocked, "Tab in Co-op Room should enter 3D Lobby Playground Roam");
