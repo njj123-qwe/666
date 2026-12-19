@@ -241,26 +241,38 @@ namespace OffDuty.Desktop
                     m.SoftBox(J.Move(0, .38, .27), 0xff1f5a, .24, .055, .025, .008);
                     break;
                 case BossKind.CeoMech:
-                    // MASSIVE Exo-Armored Chairman Mech Pauldrons + Twin Back Rocket Turbines + 996 Core!
+                    // MASSIVE Exo-Armored Chairman Mech Pauldrons + Shoulder KPI Missile Pods + Hydraulic Pistons + 996 Core!
                     for (int s = -1; s <= 1; s += 2)
                     {
-                        // Heavy beveled obsidian & gold armored shoulder pauldrons
-                        var pld = J.Move(.50 * s, .57, 0).Lean(-.18 * s);
-                        m.SoftBox(pld, 0x1c2538, .36, .28, .44, .055);
-                        m.SoftBox(pld.Move(.05 * s, .12, 0), Gold, .30, .06, .40, .018);
-                        m.SoftBox(pld.Move(.15 * s, -.02, .16), 0xff2438, .08, .12, .08, .016);
+                        // Heavy beveled obsidian & gold layered shoulder pauldrons
+                        var pld = J.Move(.52 * s, .58, 0).Lean(-.22 * s);
+                        m.SoftBox(pld, 0x162033, .38, .28, .46, .06);
+                        m.SoftBox(pld.Move(.06 * s, .13, 0), Gold, .32, .065, .42, .018);
+                        m.SoftBox(pld.Move(.16 * s, -.02, .16), 0xff2438, .09, .14, .09, .018);
+                        // Shoulder-mounted twin golden KPI rocket pods
+                        var pod = pld.Move(.04 * s, .24, -.04);
+                        m.SoftBox(pod, 0x0f172a, .22, .14, .26, .028);
+                        m.Oval(pod.Move(-.05, 0, .13), 0xff4d2e, .042, .042, .025, 8);
+                        m.Oval(pod.Move(.05, 0, .13), 0xfacc15, .042, .042, .025, 8);
+                        // Chrome hydraulic torso-to-shoulder pistons
+                        m.Rod(P(.24 * s, .22, .22), P(.44 * s, .52, .12), 0x94a3b8, .036, 1, 1, 10);
+                        m.Rod(P(.32 * s, .34, .18), P(.40 * s, .46, .14), Gold, .048, 1, 1, 10);
                         // Twin back rocket exhaust thrusters
                         m.Rod(P(.22 * s, .58, -.26), P(.26 * s, .20, -.36), 0x2b364d, .115, 1, .82, 12);
                         m.Rod(P(.26 * s, .20, -.36), P(.27 * s, .13, -.38), Gold, .105, 1, 1.15, 12);
-                        m.Oval(J.Move(.27 * s, .11, -.39), 0xff6b2c, .085, .065, .085, 10);
+                        m.Oval(J.Move(.27 * s, .11, -.39), 0xff6b2c, .092, .072, .092, 10);
                     }
-                    // Heavy armored chest plate + blazing 996 Crimson Arc Reactor Core
-                    m.SoftBox(J.Move(0, .34, .21), 0x1e293b, .54, .40, .18, .04);
-                    m.Rod(P(0, .38, .27), P(0, .38, .31), Gold, .145, 1, 1, 16);
-                    m.Oval(J.Move(0, .38, .32), 0xff2438, .115, .115, .045, 14);
-                    m.Oval(J.Move(0, .38, .345), 0xfff08a, .058, .058, .025, 10);
-                    // High armored executive collar behind neck
-                    m.SoftBox(J.Move(0, .66, -.16), Gold, .46, .16, .10, .025);
+                    // Layered chamfered chest armor + armored vents + blazing 996 Crimson Arc Reactor Core
+                    m.SoftBox(J.Move(0, .35, .21), 0x1b263b, .58, .42, .20, .05);
+                    m.SoftBox(J.Move(0, .10, .22), 0x0f172a, .42, .14, .16, .03);
+                    for (int v = -1; v <= 1; v += 2)
+                        m.SoftBox(J.Move(.20 * v, .24, .29), Gold, .10, .05, .04, .01);
+                    m.Rod(P(0, .39, .27), P(0, .39, .32), Gold, .155, 1, 1, 18);
+                    m.Oval(J.Move(0, .39, .33), 0xff2438, .122, .122, .048, 14);
+                    m.Oval(J.Move(0, .39, .358), 0xfff3a1, .062, .062, .028, 10);
+                    // High armored executive collar & neck conduit behind head
+                    m.SoftBox(J.Move(0, .66, -.16), Gold, .50, .18, .12, .028);
+                    m.SoftBox(J.Move(0, .62, -.12), 0x1e293b, .42, .14, .10, .02);
                     break;
             }
         }
@@ -318,18 +330,25 @@ namespace OffDuty.Desktop
                     }
                     break;
                 case BossKind.CeoMech:
-                    // Armored Chairman Exo-Mech Helmet + Blazing Crimson Cyclops Visor + Golden Horns & Crown!
-                    m.SoftBox(J.Move(0, .06, -.02), 0x141b29, .72, .62, .68, .10);
-                    m.SoftBox(J.Move(0, .03, .31), 0x090d16, .64, .18, .10, .025);
-                    m.SoftBox(J.Move(0, .03, .355), 0xff1e38, .54, .10, .04, .014);
-                    m.SoftBox(J.Move(0, .03, .375), 0xfff3a1, .28, .038, .02, .006);
-                    // Golden Chairman Crown Crest + Twin Swept Antenna Horns
-                    m.SoftBox(J.Move(0, .39, .14), Gold, .44, .14, .14, .025);
-                    m.SoftBox(J.Move(0, .48, .18), 0xff2438, .12, .12, .08, .018);
+                    // Sculpted Gundam-Style Corporate Exo-Mech Helmet: angled brow, faceplate, chin guard & golden V-crest!
+                    m.SoftBox(J.Move(0, .08, -.03), 0x141d2e, .66, .54, .64, .12);
+                    // Angled armored brow ridge overhang + lower metallic jaw/chin guard
+                    m.SoftBox(J.Move(0, .19, .24).Nod(.18), 0x1e293b, .62, .14, .24, .035);
+                    m.SoftBox(J.Move(0, -.12, .22).Nod(-.14), 0x334155, .44, .16, .22, .035);
+                    m.SoftBox(J.Move(0, -.16, .31), Gold, .18, .08, .08, .016);
+                    // Recessed dark optic housing + blazing crimson cyclops scanner + white-gold core slit
+                    m.SoftBox(J.Move(0, .05, .29), 0x090d16, .58, .16, .10, .025);
+                    m.SoftBox(J.Move(0, .05, .34), 0xff1e38, .50, .09, .04, .014);
+                    m.SoftBox(J.Move(0, .05, .36), 0xfff3a1, .28, .034, .02, .006);
+                    // Golden V-Fin Executive Crown Crest + Twin Swept Antenna Blades + Armored Cheek Fins
+                    m.SoftBox(J.Move(0, .35, .16), Gold, .22, .16, .14, .024);
+                    m.SoftBox(J.Move(0, .40, .22), 0xff2438, .11, .11, .07, .016);
                     for (int s = -1; s <= 1; s += 2)
                     {
-                        m.Rod(P(.32 * s, .24, .04), P(.50 * s, .56, -.10), Gold, .055, 1, .45, 10);
-                        m.SoftBox(J.Move(.36 * s, -.02, .04), Gold, .09, .24, .24, .02);
+                        m.SoftBox(J.Move(.22 * s, .38, .18).Lean(-.48 * s).Turn(-.16 * s), Gold, .34, .075, .05, .012);
+                        m.Rod(P(.32 * s, .22, .02), P(.52 * s, .58, -.12), Gold, .052, 1, .38, 10);
+                        m.SoftBox(J.Move(.34 * s, -.02, .06).Turn(.15 * s), 0x334155, .10, .28, .28, .025);
+                        m.SoftBox(J.Move(.38 * s, .02, .10), Gold, .04, .14, .16, .01);
                     }
                     break;
             }

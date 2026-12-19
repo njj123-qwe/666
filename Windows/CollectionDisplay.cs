@@ -9,6 +9,11 @@ namespace OffDuty.Desktop
     {
         private static readonly int[] Inks={0x186f94,0x68498e,0x9a580a,0x0d7766,0x944c2d,0xaf3e48};
 
+        private static Rectangle AlbumCloseRect()
+        {
+            return new Rectangle(1140,20,36,36);
+        }
+
         private static Rectangle AlbumTabRect(int tab)
         {
             if(tab==0) return new Rectangle(290,17,166,44);
@@ -28,17 +33,22 @@ namespace OffDuty.Desktop
 
         private static Rectangle HeadgearCardRect(int i)
         {
-            return new Rectangle(18+i*233,174,223,82);
+            return new Rectangle(18+i*160,156,152,86);
         }
 
         private static Rectangle CartCardRect(int i)
         {
-            return new Rectangle(18+i*291,292,281,82);
+            return new Rectangle(18+i*200,272,192,86);
         }
 
         private static Rectangle PerkCardRect(int i)
         {
-            return new Rectangle(18+i*233,414,223,164);
+            return new Rectangle(18+i*160,390,152,188);
+        }
+
+        internal static Rectangle WardrobeStageRect()
+        {
+            return new Rectangle(826,88,348,490);
         }
 
         internal static bool AlbumHit(int x,int y,int width,int height,int page,out int kind,out int index)
@@ -48,6 +58,7 @@ namespace OffDuty.Desktop
             double w=width/scale, h=height/scale;
             int lx=(int)(x/scale-(w*.5-596));
             int ly=(int)(y/scale-(h*.5-329));
+            if(AlbumCloseRect().Contains(lx,ly)) { kind=7; index=0; return true; }
             for(int t=0;t<3;++t)
             {
                 if(AlbumTabRect(t).Contains(lx,ly)) { kind=1; index=t; return true; }
@@ -99,6 +110,10 @@ namespace OffDuty.Desktop
                     :Loc.T("[3] Gear & Perks","[3] 装扮与天赋");
                 Type(label,r.X+r.Width*.5,r.Y+r.Height*.5,15,on?Ink:White,limit:r.Width-12);
             }
+            // Crisp top-right [×] close button so mouse users never need to hold [B]
+            var closeR=AlbumCloseRect();
+            Box(closeR.X,closeR.Y,closeR.Width,closeR.Height,0x274c56,10);
+            Type("×",closeR.X+closeR.Width*.5,closeR.Y+closeR.Height*.5-1,22,Paper);
             if(flow.AlbumPage==1 && career!=null)
             {
                 WardrobePage(flow,career);
@@ -116,7 +131,7 @@ namespace OffDuty.Desktop
             Type(Loc.StampGrade(level),818,28,18,ink,0,limit:220);
             Type(level<5?Loc.T(StampBook.Needed(level)+" stamps to next badge",StampBook.Needed(level)+" 枚解锁新手套徽章")
                 :Loc.T("All glove badges unlocked!","手套徽章已全部解锁"),818,53,13,Paper,0,bold:false,limit:230);
-            Type(total+" / "+StampBook.Count,1164,38,27,Gold,1);
+            Type(total+" / "+StampBook.Count,1124,38,26,Gold,1);
             bool inRound=flow.Page!=GamePage.Door;
             int hints=0;
             if(flow.Playing || flow.Page==GamePage.Pause)
@@ -185,8 +200,8 @@ namespace OffDuty.Desktop
 
         private void WardrobePage(GameFlow flow,CareerBook career)
         {
-            Type(Loc.T("COINS  ","可用摸鱼币  ")+career.AvailableCoins,1164,29,20,Gold,1);
-            Type(Loc.T("Lifetime ","累计赚取 ")+career.LifetimeCoins,1164,53,13,Paper,1,bold:false);
+            Type(Loc.T("COINS  ","可用摸鱼币  ")+career.AvailableCoins,1124,29,19,Gold,1);
+            Type(Loc.T("Lifetime ","累计赚取 ")+career.LifetimeCoins,1124,53,12.5,Paper,1,bold:false);
 
             double cardW=278, gap=14;
             for(int c=0;c<4;++c)
@@ -299,19 +314,33 @@ namespace OffDuty.Desktop
 
         private void GearAndCartPage(GameFlow flow,CareerBook career)
         {
-            Type(Loc.T("COINS  ","可用摸鱼币  ")+career.AvailableCoins,1164,29,20,Gold,1);
-            Type(Loc.T("Lifetime ","累计赚取 ")+career.LifetimeCoins,1164,53,13,Paper,1,bold:false);
+            Type(Loc.T("COINS  ","可用摸鱼币  ")+career.AvailableCoins,1124,29,19,Gold,1);
+            Type(Loc.T("Lifetime ","累计赚取 ")+career.LifetimeCoins,1124,53,12.5,Paper,1,bold:false);
 
-            // Compact Top Loadout Summary Banner
-            Box(18,90,1156,52,0xd5bf99,11,.75);
-            Box(18,88,1156,52,0xfffdf6,11);
-            Type(Loc.T("LOADOUT: ","当前出装：")+Loc.HeadgearName(career.EquippedHeadgear)+"  ·  "+
-                Loc.CartSkinName(career.EquippedCart)+"  ·  ★ "+Loc.PerkName(career.EquippedPerk),
-                34,114,16,Ink,0,limit:840);
-            Type(Loc.T("Live in 3D, Solo & Co-op!","3D 装扮与职场天赋局内实时生效！"),1156,114,14,0x0d7766,1,bold:false);
+            // Compact Left-Column Loadout Summary Banner
+            Box(18,90,794,42,0xd5bf99,11,.75);
+            Box(18,88,794,42,0xfffdf6,11);
+            Type(Loc.T("LOADOUT: ","当前出装：")+Loc.HeadgearName(career.EquippedHeadgear)+" · "+
+                Loc.CartSkinName(career.EquippedCart)+" · ★ "+Loc.PerkName(career.EquippedPerk),
+                32,109,14.5,Ink,0,limit:766);
 
-            // Row 1: 5 3D Crew Headgear Accessories (clean single row)
-            Type(Loc.T("3D CREW HEADGEAR","3D 角色头饰"),20,158,15,Ink,0);
+            // Right-Column LIVE 3D Studio Turntable Frame (real 3D viewport overlaid cleanly by GameScreen!)
+            var stage=WardrobeStageRect();
+            Box(stage.X,stage.Y+4,stage.Width,stage.Height,0xbca57f,16,.75);
+            Box(stage.X,stage.Y,stage.Width,stage.Height,0x0b1f2c,16);
+            Box(stage.X+4,stage.Y+4,stage.Width-8,stage.Height-8,0x0f2b3a,13);
+            Box(stage.X+4,stage.Y+4,stage.Width-8,34,0x143848,11);
+            Box(stage.X+14,stage.Y+36,stage.Width-28,2,Gold,1,.85);
+            Type(Loc.T("★ LIVE 3D SHOWCASE","★ 3D 实时试衣间"),stage.X+stage.Width*.5,stage.Y+21,14,Gold);
+            // Bottom studio readout strip beneath the 3D turntable viewport
+            Box(stage.X+12,stage.Bottom-62,stage.Width-24,50,0x081620,10,.92);
+            Type(Loc.HeadgearName(career.EquippedHeadgear)+"  +  "+Loc.CartSkinName(career.EquippedCart),
+                stage.X+stage.Width*.5,stage.Bottom-44,13.5,White,limit:stage.Width-36);
+            Type(Loc.T("Glove: ","手套：")+Loc.SkinName(career.EquippedSkin)+"  ·  ★ "+Loc.PerkName(career.EquippedPerk),
+                stage.X+stage.Width*.5,stage.Bottom-23,12,0x7df9ff,bold:false,limit:stage.Width-36);
+
+            // Row 1: 5 3D Crew Headgear Accessories (clean compact row on left)
+            Type(Loc.T("3D CREW HEADGEAR","3D 角色头饰"),20,144,14.5,Ink,0);
             for(int i=0;i<CareerBook.Headgears.Length;++i)
             {
                 var item=CareerBook.Headgears[i];
@@ -319,22 +348,22 @@ namespace OffDuty.Desktop
                 bool unlocked=(career.UnlockedHeadgearMask&(1<<i))!=0;
                 bool equipped=career.EquippedHeadgear==i;
                 bool afford=career.AvailableCoins>=item.Cost;
-                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,11,.78);
-                Box(r.X,r.Y,r.Width,r.Height,equipped?0xd6f7eb:unlocked?0xfffefb:0xeee2ca,11);
-                if(equipped) Box(r.X,r.Y,5,r.Height,0x0e8772,3);
-                Box(r.X+10,r.Y+10,30,30,Ink,7);
-                Box(r.X+13,r.Y+13,24,14,item.Primary,4);
-                Box(r.X+15,r.Y+28,20,8,item.Accent,3);
-                Type(Loc.HeadgearName(i),r.X+48,r.Y+25,14,Ink,0,limit:r.Width-56);
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,10,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xd6f7eb:unlocked?0xfffefb:0xeee2ca,10);
+                if(equipped) Box(r.X,r.Y,4,r.Height,0x0e8772,2);
+                Box(r.X+8,r.Y+10,24,24,Ink,6);
+                Box(r.X+10,r.Y+12,20,11,item.Primary,3);
+                Box(r.X+12,r.Y+24,16,6,item.Accent,2);
+                Type(Loc.HeadgearName(i),r.X+38,r.Y+22,12.5,Ink,0,limit:r.Width-44);
                 int btnBg=equipped?0x11826e:unlocked?0x265b63:afford?Gold:0xd8cbb2;
                 int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
                 string btnText=equipped?Loc.T("ACTIVE","佩戴中"):unlocked?Loc.T("EQUIP","戴上"):item.Cost+Loc.T("c"," 币");
-                Box(r.X+10,r.Bottom-32,r.Width-20,24,btnBg,7);
-                Type(btnText,r.X+r.Width*.5,r.Bottom-20,13,btnFg,limit:r.Width-28);
+                Box(r.X+8,r.Bottom-30,r.Width-16,23,btnBg,6);
+                Type(btnText,r.X+r.Width*.5,r.Bottom-18.5,12,btnFg,limit:r.Width-22);
             }
 
-            // Row 2: 4 3D Cart Paint Skins (clean single row)
-            Type(Loc.T("3D CART PAINT SKINS","3D 推车涂装"),20,276,15,Ink,0);
+            // Row 2: 4 3D Cart Paint Skins
+            Type(Loc.T("3D CART PAINT SKINS","3D 推车涂装"),20,260,14.5,Ink,0);
             for(int i=0;i<CareerBook.CartSkins.Length;++i)
             {
                 var sk=CareerBook.CartSkins[i];
@@ -342,24 +371,24 @@ namespace OffDuty.Desktop
                 bool unlocked=(career.UnlockedCartMask&(1<<i))!=0;
                 bool equipped=career.EquippedCart==i;
                 bool afford=career.AvailableCoins>=sk.Cost;
-                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,11,.78);
-                Box(r.X,r.Y,r.Width,r.Height,equipped?0xfff1bf:unlocked?0xfffefb:0xeee2ca,11);
-                if(equipped) Box(r.X,r.Y,5,r.Height,0xd98a1e,3);
-                Box(r.X+12,r.Y+10,44,32,Ink,7);
-                Box(r.X+15,r.Y+13,38,13,sk.Primary,4);
-                Box(r.X+15,r.Y+27,38,6,sk.Accent,2);
-                Box(r.X+18,r.Y+34,32,5,sk.Glow,2);
-                Type(Loc.CartSkinName(i),r.X+64,r.Y+26,15,Ink,0,limit:r.Width-74);
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,10,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xfff1bf:unlocked?0xfffefb:0xeee2ca,10);
+                if(equipped) Box(r.X,r.Y,4,r.Height,0xd98a1e,2);
+                Box(r.X+10,r.Y+10,34,26,Ink,6);
+                Box(r.X+12,r.Y+12,30,10,sk.Primary,3);
+                Box(r.X+12,r.Y+23,30,5,sk.Accent,2);
+                Box(r.X+14,r.Y+29,26,4,sk.Glow,2);
+                Type(Loc.CartSkinName(i),r.X+50,r.Y+23,13,Ink,0,limit:r.Width-56);
                 int btnBg=equipped?0xc97b12:unlocked?0x265b63:afford?Gold:0xd8cbb2;
                 int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
                 string btnText=equipped?Loc.T("ACTIVE","已换装"):unlocked?Loc.T("EQUIP","换上"):sk.Cost+Loc.T("c"," 币");
-                Box(r.X+12,r.Bottom-32,r.Width-24,24,btnBg,7);
-                Type(btnText,r.X+r.Width*.5,r.Bottom-20,13,btnFg,limit:r.Width-32);
+                Box(r.X+10,r.Bottom-30,r.Width-20,23,btnBg,6);
+                Type(btnText,r.X+r.Width*.5,r.Bottom-18.5,12,btnFg,limit:r.Width-26);
             }
 
             // Row 3: 5 Workplace Perk Loadouts (Gameplay-changing passive builds!)
-            Type(Loc.T("WORKPLACE PERK LOADOUT  ·  Active passive skill every shift!","职场人设天赋流派  ·  局内直接生效的被动技能！"),
-                20,396,15,0x9a3412,0);
+            Type(Loc.T("WORKPLACE PERK LOADOUT  ·  Active passive skill!","职场人设天赋流派  ·  局内直接生效的被动技能！"),
+                20,376,14.5,0x9a3412,0);
             for(int i=0;i<CareerBook.Perks.Length;++i)
             {
                 var pk=CareerBook.Perks[i];
@@ -367,26 +396,26 @@ namespace OffDuty.Desktop
                 bool unlocked=(career.UnlockedPerksMask&(1<<i))!=0;
                 bool equipped=career.EquippedPerk==i;
                 bool afford=career.AvailableCoins>=pk.Cost;
-                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,12,.78);
-                Box(r.X,r.Y,r.Width,r.Height,equipped?0xffeec2:unlocked?0xfffefb:0xeee2ca,12);
-                Box(r.X,r.Y,r.Width,6,pk.Accent,3);
-                if(equipped) Box(r.X,r.Y,5,r.Height,pk.Accent,3);
-                Disk(r.X+26,r.Y+34,14,pk.Accent);
-                Type(i==0?"★":i.ToString(),r.X+26,r.Y+34,13,White);
-                Type(Loc.PerkName(i),r.X+46,r.Y+34,15,Ink,0,limit:r.Width-54);
+                Box(r.X,r.Y+3,r.Width,r.Height,0xd1ba93,11,.78);
+                Box(r.X,r.Y,r.Width,r.Height,equipped?0xffeec2:unlocked?0xfffefb:0xeee2ca,11);
+                Box(r.X,r.Y,r.Width,5,pk.Accent,2);
+                if(equipped) Box(r.X,r.Y,4,r.Height,pk.Accent,2);
+                Disk(r.X+20,r.Y+28,11,pk.Accent);
+                Type(i==0?"★":i.ToString(),r.X+20,r.Y+28,11,White);
+                Type(Loc.PerkName(i),r.X+36,r.Y+28,13,Ink,0,limit:r.Width-42);
                 string desc=Loc.PerkDesc(i);
                 int sep=desc.IndexOf(" · ",StringComparison.Ordinal);
                 if(sep>0)
                 {
-                    Type(desc.Substring(0,sep),r.X+14,r.Y+72,12.5,0x334155,0,bold:false,limit:r.Width-24);
-                    Type(desc.Substring(sep+3),r.X+14,r.Y+94,12.5,pk.Accent,0,limit:r.Width-24);
+                    Type(desc.Substring(0,sep),r.X+10,r.Y+66,11.5,0x334155,0,bold:false,limit:r.Width-18);
+                    Type(desc.Substring(sep+3),r.X+10,r.Y+90,11.5,pk.Accent,0,limit:r.Width-18);
                 }
-                else Type(desc,r.X+14,r.Y+80,12.5,0x334155,0,bold:false,limit:r.Width-24);
+                else Type(desc,r.X+10,r.Y+76,11.5,0x334155,0,bold:false,limit:r.Width-18);
                 int btnBg=equipped?pk.Accent:unlocked?0x265b63:afford?Gold:0xd8cbb2;
                 int btnFg=equipped||unlocked?White:afford?Ink:0x7c7163;
-                string btnText=equipped?Loc.T("ACTIVE PERK","生效中"):unlocked?Loc.T("EQUIP PERK","装备天赋"):pk.Cost+Loc.T(" COINS"," 币解锁");
-                Box(r.X+12,r.Bottom-38,r.Width-24,28,btnBg,8);
-                Type(btnText,r.X+r.Width*.5,r.Bottom-24,13,btnFg,limit:r.Width-32);
+                string btnText=equipped?Loc.T("ACTIVE","生效中"):unlocked?Loc.T("EQUIP","装备"):pk.Cost+Loc.T("c"," 币");
+                Box(r.X+8,r.Bottom-34,r.Width-16,26,btnBg,7);
+                Type(btnText,r.X+r.Width*.5,r.Bottom-21,12,btnFg,limit:r.Width-22);
             }
 
             for(int i=0;i<67;++i) Box(21+i*17.2,595,10,2,0xd4b68f);

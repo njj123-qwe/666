@@ -191,18 +191,58 @@ namespace OffDuty.Desktop
             DrawChaosProps(scene,floor,tick,reduced);
             Burst(d.Effect,d.EffectAt,tick,0xffe684,reduced);
             Burst(d.Impact,d.ImpactAt,tick,0xff753d,reduced);
-            if(viewer>=0 && viewer<scene.Count && scene.Kit(viewer).Item==Supply.Tape)
+            if(viewer>=0 && viewer<scene.Count)
             {
+                var heldItem=scene.Kit(viewer).Item;
                 var eye=g.Camera.Eye;
                 var from=new PlanPoint(eye.X,eye.Z);
                 double yaw=g.Camera.Yaw;
-                bool ok=TapeStrip.Fits(map,from,yaw);
-                int ink=ok?0xffdb62:0xff775c;
-                for(int j=1;j<=4;j++)
+                if(heldItem==Supply.Tape)
                 {
-                    var dest=from+PlanPoint.Forward(yaw)*j;
-                    if(!map.Visible(from,dest)) break;
-                    GroundChevron(dest,yaw,.396,.061,ink,.74);
+                    bool ok=TapeStrip.Fits(map,from,yaw);
+                    int ink=ok?0xffdb62:0xff775c;
+                    for(int j=1;j<=4;j++)
+                    {
+                        var dest=from+PlanPoint.Forward(yaw)*j;
+                        if(!map.Visible(from,dest)) break;
+                        GroundChevron(dest,yaw,.396,.061,ink,.74);
+                    }
+                }
+                else if(heldItem==Supply.Microwave || heldItem==Supply.CoffeeSpill)
+                {
+                    // Live 3D parabolic throw-arc & landing impact ring so players aim tosses precisely!
+                    bool micro=heldItem==Supply.Microwave;
+                    double maxRange=micro?5.6:4.4;
+                    var dir=PlanPoint.Forward(yaw);
+                    double dist=maxRange;
+                    if(!map.Visible(from,from+dir*maxRange))
+                    {
+                        double lo=.6, hi=maxRange;
+                        for(int b=0;b<8;++b)
+                        {
+                            double mid=(lo+hi)*.5;
+                            if(map.Visible(from,from+dir*mid)) lo=mid; else hi=mid;
+                        }
+                        dist=Math.Max(.6,lo-.35);
+                    }
+                    var land=from+dir*dist;
+                    int arcCol=micro?0xff6a38:0xffcc48;
+                    int ringCol=micro?0xff382c:0xd97706;
+                    double blastR=micro?4.6:ShowdownTuning.CoffeeSpillRadius;
+                    // Dotted 3D parabolic trajectory beads from left hand to landing zone
+                    var side=PlanPoint.Right(yaw);
+                    for(int s=1;s<=8;++s)
+                    {
+                        double u=s/9.0;
+                        var pt=from+dir*(dist*u)-side*(.28*(1-u));
+                        double h=1.08*(1-u)+Math.Sin(u*Math.PI)*1.18+.06;
+                        double r=.045+(1-u)*.022;
+                        g.Shadow(pt.X,h,pt.Y,r,r,arcCol,.68);
+                    }
+                    // Subtle dashed impact radius + crisp center landing target
+                    double pulse=reduced?.55:.42+.22*Math.Sin(tick*.18);
+                    RingAt(land,.42,.07,.055,arcCol,.88,20,2,reduced?0:tick*.06);
+                    RingAt(land,blastR,.07,.045,ringCol,.32+.20*pulse,40,4,reduced?0:-tick*.025);
                 }
             }
         }

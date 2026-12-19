@@ -215,7 +215,6 @@ namespace OffDuty.Desktop
             {
                 var ball=scene.Shot(i);
                 if(ball.Floor!=floor) continue;
-                if(!ball.Stun && !ball.Ricochet && !ball.Laser) continue;
                 var p=ball.Position;
                 var dir=PlanPoint.Forward(ball.Yaw);
                 var side=PlanPoint.Right(ball.Yaw);
@@ -255,6 +254,18 @@ namespace OffDuty.Desktop
                             g.Shadow(sp.X,y+.06*Math.Sin(a),sp.Y,.06,.06,0xfff3a1,.84);
                         }
                     }
+                }
+                else if(!ball.Pie)
+                {
+                    // Crisp velocity ribbon trails for ALL standard weapons so every shot pops visually!
+                    int col=ball.Weapon==Weapon.Stapler?0xffe066:ball.Weapon==Weapon.Cannon?0xff5c38:
+                        ball.Weapon==Weapon.Shredder?0xc084fc:ball.Weapon==Weapon.Pan?0xfacc15:0xf1f5f9;
+                    double len=ball.Weapon==Weapon.Cannon?1.10:ball.Weapon==Weapon.Pan?.95:.72;
+                    double w=ball.Weapon==Weapon.Cannon?.11:ball.Weapon==Weapon.Pan?.12:.048;
+                    var tail=p-dir*len;
+                    g.Quad(V3.At(tail-side*(w*.25),y),V3.At(tail+side*(w*.25),y),
+                        V3.At(p+side*w,y),V3.At(p-side*w,y),col,.62);
+                    g.Shadow(p.X,y,p.Y,w*1.6,w*1.6,col,.42);
                 }
             }
         }
@@ -425,10 +436,15 @@ namespace OffDuty.Desktop
                 g.Quad(new V3(px+.035,1.64,pz-.035),new V3(px-.035,1.64,pz-.035),new V3(px-.035,.76,pz-.035),new V3(px+.035,.76,pz-.035),dark);
             }
             g.Quad(new V3(-.50,1.65,-.42),new V3(.50,1.65,-.42),new V3(.50,1.65,.42),new V3(-.50,1.65,.42),dark);
-            // Glowing amber warning beacon atop cab
+            // Glowing amber warning beacon atop cab + additive bloom halo!
             int beaconCol=(tick/6)%2==0?0xffe866:0xff5a2c;
-            g.Quad(new V3(-.10,1.86,.10),new V3(.10,1.86,.10),new V3(.10,1.66,.10),new V3(-.10,1.66,.10),beaconCol);
-            g.Quad(new V3(.10,1.86,-.10),new V3(-.10,1.86,-.10),new V3(-.10,1.66,-.10),new V3(.10,1.66,-.10),beaconCol);
+            g.Box(0,1.76,0,.20,.20,.20,beaconCol);
+            if(!reduced)
+            {
+                GL.glBlendFunc(0x0302,1);
+                g.Shadow(0,1.76,0,.62,.62,beaconCol,.55);
+                GL.glBlendFunc(0x0302,0x0303);
+            }
             // Front vertical dual lift mast + horizontal crossbar + steel forks
             for(int s=-1;s<=1;s+=2)
             {
@@ -546,15 +562,19 @@ namespace OffDuty.Desktop
                     g.Pop();
                     if(!reduced)
                     {
+                        GL.glBlendFunc(0x0302,1);
+                        g.Shadow(p.X,cy+.08,p.Y,.95+urgent*.45,.95+urgent*.45,0xff9a2e,.38+.24*pulse);
                         for(int k=0;k<4;++k)
                         {
                             double a=tick*.35+k*1.57;
                             var sp=p+PlanPoint.Forward(a)*(.38+urgent*.25);
-                            g.Shadow(sp.X,cy+.22+.12*Math.Sin(a*2),sp.Y,.07,.07,k%2==0?0xfff176:0xff5533,.9);
+                            g.Shadow(sp.X,cy+.22+.12*Math.Sin(a*2),sp.Y,.09,.09,k%2==0?0xfff176:0xff5533,.92);
                         }
+                        GL.glBlendFunc(0x0302,0x0303);
                     }
-                    if(Range(p)<16)
-                        WorldTag(p,Loc.T("DING! ","即将爆炸 ")+((left+49)/50)+"s",1.12,0xff5238,1.35,.34);
+                    double distToMicro=Range(p);
+                    if(distToMicro>1.8 && distToMicro<16)
+                        WorldTag(p,Loc.T("DING! ","即将爆炸 ")+((left+49)/50)+"s",0.92,0xffdf40,1.08,.29);
                 }
                 else if(pr.Kind==ChaosPropKind.BlastWave)
                 {
@@ -568,6 +588,15 @@ namespace OffDuty.Desktop
                     RingAt(p,rad,.32*(1-f*.6),.10,0xff6828,(1-f)*.95,44);
                     RingAt(p,rad*.76,.20*(1-f*.5),.14,0xffe468,(1-f)*.95,36,3);
                     RingAt(p,rad*.45,.45*(1-f*.4),.08,0xffffff,(1-f)*.70,28);
+                    // Blazing additive fire-core bloom at explosion epicenter!
+                    if(!reduced && f<.55)
+                    {
+                        double bf=1-f/.55;
+                        GL.glBlendFunc(0x0302,1);
+                        g.Shadow(p.X,.55+f*.8,p.Y,2.4*bf+.4,2.4*bf+.4,0xff9c38,.78*bf);
+                        g.Shadow(p.X,.45+f*.6,p.Y,1.35*bf+.2,1.35*bf+.2,0xfff3a8,.92*bf);
+                        GL.glBlendFunc(0x0302,0x0303);
+                    }
                     if(!reduced)
                     {
                         for(int k=0;k<10;++k)
@@ -691,17 +720,10 @@ namespace OffDuty.Desktop
             }
         }
 
+        // True OpenGL-lit 3D box (proper normals + specular highlights!) replacing flat unlit quads!
         private void HeliBox(double cx,double cy,double cz,double sx,double sy,double sz,int top,int side,int bot,double alpha=1)
         {
-            double x0=cx-sx*.5, x1=cx+sx*.5, y0=cy-sy*.5, y1=cy+sy*.5, z0=cz-sz*.5, z1=cz+sz*.5;
-            int front=OfficeMesh.Mix(side,top,.35);
-            int back=OfficeMesh.Mix(side,bot,.35);
-            g.Quad(new V3(x0,y1,z0),new V3(x1,y1,z0),new V3(x1,y1,z1),new V3(x0,y1,z1),top,alpha);
-            g.Quad(new V3(x0,y0,z1),new V3(x1,y0,z1),new V3(x1,y0,z0),new V3(x0,y0,z0),bot,alpha);
-            g.Quad(new V3(x0,y1,z1),new V3(x1,y1,z1),new V3(x1,y0,z1),new V3(x0,y0,z1),front,alpha);
-            g.Quad(new V3(x1,y1,z0),new V3(x0,y1,z0),new V3(x0,y0,z0),new V3(x1,y0,z0),back,alpha);
-            g.Quad(new V3(x0,y1,z0),new V3(x0,y1,z1),new V3(x0,y0,z1),new V3(x0,y0,z0),side,alpha);
-            g.Quad(new V3(x1,y1,z1),new V3(x1,y1,z0),new V3(x1,y0,z0),new V3(x1,y0,z1),side,alpha);
+            g.Box(cx,cy,cz,sx,sy,sz,OfficeMesh.Mix(side,top,.38),alpha);
         }
 
         private void DrawEvacHelicopter(DepartmentState room,int tick,bool reduced)
@@ -714,7 +736,7 @@ namespace OffDuty.Desktop
             double yaw=(cleared?-.32:2.28)+(reduced?0:Math.Sin(t*.015)*.14);
             double pitchTilt=reduced?0:Math.Sin(t*.04)*.05;
             double rollTilt=reduced?0:Math.Cos(t*.035)*.06;
-            int hullTop=0x486588, hullSide=0x2d435e, hullBot=0x1b2b40;
+            int hullTop=0x527399, hullSide=0x334e6e, hullBot=0x1d2f47;
             int stripeCol=cleared?0x34d399:0xfacc15;
 
             g.Push();
@@ -723,83 +745,129 @@ namespace OffDuty.Desktop
             g.RotateX(pitchTilt);
             g.RotateZ(rollTilt);
 
-            // Twin tactical landing skids + support struts
+            // Twin angled tubular landing skids + diagonal steel struts (real cylindrical rods!)
             for(int s=-1;s<=1;s+=2)
             {
-                HeliBox(s*.88,-.92,.10,.11,.10,3.25,0x94a3b8,0x475569,0x1e293b);
-                HeliBox(s*.88,-.86,-1.56,.11,.14,.28,0x94a3b8,0x475569,0x1e293b);
-                HeliBox(s*.72,-.54,-.55,.09,.72,.10,0x64748b,0x334155,0x1e293b);
-                HeliBox(s*.72,-.54,.78,.09,.72,.10,0x64748b,0x334155,0x1e293b);
+                g.Rod(new V3(s*.92,-.92,-1.45),new V3(s*.92,-.92,1.65),.055,0x64748b);
+                g.Rod(new V3(s*.92,-.92,-1.45),new V3(s*.92,-.76,-1.74),.052,0x94a3b8);
+                g.Rod(new V3(s*.92,-.92,-.55),new V3(s*.58,-.42,-.52),.044,0x475569);
+                g.Rod(new V3(s*.92,-.92,.78),new V3(s*.58,-.42,.75),.044,0x475569);
             }
 
-            // Main armored fuselage + tapered nose + top turbine cowling
-            HeliBox(0,0,.15,1.56,1.22,3.15,hullTop,hullSide,hullBot);
-            HeliBox(0,-.14,-1.72,1.32,.88,.95,hullTop,hullSide,hullBot);
-            HeliBox(0,.74,.20,1.04,.38,2.15,0x334155,0x1e293b,0x0f172a);
-            // Golden/Emerald "18:00 EVAC" high-contrast side racing stripes
-            for(int s=-1;s<=1;s+=2)
-            {
-                HeliBox(s*.80,-.08,.10,.06,.24,2.85,stripeCol,stripeCol,stripeCol);
-                // Side cabin door window
-                HeliBox(s*.80,.26,.42,.05,.38,.92,0x7dd3fc,0x38bdf8,0x0284c7);
-                // Wingtip stub pylons + aviation red/green navigation beacons
-                HeliBox(s*1.08,-.10,.12,.68,.16,.58,0x334155,0x1e293b,0x0f172a);
-                int nav=s<0?0xff2438:0x22c55e;
-                HeliBox(s*1.44,-.08,.12,.14,.14,.14,nav,nav,nav);
-            }
-            // Glowing cyan panoramic cockpit windshield
-            HeliBox(0,.22,-1.52,1.36,.52,.82,0xbae6fd,0x38bdf8,0x0284c7);
-            // Underside searchlight housing
-            HeliBox(0,-.64,-1.45,.34,.20,.34,0x475569,0x1e293b,cleared?0x34d399:0xfef08a);
-
-            // Long tapered tail boom + horizontal stabilizers + vertical tail fin
-            HeliBox(0,.18,2.92,.44,.46,2.85,hullTop,hullSide,hullBot);
-            HeliBox(0,.18,3.62,1.65,.09,.44,stripeCol,hullSide,hullBot);
-            HeliBox(0,.72,4.28,.16,1.28,.72,stripeCol,hullSide,hullBot);
-            // Blinking red tail strobe (static when reduced)
-            int strobe=(!reduced && (tick/8)%2==0)?0xff2438:0x7f1d1d;
-            HeliBox(0,1.42,4.34,.18,.18,.18,strobe,strobe,strobe);
-
-            // Spinning 4-blade tail rotor on port side of tail fin
+            // Sleek sculpted fuselage + tapered aerodynamic nose cone + angled panoramic cockpit!
+            HeliBox(0,.02,.25,1.58,1.22,2.90,hullTop,hullSide,hullBot);
+            // Tapered multi-step aerodynamic nose
+            HeliBox(0,-.14,-1.48,1.38,.84,.92,hullTop,hullSide,hullBot);
+            HeliBox(0,-.26,-2.05,1.02,.52,.62,hullTop,hullSide,hullBot);
+            g.Oval(0,-.28,-2.32,.46,.22,.28,0x1e293b); // Nose weather radar radome
+            // Sloped gleaming cyan panoramic cockpit canopy (pitched forward 28 degrees!)
             g.Push();
-            g.Move(-.18,.82,4.32);
+            g.Move(0,.28,-1.42);
+            g.RotateX(.48);
+            g.Box(0,0,0,1.32,.18,1.10,0x7dd3fc);
+            g.Box(0,.06,0,1.18,.08,.96,0xbae6fd);
+            g.Pop();
+            // Twin roof-mounted jet turbine engines + intakes + glowing amber exhaust nozzles
+            HeliBox(0,.72,.28,1.08,.36,2.10,0x334155,0x1e293b,0x0f172a);
+            for(int s=-1;s<=1;s+=2)
+            {
+                g.Rod(new V3(s*.36,.78,-.88),new V3(s*.36,.78,1.18),.19,0x475569);
+                g.Oval(s*.36,.78,-.90,.16,.16,.08,0x0f172a);
+                g.Oval(s*.36,.78,1.22,.15,.15,.08,0xff7a2e);
+            }
+            // Golden/Emerald "18:00 EVAC" high-contrast side racing stripes, windows & wingtip pylons
+            for(int s=-1;s<=1;s+=2)
+            {
+                HeliBox(s*.80,-.08,.18,.07,.24,2.78,stripeCol,stripeCol,stripeCol);
+                HeliBox(s*.81,.28,.45,.06,.38,.96,0x7dd3fc,0x38bdf8,0x0284c7);
+                HeliBox(s*1.12,-.10,.16,.74,.14,.56,0x334155,0x1e293b,0x0f172a);
+                int nav=s<0?0xff2438:0x22c55e;
+                g.Oval(s*1.50,-.08,.16,.09,.09,.09,nav);
+                if(!reduced)
+                {
+                    GL.glBlendFunc(0x0302,1);
+                    g.Shadow(s*1.50,-.08,.16,.44,.44,nav,.62);
+                    GL.glBlendFunc(0x0302,0x0303);
+                }
+            }
+            // Underside searchlight housing + glowing lens
+            g.Oval(0,-.62,-1.52,.22,.16,.24,0x334155);
+            g.Oval(0,-.68,-1.56,.14,.10,.14,cleared?0x6ee7b7:0xfff3a1);
+
+            // Tapered cylindrical tail boom + horizontal winglet stabilizers + swept vertical tail fin
+            g.Rod(new V3(0,.18,1.52),new V3(0,.26,4.28),.22,hullSide);
+            HeliBox(0,.24,3.58,1.72,.08,.44,stripeCol,hullSide,hullBot);
+            g.Push();
+            g.Move(0,.78,4.24);
+            g.RotateX(-.24);
+            HeliBox(0,0,0,.15,1.26,.72,stripeCol,hullSide,hullBot);
+            g.Pop();
+            // Blinking red tail strobe + additive bloom halo
+            bool strobeOn=reduced || (tick/8)%2==0;
+            int strobe=strobeOn?0xff2438:0x7f1d1d;
+            g.Oval(0,1.42,4.42,.11,.11,.11,strobe);
+            if(strobeOn && !reduced)
+            {
+                GL.glBlendFunc(0x0302,1);
+                g.Shadow(0,1.42,4.42,.52,.52,0xff2438,.68);
+                GL.glBlendFunc(0x0302,0x0303);
+            }
+
+            // Spinning 4-blade tail rotor inside circular safety shroud
+            g.Push();
+            g.Move(-.18,.82,4.34);
             g.RotateX(reduced?.4:t*.85);
-            HeliBox(0,0,0,.06,.12,1.38,0xfacc15,0xe2e8f0,0x475569);
-            HeliBox(0,0,0,.06,1.38,.12,0xfacc15,0xe2e8f0,0x475569);
+            HeliBox(0,0,0,.05,.12,1.34,0xfacc15,0xe2e8f0,0x475569);
+            HeliBox(0,0,0,.05,1.34,.12,0xfacc15,0xe2e8f0,0x475569);
             g.Pop();
 
-            // Top main rotor mast + 4-blade spinning main rotor + subtle motion blur disc
-            HeliBox(0,1.10,.12,.22,.46,.22,0xcbd5e1,0x64748b,0x334155);
+            // Top rotor hub mast + 4-blade spinning main rotor + translucent motion-blur disc!
+            g.Rod(new V3(0,.92,.12),new V3(0,1.38,.12),.12,0x94a3b8);
+            g.Oval(0,1.40,.12,.22,.10,.22,0x334155);
             g.Push();
-            g.Move(0,1.34,.12);
+            g.Move(0,1.38,.12);
             g.RotateY(reduced?.55:t*.68);
-            HeliBox(0,0,0,7.4,.06,.26,0x64748b,0x475569,0x1e293b);
-            HeliBox(0,0,0,.26,.06,7.4,0x64748b,0x475569,0x1e293b);
+            HeliBox(0,0,0,7.5,.05,.24,0x64748b,0x475569,0x1e293b);
+            HeliBox(0,0,0,.24,.05,7.5,0x64748b,0x475569,0x1e293b);
             // High-visibility yellow blade tips
-            HeliBox(3.52,.01,0,.52,.07,.28,0xfef08a,0xfacc15,0xd97706);
-            HeliBox(-3.52,.01,0,.52,.07,.28,0xfef08a,0xfacc15,0xd97706);
-            HeliBox(0,.01,3.52,.28,.07,.52,0xfef08a,0xfacc15,0xd97706);
-            HeliBox(0,.01,-3.52,.28,.07,.52,0xfef08a,0xfacc15,0xd97706);
+            HeliBox(3.56,.01,0,.52,.06,.26,0xfef08a,0xfacc15,0xd97706);
+            HeliBox(-3.56,.01,0,.52,.06,.26,0xfef08a,0xfacc15,0xd97706);
+            HeliBox(0,.01,3.56,.26,.06,.52,0xfef08a,0xfacc15,0xd97706);
+            HeliBox(0,.01,-3.56,.26,.06,.52,0xfef08a,0xfacc15,0xd97706);
             g.Pop();
             if(!reduced)
-                g.Shadow(0,1.35,.12,3.75,3.75,cleared?0x6ee7b7:0xbae6fd,.24);
+            {
+                GL.glBlendFunc(0x0302,1);
+                g.Shadow(0,1.39,.12,3.82,3.82,cleared?0x6ee7b7:0xbae6fd,.28);
+                GL.glBlendFunc(0x0302,0x0303);
+            }
             g.Pop();
 
-            // Translucent twin searchlight cone sweeping down onto the rooftop deck
+            // Translucent twin searchlight cone + additive rooftop downwash wind rings!
             double beamTargetX=hx+Math.Sin(yaw)*(cleared?.4:2.4);
             double beamTargetZ=cleared?hz-Math.Cos(yaw)*.4:24.8+(reduced?0:Math.Sin(t*.02)*1.6);
             int beamCol=cleared?0x34d399:0xffe484;
             double beamR=cleared?2.35:1.85;
             var apex=new V3(hx,hy-.66,hz);
+            GL.glBlendFunc(0x0302,1);
             for(int i=0;i<8;++i)
             {
                 double a0=i*Math.PI/4+(reduced?0:t*.02);
                 double a1=(i+1)*Math.PI/4+(reduced?0:t*.02);
                 var b0=new V3(beamTargetX+Math.Cos(a0)*beamR,.06,beamTargetZ+Math.Sin(a0)*beamR);
                 var b1=new V3(beamTargetX+Math.Cos(a1)*beamR,.06,beamTargetZ+Math.Sin(a1)*beamR);
-                g.Triangle(apex,b0,b1,beamCol,cleared?.15:.09);
+                g.Triangle(apex,b0,b1,beamCol,cleared?.16:.10);
             }
-            g.Shadow(beamTargetX,.05,beamTargetZ,beamR,beamR,beamCol,cleared?.42:.25);
+            g.Shadow(beamTargetX,.05,beamTargetZ,beamR,beamR,beamCol,cleared?.48:.30);
+            GL.glBlendFunc(0x0302,0x0303);
+            // Swirling rooftop rotor downwash wind rings below the chopper!
+            if(!reduced)
+            {
+                double w1=((tick%36)/36.0);
+                double w2=(((tick+18)%36)/36.0);
+                RingAt(new PlanPoint(hx,Math.Min(28.0,hz)),1.2+w1*3.4,.08,.07,0xbae6fd,(1-w1)*.32,28,3,t*.05);
+                RingAt(new PlanPoint(hx,Math.Min(28.0,hz)),1.2+w2*3.4,.08,.07,0xbae6fd,(1-w2)*.32,28,3,-t*.04);
+            }
         }
 
         private void HardwareDebris(PlanPoint p,int age,int duration,bool reduced)

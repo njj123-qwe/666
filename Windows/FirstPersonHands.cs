@@ -224,17 +224,18 @@ namespace OffDuty.Desktop
                     bool holdChaos=leftItem==Supply.Microwave || leftItem==Supply.CoffeeSpill || leftItem==Supply.Grapple;
                     if(holdChaos && motionState.Receive<.12)
                     {
-                        var lPos=camera.Move(.36*fov,-.34*fov/aspect+.012*Math.Sin(tick*.09), .56);
-                        hand=new Joint(lPos.P,camera.X,camera.Z,camera.Y).Nod(.22).Lean(-.18).Turn(-.22);
-                        elbow=lPos.Point(.14,-.14,-.22);
-                        curl=.92; thumb=.86;
-                        var propJoint=lPos.Move(0,.075,.04).Turn(-.32+(reduced?0:Math.Sin(tick*.12)*.06)).Nod(-.12);
+                        // Naturally cradled lower-left grip so fingers wrap under the prop without blocking viewport!
+                        var lPos=camera.Move(.44*fov,-.42*fov/aspect+.010*Math.Sin(tick*.09),.58);
+                        hand=new Joint(lPos.P,camera.X,camera.Z,camera.Y).Nod(.34).Lean(-.24).Turn(-.18);
+                        elbow=lPos.Point(.16,-.16,-.24);
+                        curl=.84; thumb=.78;
+                        var propJoint=lPos.Move(-.01,.048,.038).Turn(-.26+(reduced?0:Math.Sin(tick*.12)*.05)).Nod(-.08);
                         if(leftItem==Supply.Microwave)
-                            propJoint.Move(0,.01,.02).Turn(Math.PI-.28).Size(.60,.60,.60).Place(matrix,handMicrowave);
+                            propJoint.Move(0,.006,.012).Turn(Math.PI-.30).Size(.46,.46,.46).Place(matrix,handMicrowave);
                         else if(leftItem==Supply.CoffeeSpill)
-                            propJoint.Move(0,.02,.02).Size(.95,.95,.95).Place(matrix,handCoffee);
+                            propJoint.Move(0,.018,.015).Size(.82,.82,.82).Place(matrix,handCoffee);
                         else
-                            propJoint.Move(0,.01,.04).Size(.92,.92,.92).Place(matrix,handGrapple);
+                            propJoint.Move(0,.012,.035).Size(.84,.84,.84).Place(matrix,handGrapple);
                     }
                     else if(CollectorLevel>0)
                         hand=hand.Nod(.54*(1-approach)*(1-motionState.Receive));

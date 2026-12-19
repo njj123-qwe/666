@@ -77,21 +77,51 @@ namespace OffDuty.Desktop
         private void ArmedHand(StaffKit kit,Joint camera,double fov,double aspect,double bob,
             int tick,bool reduce,ref Joint hand,ref V3 elbow,ref double grip,ref double thumb)
         {
-            double fire=kit.FiredAt>0?Math.Max(0,1-(tick-kit.FiredAt)/12.0):0;
+            int shotAge=kit.FiredAt>0?tick-kit.FiredAt:999;
+            double fire=shotAge>=0 && shotAge<12?1.0-shotAge/12.0:0;
             double jump=fire*fire*(reduce?.18:1);
-            double reach=.53+(kit.Weapon==Weapon.Paper?.21:-.105)*jump+bob*.52;
+            // Weapon-specific kickback, barrel climb & swing arc for crisp tactile differentiation!
+            double pushBack=kit.Weapon==Weapon.Paper?.25:kit.Weapon==Weapon.Cannon?-.21:
+                kit.Weapon==Weapon.Shredder?-.12:kit.Weapon==Weapon.Stapler?-.08:kit.Weapon==Weapon.Pan?.16:-.10;
+            double barrelKick=kit.Weapon==Weapon.Cannon?-.48:kit.Weapon==Weapon.Shredder?-.32:
+                kit.Weapon==Weapon.Pan?-.62:kit.Weapon==Weapon.Paper?.38:-.22;
+            double rollKick=kit.Weapon==Weapon.Pan?.65:kit.Weapon==Weapon.Shredder?(tick%2==0?.18:-.18):
+                kit.Weapon==Weapon.Paper?-.24:.08;
+            double reach=.53+pushBack*jump+bob*.52;
             double forward=Math.Min(1,Math.Max(.64,fov));
-            var aim=camera.Move(-reach*fov*(.528-jump*.10),
-                -reach*fov/aspect*(.815-.165*jump)+bob*.72,reach);
-            var weapon=aim.Move(0,.086*forward,0).Turn(.257+jump*.12).Nod(-.06-.28*jump);
-            var size=forward*(kit.Weapon==Weapon.Paper?.88:.66)*Math.Min(1.0,1.87/aspect);
+            var aim=camera.Move(-reach*fov*(.545-jump*.10),
+                -reach*fov/aspect*(.855-.165*jump)+bob*.72,reach);
+            var weapon=aim.Move(0,.072*forward,0).Turn(.24+jump*.16).Nod(-.05+barrelKick*jump).Lean(rollKick*jump);
+            var size=forward*(kit.Weapon==Weapon.Paper?.62:.66)*Math.Min(1.0,1.87/aspect);
             if(kit.Weapon==Weapon.Pan)
             {
                 if(kit.ReadyAt<=tick) weapon.Move(0,-.041,.014).Nod(-.67).Turn(-.096).Size(size,size,size).Place(matrix,pan);
             }
             else if(kit.Weapon!=Weapon.Paper || fire<.21)
                 weapon.Size(size,size,size).Place(matrix,stock[(int)kit.Weapon]);
-            hand=new Joint(aim.P,aim.X*(-1),aim.Z,aim.Y).Nod(.29+.18*jump).Lean(.17).Turn(.16);
+            // Additive 3D Muzzle Flash Star + Flying Sparks / Paper Confetti right at barrel tip!
+            if(!reduce && shotAge>=0 && shotAge<=3)
+            {
+                double mf=1.0-shotAge/4.0;
+                var tip=weapon.Point(0,.03,.24*size);
+                int flashCol=kit.Weapon==Weapon.Stapler?0x63f5ff:kit.Weapon==Weapon.Cannon?0xff7a28:
+                    kit.Weapon==Weapon.Shredder?0xf472b6:0xffe966;
+                GL.glBlendFunc(0x0302,1);
+                double r=.10*mf*(kit.Weapon==Weapon.Cannon?1.75:1.15);
+                var rx=camera.X*r; var ry=camera.Y*r;
+                g.Quad(tip-rx-ry,tip+rx-ry,tip+rx+ry,tip-rx+ry,flashCol,.88*mf);
+                var dx=(camera.X+camera.Y)*(r*.82); var dy=(camera.X-camera.Y)*(r*.82);
+                g.Quad(tip-dx,tip-dy,tip+dx,tip+dy,0xffffff,.92*mf);
+                for(int sp=0;sp<4;++sp)
+                {
+                    double ang=sp*1.57+shotAge*.9+tick*.3;
+                    var spPos=tip+camera.X*(Math.Cos(ang)*(.08+shotAge*.05))+camera.Y*(Math.Sin(ang)*(.08+shotAge*.05))+camera.Z*(shotAge*.07);
+                    var s2=camera.X*.018; var t2=camera.Y*.018;
+                    g.Quad(spPos-s2-t2,spPos+s2-t2,spPos+s2+t2,spPos-s2+t2,sp%2==0?flashCol:0xffffff,.85*mf);
+                }
+                GL.glBlendFunc(0x0302,0x0303);
+            }
+            hand=new Joint(aim.P,aim.X*(-1),aim.Z,aim.Y).Nod(.29+.18*jump).Lean(.17+rollKick*.35*jump).Turn(.16);
             elbow=aim.Point(-.156,-.113,-.235);
             grip=.96;thumb=.92;
         }

@@ -252,7 +252,12 @@ namespace OffDuty.Desktop
             frame.Restart();
             if(active) Game.PollGamepad(elapsed.TotalSeconds);
             var page=Game.Page;
-            Game.Advance(elapsed);
+            // Arcade micro hit-stop (32-55ms solo visual freeze on crits, Boss KOs & Microwave blasts).
+            // Never stalls multiplayer lockstep simulation.
+            if(Game.Room==null && Game.Playing && Game.HitStopRemain>0)
+                Game.ConsumeHitStop(elapsed.TotalSeconds);
+            else
+                Game.Advance(elapsed);
             if(page!=Game.Page) Transition();
             if(Game!=null && !Game.Exiting) Draw();
         }

@@ -16,9 +16,13 @@ namespace OffDuty.Desktop
         private const double Degrees = 180 / Math.PI;
         private static readonly float[] Fill = { .56f, .60f, .68f, 1 };
         private static readonly float[] SunColor = { .57f, .48f, .33f, 1 };
+        private static readonly float[] SunSpec = { .46f, .41f, .34f, 1 };
         private static readonly float[] RimColor = { .23f, .23f, .26f, 1 };
+        private static readonly float[] RimSpec = { .18f, .26f, .38f, 1 };
+        private static readonly float[] MatSpec = { .26f, .26f, .29f, 1 };
         private static readonly float[] SunFrom = { -.56f, .79f, .38f, 0 };
         private static readonly float[] RimFrom = { .46f, .24f, -.8f, 0 };
+        private readonly float[] fogRgba = new float[4];
 
         public Canvas3D(OfficeAssets assets)
         {
@@ -32,15 +36,38 @@ namespace OffDuty.Desktop
             GL.glEnable(GL.Sun);
             GL.glEnable(GL.Rim);
             GL.glLightfv(GL.Sun, GL.Diffuse, SunColor);
+            GL.glLightfv(GL.Sun, GL.Specular, SunSpec);
             GL.glLightfv(GL.Rim, GL.Diffuse, RimColor);
+            GL.glLightfv(GL.Rim, GL.Specular, RimSpec);
+            GL.glMaterialfv(GL.FrontAndBack, GL.Specular, MatSpec);
+            GL.glMaterialf(GL.FrontAndBack, GL.Shininess, 26f);
             try { BuildShapes(); }
             catch { Dispose(); throw; }
+        }
+
+        internal void SetFog(int rgb, float start, float end)
+        {
+            fogRgba[0] = (rgb >> 16 & 255) / 255f;
+            fogRgba[1] = (rgb >> 8 & 255) / 255f;
+            fogRgba[2] = (rgb & 255) / 255f;
+            fogRgba[3] = 1f;
+            GL.glEnable(GL.Fog);
+            GL.glFogi(GL.FogMode, (int)GL.Linear);
+            GL.glFogfv(GL.FogColor, fogRgba);
+            GL.glFogf(GL.FogStart, start);
+            GL.glFogf(GL.FogEnd, end);
+        }
+
+        internal void ClearFog()
+        {
+            GL.glDisable(GL.Fog);
         }
 
         public void World(int width, int height, View camera, int sky = 0xffdfb8)
         {
             if (disposed) throw new ObjectDisposedException("Canvas3D");
             if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException("viewport");
+            ClearFog();
             Width = width;
             Height = height;
             Camera = camera;
@@ -89,9 +116,36 @@ namespace OffDuty.Desktop
             GL.glLightfv(GL.Rim, GL.Position, RimFrom);
         }
 
+        // Render an embedded 3D studio preview inside a sub-viewport (e.g. Wardrobe 3D Turntable) without clearing main color.
+        internal void BeginSubViewport(int vx, int vy, int vw, int vh, View camera)
+        {
+            ClearFog();
+            GL.glViewport(vx, vy, Math.Max(1, vw), Math.Max(1, vh));
+            GL.glDepthMask(1);
+            GL.glEnable(GL.DepthTest);
+            GL.glClear(GL.DepthBuffer);
+            GL.glMatrixMode(GL.Projection);
+            GL.glLoadIdentity();
+            double x = View.Near * Math.Tan(camera.Fov * Math.PI / 360);
+            double y = x * Math.Max(1, vh) / Math.Max(1, vw);
+            GL.glFrustum(-x, x, -y, y, View.Near, View.Far);
+            GL.glMatrixMode(GL.ModelView);
+            GL.glLoadIdentity();
+            RotateX(-camera.Pitch);
+            RotateY(camera.Yaw);
+            Move(-camera.Eye.X, -camera.Eye.Y, -camera.Eye.Z);
+            SetLights();
+        }
+
+        internal void EndSubViewport()
+        {
+            GL.glViewport(0, 0, Math.Max(1, Width), Math.Max(1, Height));
+        }
+
         // Camera-relative metres, looking down -Z. Clears only depth so near hands can overlay the world.
         public void Hands(double fov = 0)
         {
+            ClearFog();
             Perspective(fov == 0 ? Camera.Fov : fov, GL.DepthBuffer);
             SetLights();
         }
@@ -99,6 +153,7 @@ namespace OffDuty.Desktop
         // Origin upper left, positive Y down, actual client pixels.
         public void Ui()
         {
+            ClearFog();
             GL.glDisable(GL.DepthTest);
             GL.glMatrixMode(GL.Projection);
             GL.glLoadIdentity();

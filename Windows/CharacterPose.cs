@@ -375,5 +375,41 @@ namespace OffDuty.Desktop
             Shade(ankle.X,OfficeScene.FloorY(new PlanPoint(ankle.X,ankle.Z))+.008,
                 ankle.Z,.229,.244,0x21172a,.76-.45*sit-.62*chair.Weight);
         }
+
+        // Self-contained studio 3D Hero showcase on the Wardrobe Turntable (touches zero active round pose history).
+        internal void DrawWardrobeHero(double spinAngle, int tick, int headgearIndex, bool reduced)
+        {
+            if (disposed || !models.ContainsKey("Q")) return;
+            int prevHeadgear = HeadgearIndex;
+            int prevSlot0 = SlotHeadgears[0];
+            HeadgearIndex = headgearIndex;
+            SlotHeadgears[0] = headgearIndex;
+            CharacterLights();
+            try
+            {
+                contacts = 0;
+                g.Push();
+                g.RotateY(spinAngle);
+                var pos = new V3(-.38, .01, .14);
+                var dummyMotion = new Motion { Seat = -1, Yaw = Math.PI - .24, Wave = 0 };
+                var rig = Joint.At(pos, Math.PI - .24);
+                var pose = Solve(models["Q"][0], rig, tick, 7, dummyMotion, default(CartPose), -.04, reduced);
+                pose.Slot = 0;
+                Body(pose);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Arm(pose, side, default(CartPose));
+                    Leg(pose, side);
+                }
+                g.Pop();
+                DrawContacts();
+            }
+            finally
+            {
+                glPopAttrib();
+                HeadgearIndex = prevHeadgear;
+                SlotHeadgears[0] = prevSlot0;
+            }
+        }
     }
 }

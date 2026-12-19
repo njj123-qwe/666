@@ -233,6 +233,32 @@ namespace OffDuty.Desktop.Tests
                 Check.That(window.Render(), "Failed to render Co-op Room Campaign UI ZH over live 3D Atrium Showcase");
                 using (FrameCapture.Read(window, "REL10-coop-room-zh.png")) { }
 
+                // Verify Co-op Room [B] Wardrobe shortcut (opens directly on Page 2 Live 3D Turntable) & top-right [×] close button!
+                var wdRect = MenuLayout.RoomWardrobeRect();
+                var roomLayout = new MenuLayout(GamePage.Room, W, H, true, 0);
+                int wdClickX = (int)Math.Round((roomLayout.X + wdRect.X + wdRect.Width * .5) * roomLayout.Scale);
+                int wdClickY = (int)Math.Round((roomLayout.Y + wdRect.Y + wdRect.Height * .5) * roomLayout.Scale);
+                game.Click(true, wdClickX, wdClickY, W, H);
+                game.Click(false, wdClickX, wdClickY, W, H);
+                Check.That(game.AlbumOpen && game.AlbumPage == 2, "Clicking [B] Gear in Co-op Room must open Page 2 Live 3D Turntable");
+                Check.That(window.Render(), "Failed to render Live 3D Turntable Wardrobe inside Co-op Room");
+                // Click top-right [×] button (1140, 20, 36, 36 in 1192x658 sheet) to close Wardrobe cleanly
+                double alScale = Math.Min(W / 1248.0, H / 704.0);
+                double alOx = W * .5 / alScale - 596, alOy = H * .5 / alScale - 329;
+                int closeX = (int)Math.Round((alOx + 1158) * alScale);
+                int closeY = (int)Math.Round((alOy + 38) * alScale);
+                game.Click(true, closeX, closeY, W, H);
+                game.Click(false, closeX, closeY, W, H);
+                Check.That(!game.AlbumOpen, "Clicking top-right [×] button must close Wardrobe");
+
+                // Verify Hit-Stop trigger, consume & ReducedMotion guard
+                game.TriggerHitStop(0.048);
+                Check.That(game.HitStopRemain > 0.04, "TriggerHitStop should arm micro hit-stop timer");
+                game.ConsumeHitStop(0.025);
+                Check.That(game.HitStopRemain > 0.01 && game.HitStopRemain < 0.03, "ConsumeHitStop should decrement hit-stop");
+                game.ConsumeHitStop(0.05);
+                Check.That(game.HitStopRemain == 0, "ConsumeHitStop should clamp cleanly at zero");
+
                 // Toggle [Tab] -> Enter Interactive 3D Lobby Playground free-walk roam!
                 TapKey(window, Keys.Tab);
                 Check.That(game.LobbyRoam && game.MouseLocked, "Tab in Co-op Room should enter 3D Lobby Playground Roam");

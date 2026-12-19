@@ -83,7 +83,8 @@ namespace OffDuty.Desktop
         internal static Rectangle JoinPublicRect() { return new Rectangle(340,384,600,48); }
         internal static Rectangle RoomCopyRect() { return new Rectangle(682,175,118,44); }
         internal static Rectangle RoomSteamInviteRect() { return new Rectangle(808,175,146,44); }
-        internal static Rectangle RoomPlaygroundRect() { return new Rectangle(700,88,188,38); }
+        internal static Rectangle RoomWardrobeRect() { return new Rectangle(584,88,114,38); }
+        internal static Rectangle RoomPlaygroundRect() { return new Rectangle(706,88,180,38); }
         internal static Rectangle RoomModeRect() { return new Rectangle(337,254,386,34); }
         internal static Rectangle RoomFfRect() { return new Rectangle(735,254,219,34); }
         internal static Rectangle SettingsFfRect() { return new Rectangle(320,472,312,56); }
@@ -107,6 +108,7 @@ namespace OffDuty.Desktop
             {
                 if(RoomCopyRect().Contains(localX,localY)) return 15;
                 if(RoomSteamInviteRect().Contains(localX,localY)) return 18;
+                if(RoomWardrobeRect().Contains(localX,localY)) return 22;
                 if(RoomPlaygroundRect().Contains(localX,localY)) return 20;
                 if(host && RoomModeRect().Contains(localX,localY)) return 16;
                 if(host && RoomFfRect().Contains(localX,localY)) return 17;

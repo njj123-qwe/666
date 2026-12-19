@@ -220,5 +220,38 @@ namespace OffDuty.Desktop
             }
             g.Pop();
         }
+
+        // Studio turntable pedestal + live painted 3D Property Cart for the [3] 3D Wardrobe Preview!
+        internal void DrawWardrobeStageCart(double spinAngle, int skinIndex)
+        {
+            // Sleek executive rotating turntable dais: dark charcoal deck + slim brushed-gold rim!
+            g.Rod(new V3(0,-.15,0),new V3(0,-.012,0),1.06,0xf5a623);
+            g.Rod(new V3(0,-.12,0),new V3(0,0,0),1.01,0x142c3b);
+            g.Shadow(0,.012,0,.96,.96,0x38bdf8,.22);
+            g.Push();
+            g.RotateY(spinAngle);
+            g.Move(.38,.01,-.08);
+            g.RotateY(.32);
+            g.Scale(.76,.76,.76);
+            g.Shadow(0,.01,0,.64,.96,0x08131d,.72);
+            for (int s=-1; s<=1; s+=2)
+            for (int j=-1; j<=1; j+=2)
+            {
+                g.Push();
+                g.Move(.357*s,.076,.49*j);
+                wheel.Draw();
+                g.Pop();
+            }
+            chassis.Draw();
+            if (skinIndex > 0 && cartSkins != null && skinIndex < cartSkins.Length && cartSkins[skinIndex] != null)
+            {
+                cartSkins[skinIndex].Draw();
+                g.Shadow(0,.016,0,.76,1.08,CareerBook.CartSkins[skinIndex].Glow,.45);
+            }
+            pad.Draw();
+            supports.Draw();
+            upperBar.Draw();
+            g.Pop();
+        }
     }
 }

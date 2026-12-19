@@ -102,7 +102,10 @@ namespace OffDuty.Desktop
         private VoiceCapture mic;
         private readonly GamepadInput gamepad=new GamepadInput();
         private bool pttHeld;
-        private int lastBlastSeenTick, lastSlipSeenTick, lastBossHitSeenTick, lastBurnoutSeenTick;
+        private int lastBlastSeenTick, lastSlipSeenTick, lastBossHitSeenTick, lastBurnoutSeenTick, lastBossOutSeenTick;
+        internal double HitStopRemain { get; private set; }
+        internal void ConsumeHitStop(double seconds) { if (seconds > 0) HitStopRemain = Math.Max(0, HitStopRemain - seconds); }
+        internal void TriggerHitStop(double seconds) { if (!Settings.ReducedMotion && seconds > HitStopRemain) HitStopRemain = seconds; }
         public static string SpeedrunGrade(int ticks)
         {
             if(ticks<=0) return "B";
@@ -257,7 +260,8 @@ namespace OffDuty.Desktop
             FinalBetrayal=default(ExitBetrayal);
             OnboardGrabbed=OnboardHitBoss=OnboardBoughtMod=OnboardBossDown=false;
             RunBlasts=RunSlips=RunBossHits=RunBurnouts=RunGachaSpins=0;
-            lastBlastSeenTick=lastSlipSeenTick=lastBossHitSeenTick=lastBurnoutSeenTick=0;
+            lastBlastSeenTick=lastSlipSeenTick=lastBossHitSeenTick=lastBurnoutSeenTick=lastBossOutSeenTick=0;
+            HitStopRemain=0;
             FloorSince=0;
             prompt="";
             promptTick=0;
@@ -481,8 +485,12 @@ namespace OffDuty.Desktop
                 {
                     var rm=fx.Showdown.Floor(p.Floor);
                     if(rm.Boss.HitAt>0 || (rm.Boss.Maximum>0 && rm.Boss.Health<rm.Boss.Maximum)) OnboardHitBoss=true;
-                    if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; gamepad.TriggerRumble(0.35,0.55,0.09); }
-                    if(rm.Boss.Maximum>0 && !rm.Boss.Alive) OnboardBossDown=true;
+                    if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; gamepad.TriggerRumble(0.35,0.55,0.09); TriggerHitStop(0.032); }
+                    if(rm.Boss.Maximum>0 && !rm.Boss.Alive)
+                    {
+                        OnboardBossDown=true;
+                        if(rm.Boss.OutAt>lastBossOutSeenTick) { lastBossOutSeenTick=rm.Boss.OutAt; gamepad.TriggerRumble(0.85,0.90,0.22); TriggerHitStop(0.055); }
+                    }
                 }
                 if(kit.Slipping(state.Tick) && state.Tick-lastSlipSeenTick>60) { lastSlipSeenTick=state.Tick; ++RunSlips; }
                 if(kit.Downed(state.Tick) && state.Tick-lastBurnoutSeenTick>120) { lastBurnoutSeenTick=state.Tick; ++RunBurnouts; }
@@ -494,6 +502,7 @@ namespace OffDuty.Desktop
                         lastBlastSeenTick=pr.Born;
                         ++RunBlasts;
                         gamepad.TriggerRumble(0.95,0.70,0.28);
+                        if(pr.Floor==p.Floor && p.Position.DistanceTo(pr.Position)<14) TriggerHitStop(0.048);
                     }
                 }
                 if(commands[0].GachaPressed) ++RunGachaSpins;
@@ -707,8 +716,16 @@ namespace OffDuty.Desktop
             }
             if(Page==GamePage.Join && AddressKey(key)) return;
             if(Page==GamePage.Host && HostPasscodeKey(key)) return;
-            if(Page==GamePage.Room && LobbyRoam)
+            if(Page==GamePage.Room && LobbyRoam && !AlbumOpen)
             {
+                if(key==Keys.B && Tower)
+                {
+                    AlbumPage=2;
+                    WardrobeNotice="";
+                    AlbumOpen=true;
+                    input.Clear();
+                    return;
+                }
                 if(key==Keys.Tab || key==Keys.Escape)
                 {
                     if(EmoteWheelOpen) EmoteWheelOpen=false;
@@ -742,7 +759,7 @@ namespace OffDuty.Desktop
             // A press on an idle screen cannot veto a proposal that arrives
             // between this event and the next 20 ms input sample.
             if(key==Keys.Q && Room!=null) {Room.RequestContinue();return;}
-            if(key==Keys.B && Tower && (Page==GamePage.Door || Page==GamePage.Results ||
+            if(key==Keys.B && Tower && (Page==GamePage.Door || Page==GamePage.Room || Page==GamePage.Results ||
                 Page==GamePage.Pause || (Playing && !riding)))
             {
                 if(Client.ToggleOverlays && AlbumOpen) { AlbumOpen=false; return; }
@@ -752,6 +769,7 @@ namespace OffDuty.Desktop
                 if(Playing) input.ClearExceptGrip();
                 MapOpen=false;
                 WardrobeNotice="";
+                if(Page==GamePage.Room) AlbumPage=2;
                 AlbumOpen=true;
                 return;
             }
@@ -1092,6 +1110,7 @@ namespace OffDuty.Desktop
                 else if(lanExtra==19) ToggleChaosFriendlyFire();
                 else if(lanExtra==20) ToggleLobbyRoam();
                 else if(lanExtra==21) CycleVoiceMode();
+                else if(lanExtra==22) { AlbumPage=2; AlbumOpen=true; WardrobeNotice=""; Mixer.Select(false); }
                 return;
             }
             if(next!=from || next<0) return;
@@ -1104,6 +1123,12 @@ namespace OffDuty.Desktop
         {
             int kind, index;
             if(!ShiftHud.AlbumHit(x,y,width,height,AlbumPage,out kind,out index)) return;
+            if(kind==7)
+            {
+                AlbumOpen=false;
+                Mixer.Select(false);
+                return;
+            }
             if(kind==1)
             {
                 AlbumPage=index;

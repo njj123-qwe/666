@@ -26,7 +26,13 @@ namespace OffDuty.Desktop
             if(delivered.DeliveredCount>0 && delivered.Tick>=first)
                 Start(TowerSounds.BadgeBeep,.48,0);
             if(kit.FiredAt>=first) Start(TowerSounds.Tools[(int)kit.Weapon],.71,.12);
-            if(kit.HitAt>=first) Start(TowerSounds.Thwack,.51,0);
+            if(kit.HitAt>=first)
+            {
+                Start(TowerSounds.Thwack,.58,0);
+                // Layer crisp metallic ring when landing a heavy hit on the floor Boss or KO'ing any rival!
+                bool bossHit=room.Boss.HitAt>=first || (room.Boss.OutAt>=first && room.Boss.Maximum>0);
+                if(bossHit) Start(TowerSounds.ComboUnlock,.42,0,false);
+            }
             if(kit.HurtAt>=first)
                 Start(kit.Hurt(fx.Tick)?TowerSounds.Penalty:TowerSounds.BounceStamp,.63,0);
             if(kit.StoryAt>=first && kit.Story>=Bulletin.Placed && kit.Story<=Bulletin.Rush)

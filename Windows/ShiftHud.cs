@@ -313,7 +313,14 @@ namespace OffDuty.Desktop
             double x=Mid,y=H*.5;
             bool marked=hints.HighlightTarget!=null || player.Focus.Hand==HandAction.Seat;
             int accent=player.Focus.Hand==HandAction.Seat?Green:Gold;
-            double radius=marked?11:5.5;
+            double bloom=0;
+            if(!options.ReducedMotion && fx.Showdown!=null && slot>=0 && slot<fx.Showdown.Count)
+            {
+                var k=fx.Showdown.Kit(slot);
+                int age=k.FiredAt>0?state.Tick-k.FiredAt:99;
+                if(age>=0 && age<8) bloom=(1-age/8.0)*(k.Weapon==Weapon.Cannon?9.5:k.Weapon==Weapon.Shredder?6.5:4.2);
+            }
+            double radius=(marked?11:5.5)+bloom;
             if(marked)
             {
                 for(int i=0;i<4;i++)

@@ -115,6 +115,18 @@ namespace OffDuty.Desktop
                 skyClear=OfficeMesh.Mix(skyClear,rooftop?0x5c1824:0xe86452,reduced?.14:.26);
             }
             g.World(width,height,camera,skyClear);
+            // Layered department atmospheric depth haze so every floor reads with rich spatial separation!
+            int fogColor=rooftop?0x0c1836:
+                map.Number==2?0x1f3644:
+                map.Number==1?0x1b2b3b:
+                map.Number==3?0x573f36:
+                map.Number==28?0x2d3a54:
+                map.Number==23?0x3a2444:0x3b4456;
+            if(fx.Showdown!=null && fx.Showdown.EventActive(state.Tick) && fx.Showdown.BigEvent==BigEventKind.Blackout)
+                fogColor=0x060b14;
+            float fogStart=rooftop?22f:(map.Number==2 || map.Number==1)?14f:17f;
+            float fogEnd=rooftop?74f:(map.Number==2 || map.Number==1)?54f:62f;
+            g.SetFog(fogColor,fogStart,fogEnd);
             // Fill depth with the visible office first. All OfficeMesh faces
             // are opaque, so covered city and mirror pixels can be rejected
             // before shading. Leave translucent decals for the final pass.
@@ -131,7 +143,12 @@ namespace OffDuty.Desktop
             DrawExhibit(map,reduced?0:fx.Tick);
             g.Pop();
             GL.glEnable(0x0be2);
-            if(!rooftop) TowerSkyline(map);
+            if(!rooftop)
+            {
+                g.ClearFog();
+                TowerSkyline(map);
+                g.SetFog(fogColor,fogStart,fogEnd);
+            }
             g.TowerFloor(map,room.Tiles,rooftop?.978:.902);
             room.Shading.Draw();
             (rooftop?rooftopGlow:towerGlow).Draw();

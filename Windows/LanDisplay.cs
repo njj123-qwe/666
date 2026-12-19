@@ -125,12 +125,15 @@ namespace OffDuty.Desktop
                 room.CampaignStage > 0
                     ? Loc.T("CO-OP CAMPAIGN  /  STAGE " + room.CampaignStage, "联机战役  /  第 " + room.CampaignStage + " 关")
                     : Loc.T("CO-OP LOBBY  /  4 FLOORS", "四层随机局  /  等候开门");
-            Type(roomTitle, 326, 110, 24, White, 0, limit: 360);
+            Type(roomTitle, 326, 110, 22, White, 0, limit: 250);
             if (flow.Tower)
             {
+                var wdRect = MenuLayout.RoomWardrobeRect();
+                Box(wdRect.X, wdRect.Y, wdRect.Width, wdRect.Height, 0x165b63, 10);
+                Type(Loc.T("[B] Gear", "[B] 换装天赋"), wdRect.X + wdRect.Width * .5, wdRect.Y + 19, 13.5, Gold, limit: wdRect.Width - 10);
                 var pgRect = MenuLayout.RoomPlaygroundRect();
                 Box(pgRect.X, pgRect.Y, pgRect.Width, pgRect.Height, 0xd98a1e, 10);
-                Type(Loc.T("[Tab] 3D Lobby ▶", "[Tab] 3D 游乐场 ▶"), pgRect.X + pgRect.Width * .5, pgRect.Y + 19, 14, Ink, limit: pgRect.Width - 12);
+                Type(Loc.T("[Tab] 3D Lobby ▶", "[Tab] 3D 游乐场 ▶"), pgRect.X + pgRect.Width * .5, pgRect.Y + 19, 13.5, Ink, limit: pgRect.Width - 10);
             }
             Type(room.Count + " / 4", 949, 110, 23, Green, 1);
             Type(Loc.T("Invite", "邀请码"), 326, 197, 16, 0x365856, 0);
@@ -234,19 +237,19 @@ namespace OffDuty.Desktop
             Disk(640, 360, 4.5, Deep, .75);
             Disk(640, 360, 2.5, Gold, .95);
 
-            // Bottom sandbox controls + active weapon/gadget pill
-            Box(150, 650, 980, 48, Deep, 12, .84);
+            // Bottom sandbox controls + active weapon/gadget pill (clean non-truncated layout!)
+            Box(120, 650, 1040, 48, Deep, 12, .86);
             string gear = "";
             if (flow.Lobby != null)
             {
                 int me = Math.Max(0, Math.Min(3, room.Slot));
                 var kit = flow.Lobby.Sim.Effects.Showdown.Kit(me);
-                gear = Loc.T("Weapon: ", "武器：") + Loc.WeaponShort(kit.Weapon) + "  ·  " +
-                    Loc.T("Tool: ", "无限道具：") + (kit.Item == OffDuty.Play.Supply.None ? "..." : Loc.ToolShort(kit.Item)) + "  |  ";
+                string toolName = kit.Item == OffDuty.Play.Supply.None ? Loc.T("Reloading", "充能中") : Loc.ToolShort(kit.Item);
+                gear = Loc.WeaponShort(kit.Weapon) + " · " + toolName + "  |  ";
             }
-            Type(gear + Loc.T("[WASD] Walk · [LMB] Cart · [RMB] Shoot · [1] Weapons · [G] Throw · [V] Voices · [Tab] Lobby UI",
-                "[WASD] 走动 · [左键] 推车 · [右键] 开火 · [1] 切全武器 · [G] 无限微波炉/咖啡 · [V] 语音表情 · [Tab] 返回菜单"),
-                640, 674, 14, Paper, limit: 952);
+            Type(gear + Loc.T("[WASD] Walk · [RMB] Shoot · [1] Guns · [G] Throw · [B] Gear · [V] Voice · [Tab] Menu",
+                "[WASD] 走动 · [右键] 试枪 · [1] 切武器 · [G] 无限道具 · [B] 换装 · [V] 表情 · [Tab] 菜单"),
+                640, 674, 14, Paper, limit: 1012);
             if (flow.EmoteWheelOpen)
             {
                 Box(430, 560, 420, 74, Deep, 12, .92);

@@ -20,6 +20,7 @@ namespace OffDuty.Desktop
         private long popRoundId, introRoundId;
         private int introFloor=-1, introStartTick=-999;
         private BossKind introKind;
+        private int hitTier=1, hitTierTick=-999;
         private readonly int[] popLastHp=new int[5];
 
         private void PushPop(PlanPoint at,double height,int floor,string text,int color,int duration,bool big)
@@ -110,14 +111,40 @@ namespace OffDuty.Desktop
             {
                 ToolCard(k,Right-270,H-Top-60);
             }
-            if(k.HitAt>0 && state.Tick-k.HitAt<10)
+            if(k.HitAt>0 && state.Tick-k.HitAt<12)
+            {
+                int tier=state.Tick-hitTierTick<14?hitTier:1;
+                double age=(state.Tick-k.HitAt)/12.0;
+                double alpha=Math.Min(1.0,(1-age)*1.4);
+                double inner=tier>=3?11:tier==2?10:8;
+                double outer=(tier>=3?28:tier==2?23:17)+age*4;
+                double thick=tier>=3?4.4:tier==2?3.6:2.6;
+                int col=tier>=3?0xff3848:tier==2?Gold:White;
                 for(int n=0;n<4;++n)
                 {
                     At(Mid,H*.5,Math.PI*(.25+n*.5));
-                    Stroke(10,0,19,0,4.5,Deep,.82);
-                    Stroke(10,0,19,0,2.8,Gold);
+                    Stroke(inner,0,outer,0,thick+2.2,Deep,.82*alpha);
+                    Stroke(inner,0,outer,0,thick,col,alpha);
                     Back();
                 }
+                if(tier>=2)
+                    Arc(Mid,H*.5,outer+3,2.2,0,Math.PI*2,col,.55*alpha);
+            }
+            // Radial anime-style edge speed lines during Rush, Overclock or high-speed Cart Turbo!
+            if(!options.ReducedMotion && player.RideTicks==0 &&
+                (k.RushUntil>state.Tick || k.HasMod(ComboMod.Overclock) || (Driving && cart.Velocity.Length>4.4)))
+            {
+                double str=Driving && cart.Velocity.Length>4.4 ? Math.Min(1.0,(cart.Velocity.Length-4.2)/3.5) : .72;
+                int lineCol=k.HasMod(ComboMod.Overclock)?0xff70e0:0x7df9ff;
+                for(int i=0;i<12;++i)
+                {
+                    double a=i*(Math.PI*2/12.0)+((state.Tick/2)%3)*.06;
+                    double cos=Math.Cos(a), sin=Math.Sin(a);
+                    double r0=Math.Min(W,H)*(.42+((i*7+state.Tick)%5)*.02);
+                    double r1=Math.Max(W,H)*.62;
+                    Stroke(Mid+cos*r0,H*.5+sin*r0,Mid+cos*r1,H*.5+sin*r1,2.2,lineCol,.22*str);
+                }
+            }
             if(!busy && nearVending) VendingBar(k,room);
             else if(!busy) Advice(k,room);
         }
@@ -185,8 +212,9 @@ namespace OffDuty.Desktop
             Box(0,0,W,8,stripeCol,0,.78*alpha);
             Box(0,H-8,W,8,stripeCol,0,.78*alpha);
             double slide=!options.ReducedMotion && age<10 ? 32*Math.Pow(1-age/10.0,2) : 0;
-            double bw=Math.Min(W-160,520), bh=56;
-            double bx=Mid-bw*.5-slide, by=H*.185;
+            double bw=Math.Min(W-160,500), bh=52;
+            // Lower-third cinema title bar (NEVER covers the Boss's 3D face or center crosshair!)
+            double bx=Mid-bw*.5-slide, by=H-Top-126;
             Box(bx+4,by+5,bw,bh,0x040b14,12,.55*alpha);
             Glass(bx,by,bw,bh,finale?0x380c15:0x102233,12,.92*alpha,finale?Gold:stripeCol);
             Box(bx,by,7,bh,finale?Gold:stripeCol,3,alpha);
@@ -222,16 +250,19 @@ namespace OffDuty.Desktop
                 local.Career.CampaignClearedMask!=0) return;
             if(local.MapOpen || local.AlbumOpen || local.EmoteWheelOpen ||
                 Warning || nearVending || player.RideTicks>0 || Driving) return;
+            // Hide checklist while Boss entrance splash is playing so opening frame breathes cleanly!
+            if(state.RoundId==introRoundId && player.Floor==introFloor &&
+                state.Tick-introStartTick>=0 && state.Tick-introStartTick<68) return;
             double y=Top+60;
             if(k.Mods!=ComboMod.None) y+=24;
             if(k.StylePoints>0) y+=34;
             bool stampVisible=local.StampIds!=0 && local.StampAt>=local.FloorSince &&
                 state.Tick-local.StampAt>=0 && state.Tick-local.StampAt<134;
             if(stampVisible) y+=54;
-            double x=Left, w=238, h=112;
-            Glass(x,y,w,h,Deep,11,.88,0x38bdf8);
+            double x=Left, w=216, h=96;
+            Glass(x,y,w,h,Deep,10,.82,0x38bdf8);
             Box(x+8,y+2,w-16,2,0x38bdf8,1,.85);
-            Type(Loc.T("DAY 1 CHECKLIST","入职首日逃生指南"),x+12,y+15,12,0x7dd3fc,0,limit:w-24);
+            Type(Loc.T("DAY 1 CHECKLIST","入职首日逃生指南"),x+12,y+13,11.5,0x7dd3fc,0,limit:w-24);
             bool[] done={
                 local.OnboardGrabbed || state.Holders.ContainsKey(slot) || state.Delivered.Count>0,
                 local.OnboardHitBoss || (room.Boss.Maximum>0 && room.Boss.Health<room.Boss.Maximum),
@@ -239,19 +270,19 @@ namespace OffDuty.Desktop
                 local.OnboardBossDown || (room.Boss.Maximum>0 && !room.Boss.Alive)
             };
             string[] items={
-                Loc.T("[LMB] Haul 1 Coworker","[左键] 拖起 1 名摸鱼同事"),
-                Loc.T("[RMB/G] Damage Floor Boss","[右键/G] 攻击本关 Boss"),
-                Loc.T("[3-5] Buy Vending Upgrade","[3-5] 售货机买 1 件改装"),
-                Loc.T("KO Boss → [E] Clock Out","击倒 Boss → 绿梯按 [E] 收工")
+                Loc.T("[LMB] Haul 1 Coworker","[左键] 拖起 1 名同事"),
+                Loc.T("[RMB/G] Hit Floor Boss","[右键/G] 攻击 Boss"),
+                Loc.T("[3-5] Buy Vending Mod","[3-5] 售货机买改装"),
+                Loc.T("KO Boss → [E] Clock Out","放倒 Boss → 绿梯 [E]")
             };
             for(int i=0;i<4;++i)
             {
-                double ry=y+35+i*20;
+                double ry=y+31+i*17.5;
                 bool ok=done[i];
-                Box(x+11,ry-6.5,13,13,ok?Green:0x1b3a4a,3.5);
-                if(ok) Type("✓",x+17.5,ry,10,Ink);
-                else Type((i+1).ToString(),x+17.5,ry,9.5,0x7dd3fc);
-                Type(items[i],x+30,ry,12,ok?Green:Paper,0,bold:ok,limit:w-38);
+                Box(x+10,ry-6,12,12,ok?Green:0x1b3a4a,3);
+                if(ok) Type("✓",x+16,ry,9.5,Ink);
+                else Type((i+1).ToString(),x+16,ry,9,0x7dd3fc);
+                Type(items[i],x+28,ry,11.5,ok?Green:Paper,0,bold:ok,limit:w-34);
             }
         }
 
@@ -314,6 +345,8 @@ namespace OffDuty.Desktop
                                j==1?Loc.T("★ BOSS KO! KEYCARD!","★ BOSS 击倒！门禁解锁！"):Loc.T("KO!","击倒！"))
                             : (weak?Loc.T("WEAK POINT -","破防重创 -")+dmg+"!":dmg>=3?Loc.T("CRIT -","暴击 -")+dmg+"!":"-"+dmg+"!");
                         int popCol=ko?Gold:weak?0x63f5ff:dmg>=3?0xff4d3b:0xffe46b;
+                        hitTier=ko?3:(dmg>=3||weak)?2:1;
+                        hitTierTick=state.Tick;
                         PushPop(a.Position,j==1?2.65:1.95,player.Floor,txt,popCol,ko?65:weak?52:40,ko||dmg>=3);
                     }
                     popLastHp[j]=a.Health;
@@ -872,6 +905,10 @@ namespace OffDuty.Desktop
             if(eventActive || centerFeedback || player.RideTicks>0 || room.BossArchetype==BossKind.Classic) return 0;
             bool downed=!room.Boss.Alive && room.Boss.Maximum>0;
             bool finale=room.BossArchetype==BossKind.CeoMech;
+            // Declutter top-center viewport: show Boss weak-point tip during opening 9s or while Boss is undamaged,
+            // and always show the green Evac objective once the Boss is down!
+            int sinceFloor=local==null?state.Tick:state.Tick-local.FloorSince;
+            if(!downed && sinceFloor>450 && room.Boss.Health<room.Boss.Maximum) return 0;
             string text;
             int bg, accent;
             if(downed)

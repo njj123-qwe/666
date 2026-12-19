@@ -49,6 +49,9 @@ namespace OffDuty.Desktop
             Supplies(world,players,tick,viewer,reduced);
         }
 
+        private static readonly float[] NormalAmbient = { .56f, .60f, .68f, 1f };
+        private static readonly float[] HitFlashAmbient = { 2.55f, 2.35f, 1.90f, 1f };
+
         private void Rival(Manager f,Role job,int tick,bool reduce,bool active,BossKind archetype)
         {
             if(f.Maximum==0 || (!f.Alive && (reduce || tick-f.OutAt>=48))) return;
@@ -68,8 +71,10 @@ namespace OffDuty.Desktop
             bool clap=job==Role.Flatter;
             double strength=reduce?.25:1;
             double outTime=f.Alive?0:(tick-f.OutAt)/48.0;
-            double fade=1-Smooth(outTime);
+            // Stay solid for the comic blast-away tumble & bounce, then shrink smoothly in final 25%
+            double fade=outTime<=0?1:(outTime<.75?1.0:Math.Max(0,1.0-(outTime-.75)/.25));
             double hit=f.HitAt==0?0:Math.Max(0,1-(tick-f.HitAt)/12.0);
+            bool hitFlash=hit>.55 && f.Alive && !reduce;
             double scale=(mech?1.56:director?1.24:boss?1.18:job==Role.Credit?.95:job==Role.Meeting?1.014:job==Role.Flatter?.82:.87)*fade;
             double girth=mech?1.22:director?.96:boss?1.04:job==Role.Blame?1.12:job==Role.Monitor?.99:running?.71:.8;
             double p=tick*(boss?.185:running && active?.447:.214);
@@ -80,23 +85,70 @@ namespace OffDuty.Desktop
             double build=active?1:Smooth(Math.Min(1,t*3.1));
             double step=f.Walking?Math.Sin(p):0;
             double bob=(Math.Abs(step)*.047+Math.Sin(tick*.086)*.012)*strength;
-            double squash=(hit*.119+build*.046)*strength;
-            var rig=Joint.At(at+new V3(0,outTime*.95,0),f.Yaw)
-                .Turn(7.5*outTime).Size(scale*(1+squash*.75),scale*(1-squash),scale*(1+squash*.75));
+            double squash=(hit*.16+build*.046)*strength;
+            // Directional impact recoil jolt + parabolic comic ragdoll launch & bounce on KO!
+            var facing=PlanPoint.Forward(f.Yaw);
+            var sideVec=PlanPoint.Right(f.Yaw);
+            V3 koOffset=new V3(0,0,0);
+            if(!f.Alive)
+            {
+                double dist=outTime*(boss?2.45:3.85);
+                double arc=outTime<.62
+                    ? Math.Sin(outTime/.62*Math.PI)*(boss?1.15:1.55)
+                    : Math.Sin((outTime-.62)/.38*Math.PI)*(boss?.34:.48);
+                koOffset=new V3(-facing.X*dist+sideVec.X*dist*.22, .16+arc, -facing.Y*dist+sideVec.Y*dist*.22);
+            }
+            else if(hit>0)
+            {
+                double recoilDist=hit*hit*(boss?.26:.42)*strength;
+                koOffset=new V3(-facing.X*recoilDist, hit*.06*strength, -facing.Y*recoilDist);
+            }
+            var rig=Joint.At(at+koOffset,f.Yaw);
+            if(!f.Alive)
+                rig=rig.Move(0,.55,0).Nod(outTime*Math.PI*1.65).Lean(outTime*2.35).Move(0,-.55,0).Size(scale,scale,scale);
+            else
+                rig=rig.Size(scale*(1+squash*.80),scale*(1-squash),scale*(1+squash*.80));
             var chest=rig.Move(0,.728+bob-(sleep?.065:0)-(running && warning?.197*build:0),0)
-                .Nod((boss?-.043:.064)+(running?build*.41:0)+(sleep?.264:0)-hit*.25*strength+back*.093)
-                .Lean((step*.038+hit*.105)*strength).Turn(step*.055);
+                .Nod((boss?-.043:.064)+(running?build*.41:0)+(sleep?.264:0)-hit*.42*strength+back*.093)
+                .Lean((step*.038+hit*.18)*strength).Turn(step*.055);
             var torso=chest.Size(girth,1,1);
+            if(hitFlash) GL.glLightModelfv(0x0b53,HitFlashAmbient);
             torso.Place(matrix,model.Jacket);
             torso.Move(0,.519,.24).Nod(.04+.17*Math.Abs(step)+build*.091)
-                .Lean(step*.205+hit*.20).Place(matrix,model.Tie);
+                .Lean(step*.205+hit*.28).Place(matrix,model.Tie);
             var head=chest.Move(0,.878,.035+(sleep?.09:0))
-                .Nod((sleep?.39:boss?.084:-.075)+.045*Math.Sin(p*2)*strength*(f.Walking?1:.2)-hit*.38*strength)
+                .Nod((sleep?.39:boss?.084:-.075)+.045*Math.Sin(p*2)*strength*(f.Walking?1:.2)-hit*.52*strength)
                 .Lean(sleep?.345:(boss?-.066:.086)+Math.Sin(tick*.047)*strength*.035);
-            head= head.Size(boss?1.05:1.04,1.015,1.06);
+            head=head.Size(boss?1.05:1.04,1.015,1.06);
             head.Place(matrix,model.Head);
             if(!mech) head.Place(matrix,sleep?model.Doze:hit>0 || !f.Alive?model.Surprise:model.Frown);
-            Shade(at.X,.012,at.Z,(mech?1.05:boss?.69:.47)*fade,(mech?.78:boss?.49:.34)*fade,mech?0x5c1118:0x481330,.56);
+            if(hitFlash) GL.glLightModelfv(0x0b53,NormalAmbient);
+            // Blazing additive impact burst ring & battle-damaged Chairman Mech smoke/sparks!
+            if(hit>.65 && !reduce)
+            {
+                GL.glBlendFunc(0x0302,1);
+                g.Shadow(at.X+koOffset.X,1.35,at.Z+koOffset.Z,(boss?.95:.62)*hit,(boss?.95:.62)*hit,0xffe484,.65*hit);
+                GL.glBlendFunc(0x0302,0x0303);
+            }
+            if(mech && f.Alive && !reduce)
+            {
+                // Glowing 996 reactor & visor additive bloom + HP<=50% battle-damage smoke & electrical sparks!
+                GL.glBlendFunc(0x0302,1);
+                var core=torso.Point(0,.38,.36);
+                g.Shadow(core.X,core.Y,core.Z,.42,.42,0xff2438,.48+.18*Math.Sin(tick*.28));
+                GL.glBlendFunc(0x0302,0x0303);
+                if(f.Health*2<=f.Maximum)
+                {
+                    for(int d=0;d<3;++d)
+                    {
+                        double phase=((tick+d*11)%30)/30.0;
+                        double sx=at.X+(d-1)*.52+Math.Sin(tick*.19+d)*.16;
+                        double sz=at.Z+Math.Cos(tick*.17+d)*.16;
+                        g.Shadow(sx,1.95+phase*1.35,sz,.18+phase*.22,.18+phase*.22,d==1?0xff9428:0x1e293b,(1-phase)*.58);
+                    }
+                }
+            }
+            Shade(at.X+koOffset.X,.012,at.Z+koOffset.Z,(mech?1.05:boss?.69:.47)*fade,(mech?.78:boss?.49:.34)*fade,mech?0x5c1118:0x481330,.56);
             for(int side=-1;side<=1;side+=2)
             {
                 double kick=step*side, offset=f.Walking?Math.Max(0,Math.Cos(p)*side):0;

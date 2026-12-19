@@ -174,7 +174,7 @@ namespace OffDuty.Desktop
                 Type(Loc.T("9 HQ floors · No overtime lock","九层大厂全开 · 免打卡漫游"),22,14,14,0x114942,bold:false,limit:216);
                 Back();
             }
-            Button(0,flow.PracticeOnly?Loc.T("PRACTICE","单人练习"):Loc.T("PLAY SOLO","一人下班"),"play",true);
+            Button(0,flow.PracticeOnly?Loc.T("PRACTICE","单人练习"):Loc.T("QUICK 4F SHIFT","随机四层速通"),"play",true);
             Button(1,Loc.T("CO-OP","一起玩"),"team");
             Button(2,Loc.T("SETTINGS","设置"),"settings");
             Button(3,Loc.T("QUIT","退出"),"exit");

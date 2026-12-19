@@ -72,6 +72,7 @@ namespace OffDuty.Desktop
                 {
                     hud.Paint(frame.State,frame.Effects,cart,people[slot],slot,settings,game.Hints,false,game,
                         people,riders);
+                    if(game.AlbumOpen && game.AlbumPage==2) DrawWardrobeTurntable(width,height,game);
                     return;
                 }
             }
@@ -109,11 +110,42 @@ namespace OffDuty.Desktop
                 {
                     hud.Paint(sim.Current,sim.Effects,cart,people[0],0,settings,game.Hints,
                         game.Session.Shift.Practice,game,people,riders);
+                    if(game.AlbumOpen && game.AlbumPage==2) DrawWardrobeTurntable(width,height,game);
                     return;
                 }
             }
             menu.Paint(game,layout);
-            if(game.AlbumOpen) hud.Collection(game);
+            if(game.AlbumOpen)
+            {
+                hud.Collection(game);
+                if(game.AlbumPage==2) DrawWardrobeTurntable(width,height,game);
+            }
+        }
+
+        private void DrawWardrobeTurntable(int width,int height,GameFlow game)
+        {
+            if(game==null || game.Career==null) return;
+            double scale=Math.Min(Math.Max(1,width)/1248.0,Math.Max(1,height)/704.0);
+            double ox=width*.5/scale-596, oy=height*.5/scale-329;
+            var stage=ShiftHud.WardrobeStageRect();
+            int vx=(int)Math.Round((ox+stage.X+8)*scale);
+            int vw=(int)Math.Round((stage.Width-16)*scale);
+            int topPx=(int)Math.Round((oy+stage.Y+42)*scale);
+            int vh=(int)Math.Round((stage.Height-110)*scale);
+            int vy=height-(topPx+vh);
+            if(vw<24 || vh<24) return;
+            double spin=game.Settings.ReducedMotion?.36:(.32+game.Seconds*.78);
+            var cam=new View(new V3(0,1.42,3.62),0,-.16,42,0,0);
+            g.BeginSubViewport(vx,vy,vw,vh,cam);
+            try
+            {
+                scene.DrawWardrobeStageCart(spin,game.Career.EquippedCart);
+                cast.DrawWardrobeHero(spin,(int)(game.Seconds*50),game.Career.EquippedHeadgear,game.Settings.ReducedMotion);
+            }
+            finally
+            {
+                g.EndSubViewport();
+            }
         }
 
         // Same art and HUD for a LAN snapshot. This path owns no local round
@@ -130,13 +162,13 @@ namespace OffDuty.Desktop
         private void DrawWorld(int width,int height,Snapshot state,OfficeEffects fx,CartBody cart,
             PlayerBody[] people,PassengerBody[] riders,View view,int slot,bool reducedMotion)
         {
-            view=ApplyCameraJuice(state,fx,people,view,slot,reducedMotion);
+            view=ApplyCameraJuice(state,fx,cart,people,view,slot,reducedMotion);
             var pose=scene.Draw(width,height,state,fx,cart,view,slot,reducedMotion);
             cast.Draw(state,fx,cart,people,riders,pose,slot,reducedMotion);
             if(slot>=0 && slot<people.Length) hud.Ride(people[slot],fx,reducedMotion);
         }
 
-        private static View ApplyCameraJuice(Snapshot state,OfficeEffects fx,PlayerBody[] people,
+        private static View ApplyCameraJuice(Snapshot state,OfficeEffects fx,CartBody cart,PlayerBody[] people,
             View view,int slot,bool reducedMotion)
         {
             if(reducedMotion || fx==null || fx.Showdown==null || state.Tick<=0 ||
@@ -146,7 +178,28 @@ namespace OffDuty.Desktop
             var sd=fx.Showdown;
             int tick=state.Tick;
             var kit=sd.Kit(slot);
-            double roll=0, sx=0, sy=0, sz=0, fovPunch=0;
+            double roll=0, sx=0, sy=0, sz=0, fovPunch=0, pitchKick=0, fovBoost=0;
+            // Weapon-specific crisp camera pitch recoil & micro-roll when firing!
+            if(kit.FiredAt>0 && tick-kit.FiredAt>=0 && tick-kit.FiredAt<7)
+            {
+                double f=1-(tick-kit.FiredAt)/7.0;
+                double recoil=f*f;
+                switch(kit.Weapon)
+                {
+                    case Weapon.Cannon: pitchKick+=.052*recoil; roll+=.022*recoil; fovPunch=Math.Max(fovPunch,3.2*recoil); break;
+                    case Weapon.Pan: pitchKick+=.030*recoil; roll-=.045*recoil; break;
+                    case Weapon.Shredder: pitchKick+=.026*recoil; roll+=(tick%2==0?.018:-.018)*recoil; break;
+                    case Weapon.Stapler: pitchKick+=.014*recoil; break;
+                    default: pitchKick+=.018*recoil; roll-=.012*recoil; break;
+                }
+            }
+            // Dynamic Speed FOV Boost during Rush, Overclock, JetCart turbo & high-speed cart drift!
+            string held;
+            bool driving=state.Holders.TryGetValue(slot,out held) && held==Reach.Handle;
+            if(kit.RushUntil>tick) fovBoost=Math.Max(fovBoost,6.5);
+            if(kit.HasMod(ComboMod.Overclock)) fovBoost=Math.Max(fovBoost,4.0);
+            if(driving && cart.Velocity.Length>4.2)
+                fovBoost=Math.Max(fovBoost,Math.Min(8.5,(cart.Velocity.Length-4.2)*1.9));
             if(kit.Downed(tick))
             {
                 roll+=.26*Math.Sin(tick*.18);
@@ -171,18 +224,18 @@ namespace OffDuty.Desktop
                 if(age<0 || age>=22) continue;
                 double d=me.Position.DistanceTo(pr.Position);
                 if(d>14) continue;
-                double amp=(1-age/22.0)*(1-d/15.0)*.14;
+                double amp=(1-age/22.0)*(1-d/15.0)*.16;
                 if(amp>shake) shake=amp;
-                if(age<4 && d<12) fovPunch=Math.Max(fovPunch,5.2*(1-age/4.0));
+                if(age<5 && d<12) fovPunch=Math.Max(fovPunch,6.2*(1-age/5.0));
             }
             if(me.Floor>=0 && me.Floor<sd.FloorCount)
             {
                 var room=sd.Floor(me.Floor);
-                if(room.Boss.OutAt>0 && tick-room.Boss.OutAt>=0 && tick-room.Boss.OutAt<6)
+                if(room.Boss.OutAt>0 && tick-room.Boss.OutAt>=0 && tick-room.Boss.OutAt<8)
                 {
-                    double f=1-(tick-room.Boss.OutAt)/6.0;
-                    fovPunch=Math.Max(fovPunch,6.0*f);
-                    shake=Math.Max(shake,.12*f);
+                    double f=1-(tick-room.Boss.OutAt)/8.0;
+                    fovPunch=Math.Max(fovPunch,7.0*f);
+                    shake=Math.Max(shake,.15*f);
                 }
                 if(room.Boss.Impact>0 && tick-room.Boss.Impact>=0 && tick-room.Boss.Impact<16 &&
                     room.Boss.Impact-room.Boss.WindUp==Manager.Duration(Strike.Seal))
@@ -190,21 +243,21 @@ namespace OffDuty.Desktop
                     double d=me.Position.DistanceTo(room.Boss.Aim);
                     if(d<12)
                     {
-                        double mult=room.BossArchetype==BossKind.CeoMech?.16:.10;
+                        double mult=room.BossArchetype==BossKind.CeoMech?.18:.11;
                         double amp=(1-(tick-room.Boss.Impact)/16.0)*(1-d/13.0)*mult;
                         if(amp>shake) shake=amp;
                     }
                 }
             }
-            if(kit.HitAt>0 && tick-kit.HitAt>=0 && tick-kit.HitAt<3)
-                fovPunch=Math.Max(fovPunch,2.6*(1-(tick-kit.HitAt)/3.0));
+            if(kit.HitAt>0 && tick-kit.HitAt>=0 && tick-kit.HitAt<4)
+                fovPunch=Math.Max(fovPunch,3.0*(1-(tick-kit.HitAt)/4.0));
             if(sd.DirectorFloor==me.Floor && sd.Director.Impact>0 && tick-sd.Director.Impact>=0 &&
                 tick-sd.Director.Impact<18 && sd.Director.Impact-sd.Director.WindUp==Manager.Duration(Strike.Audit))
             {
                 double d=me.Position.DistanceTo(sd.Director.Aim);
                 if(d<14)
                 {
-                    double amp=(1-(tick-sd.Director.Impact)/18.0)*(1-d/15.0)*.13;
+                    double amp=(1-(tick-sd.Director.Impact)/18.0)*(1-d/15.0)*.14;
                     if(amp>shake) shake=amp;
                 }
             }
@@ -213,10 +266,12 @@ namespace OffDuty.Desktop
                 sx+=Math.Sin(tick*1.9)*shake;
                 sy+=Math.Cos(tick*2.5)*shake*.75;
                 sz+=Math.Sin(tick*2.3+1.1)*shake;
-                roll+=Math.Sin(tick*1.7)*shake*.65;
+                roll+=Math.Sin(tick*1.7)*shake*.72;
             }
-            if(roll==0 && sx==0 && sy==0 && sz==0 && fovPunch==0) return view;
-            return new View(view.Eye+new V3(sx,sy,sz),view.Yaw,view.Pitch,Math.Max(55,view.Fov-fovPunch),view.Floor,view.RideTicks,roll);
+            if(roll==0 && sx==0 && sy==0 && sz==0 && fovPunch==0 && pitchKick==0 && fovBoost==0) return view;
+            double finalFov=Math.Max(55,Math.Min(116,view.Fov-fovPunch+fovBoost));
+            double finalPitch=Math.Max(-1.35,Math.Min(1.35,view.Pitch+pitchKick));
+            return new View(view.Eye+new V3(sx,sy,sz),view.Yaw,finalPitch,finalFov,view.Floor,view.RideTicks,roll);
         }
 
         public void Reset() {cast.Reset();}

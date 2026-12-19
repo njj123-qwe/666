@@ -88,20 +88,18 @@ namespace OffDuty.Desktop
             const int dark=0x192844, alloy=0xb3d4d7, gold=0xffbd2d, white=0xfff7ce;
             if(id==0)
             {
-                // Crisp folded Red-Header KPI Origami Paper Dart (replaces plain white blob!)
-                m.SoftBox(j.Move(0,-.012,.02),0xe2e8f0,.028,.048,.22,.006); // Central fuselage keel
-                for(int s=-1;s<=1;s+=2)
-                {
-                    // Swept left & right folded paper wings
-                    var wing=j.Move(s*.058,.014,.01).Lean(-s*.26).Turn(s*.22);
-                    m.SoftBox(wing,0xf8fafc,.112,.014,.215,.004);
-                    // Bold crimson KPI corporate memo header stripe along wing
-                    m.SoftBox(wing.Move(0,.008,-.045),0xdc2626,.086,.007,.034,.002);
-                    // Subtle printed gray text lines on the dart wing
-                    m.SoftBox(wing.Move(0,.008,.025),0x94a3b8,.072,.006,.016,.002);
-                }
-                // Reinforced gold nose tip
-                m.SoftBox(j.Move(0,.006,-.092),gold,.036,.024,.048,.006);
+                // Authentic faceted Wadded KPI Paper Ball ("废稿纸团") with crimson KPI print & yellow sticky-note fold!
+                m.Oval(j,0xf1f5f9,.072,.068,.072,10);
+                m.SoftBox(j.Move(.024,.022,.020).Turn(.65).Nod(.45),0xffffff,.088,.076,.082,.022);
+                m.SoftBox(j.Move(-.026,.016,-.018).Turn(-.85).Lean(.52),0xe2e8f0,.084,.074,.080,.020);
+                m.SoftBox(j.Move(.012,-.024,.022).Turn(1.15).Nod(-.55),0xf8fafc,.080,.070,.076,.020);
+                // Bold red KPI header stripes & printed memo lines visible from BOTH front & 1st-person camera side!
+                m.SoftBox(j.Move(.028,.026,.044).Turn(.52).Nod(.38),0xdc2626,.066,.020,.024,.005);
+                m.SoftBox(j.Move(-.022,.030,-.046).Turn(-.42).Nod(-.32),0xdc2626,.070,.022,.022,.005);
+                m.SoftBox(j.Move(.018,.006,-.052).Turn(.28).Lean(.22),0x475569,.058,.014,.018,.004);
+                m.SoftBox(j.Move(-.028,.026,.038).Turn(-.48).Lean(.35),0x64748b,.052,.012,.022,.004);
+                // Crumpled bright-yellow sticky-note flap sticking out of top-left crease
+                m.SoftBox(j.Move(-.050,.048,-.018).Turn(-.35).Lean(.62),0xfacc15,.058,.015,.054,.005);
                 return;
             }
             if(id==1)
