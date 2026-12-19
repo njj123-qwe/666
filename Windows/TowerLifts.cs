@@ -272,6 +272,58 @@ namespace OffDuty.Desktop
                         .023,0xff5943,pulse);
                 }
             }
+            if (fx.Showdown!=null && fx.Showdown.SliceMode && floor==0)
+                DrawSliceElevatorDoors(fx.Tower.Map(floor),fx.Showdown.Slice,fx.Tick,reduced);
+        }
+
+        // Animated twin brushed-steel 3D sliding doors + overhead LED status bar on the Green Exit!
+        private void DrawSliceElevatorDoors(FloorMap map,SliceState slice,int tick,bool reduced)
+        {
+            var zone=map.Delivery;
+            double cx=zone.Center.X;
+            double half=zone.Width*.5; // 1.05m per side
+            double frontZ=3.01;
+            double open=Math.Max(0,Math.Min(1,slice.DoorOpen));
+            double leafW=half*(1.0-open*0.92);
+            double doorH=2.48;
+
+            // Twin sliding brushed-emerald metallic leaves
+            if(leafW>0.04)
+            {
+                int leafCol=slice.DoorState==2?0x26444a:slice.DoorState==1?0x295952:0x1f6e59;
+                int seamCol=slice.DoorState==2?0xff4747:slice.DoorState==1?0xffc438:0x5ef5b8;
+                for(int s=-1;s<=1;s+=2)
+                {
+                    double edgeX=cx+s*half;
+                    double leafCx=edgeX-s*(leafW*.5);
+                    g.Box(leafCx,doorH*.5,frontZ,leafW,doorH,.09,leafCol);
+                    // Bright metallic leading edge trim
+                    double innerX=edgeX-s*(leafW-.025);
+                    g.Box(innerX,doorH*.5,frontZ+.048,.045,doorH-.04,.025,seamCol);
+                    // Mid-height glass vision slit + safety bumper stripe
+                    if(leafW>0.26)
+                    {
+                        g.Box(leafCx,1.58,frontZ+.048,leafW*.62,.54,.018,0x0c1e28);
+                        g.Box(leafCx,.84,frontZ+.048,leafW*.86,.10,.018,slice.DoorState==2?0xd93838:0xffcf40);
+                    }
+                }
+            }
+
+            // Overhead glowing diegetic LED status light bar right below the elevator fascia!
+            bool blink=!reduced && ((tick/6)%2==0);
+            int ledCol=slice.DoorState==0?0x34d399:
+                slice.DoorState==1?(blink?0xff4d38:0xffca3a):
+                slice.DoorCalling?(blink?0xfacc15:0xff9e2c):0xef4444;
+            g.Box(cx,2.50,frontZ+.095,zone.Width+.16,.09,.04,ledCol);
+            // Glowing door-threshold light strip on floor apron
+            GroundRect(zone.MinX+.04,frontZ+.02,zone.Width-.08,.11,ledCol,
+                slice.DoorState==1?(blink?.96:.45):.88,.029);
+            // Subtle Call Button glow on the badge reader post when doors are Closed!
+            if(slice.DoorState==2)
+            {
+                double btnX=zone.MaxX+.097;
+                g.Box(btnX,1.35,frontZ+.165,.18,.18,.04,slice.DoorCalling?0x34d399:(blink?0xfacc15:0xff9428));
+            }
         }
     }
 }

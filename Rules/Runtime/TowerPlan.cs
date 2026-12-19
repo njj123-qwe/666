@@ -182,9 +182,27 @@ namespace OffDuty.Rules
                 new TowerPlan(floors, places.ToArray(), 0, false), false, s);
         }
 
-        public TowerPlan(TowerFloor[] floors, TowerPlace[] places) : this(floors, places, 0, false) {}
+        // Single-floor Vertical Slice ("Extraction Slice"): 6 living coworkers on 16F,
+        // Quota 5/6, 240s, patrolling vision-cone Boss, and auto-cycling Green Elevator doors.
+        public static Shift VerticalSlice()
+        {
+            var floors = new[] {
+                new TowerFloor(16, 0, 0, ToyKind.Belt, 0),
+                new TowerFloor(28, 0, 1, ToyKind.Belt, 0),
+                new TowerFloor(8, 0, 1, ToyKind.Fan, 0),
+                new TowerFloor(12, 0, 0, ToyKind.Fan, 1)
+            };
+            var places = new[] {
+                new TowerPlace(0, 0), new TowerPlace(0, 1), new TowerPlace(0, 2),
+                new TowerPlace(0, 3), new TowerPlace(0, 4), new TowerPlace(0, 5)
+            };
+            return new Shift("slice", "ABCDE", "K", 1, Roster.TowerRevision, true, "slice",
+                new TowerPlan(floors, places, 0, false, true), false, 0, true, Quota.Custom(6, 5, 240));
+        }
 
-        private TowerPlan(TowerFloor[] floors, TowerPlace[] places, int firstDesk, bool allowExpanded)
+        public TowerPlan(TowerFloor[] floors, TowerPlace[] places) : this(floors, places, 0, false, false) {}
+
+        private TowerPlan(TowerFloor[] floors, TowerPlace[] places, int firstDesk, bool allowExpanded, bool singleFloor = false)
         {
             int maxFloors = allowExpanded ? TowerFloor.Numbers.Count : 4;
             if (floors == null || floors.Length < 4 || floors.Length > maxFloors || (!allowExpanded && floors.Length != 4))
@@ -199,6 +217,17 @@ namespace OffDuty.Rules
                 if (Floors[i] == null) throw new ArgumentException("Missing floor", "floors");
                 for (int n = 0; n < i; ++n)
                     if (Floors[n].Number == Floors[i].Number) throw new ArgumentException("Repeated floor", "floors");
+            }
+            if (singleFloor)
+            {
+                var used = new bool[7];
+                for (int i = 0; i < Places.Count; ++i)
+                {
+                    if (Places[i].Floor != 0 || used[Places[i].Station])
+                        throw new ArgumentException("Expected distinct floor-0 stations", "places");
+                    used[Places[i].Station] = true;
+                }
+                return;
             }
             for (int i = 0; i < 4; ++i)
                 if (Places[i].Floor != i || (i == 0 ? Places[i].Station != firstDesk : Places[i].Station == 0))

@@ -21,6 +21,19 @@ namespace OffDuty.Play
             rider.Velocity = PlanPoint.Forward(yaw) * speed;
         }
 
+        internal static void LaunchSliceThrow(ref PassengerBody rider, int tick, int slot, double yaw)
+        {
+            rider.SlideTick = tick;
+            rider.SlideSlot = slot;
+            rider.SlideMetres = 0;
+            rider.TossTicks = 22;
+            rider.Yaw = yaw;
+            bool racer = rider.Trait == Trait.Racer;
+            if (racer) rider.TraitAt = tick;
+            double speed = racer ? 14.8 : 12.6;
+            rider.Velocity = PlanPoint.Forward(yaw) * speed;
+        }
+
         internal static void Clear(ref PassengerBody rider)
         {
             rider.RailAt = rider.SlideTick = rider.SlideSlot = rider.TossTicks = 0;

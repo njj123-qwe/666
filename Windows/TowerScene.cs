@@ -154,7 +154,7 @@ namespace OffDuty.Desktop
             (rooftop?rooftopGlow:towerGlow).Draw();
             TowerSigns(map,fx.Tower,floor,state);
             DepartmentSigns(map);
-            DrawPads(map,fx,floor,reduced);
+            if(fx.Showdown==null || !fx.Showdown.SliceMode) DrawPads(map,fx,floor,reduced);
             if(fx.Showdown!=null) DrawAnnex(map,fx,floor,viewer,reduced);
             TowerFeedback(state,fx,floor,reduced);
             DrawHazards(fx,cart,reduced,floor);

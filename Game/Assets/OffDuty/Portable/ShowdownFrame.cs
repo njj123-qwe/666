@@ -285,6 +285,8 @@ namespace OffDuty.Play
         public readonly int HighlightCount;
         public readonly bool ChaosFriendlyFire;
         public readonly int CampaignStage;
+        public readonly SliceState Slice;
+        public bool SliceMode { get { return Slice.Active; } }
         public int Count { get { return crew.Length; } }
         public int FloorCount { get { return rooms.Length; } }
         public bool EventActive(int tick) { return BigEvent != BigEventKind.None && EventUntil > tick; }
@@ -310,7 +312,8 @@ namespace OffDuty.Play
             PaperShot[] shots, int count, bool copy,
             BigEventKind bigEvent, int eventAt, int eventUntil,
             int directorFloor, Manager director, HighlightKind highlight, int highlightCount,
-            ChaosProp[] props, int propCount, bool chaosFriendlyFire, int campaignStage = 0)
+            ChaosProp[] props, int propCount, bool chaosFriendlyFire, int campaignStage = 0,
+            SliceState slice = default(SliceState))
         {
             ShotCount = count;
             PropCount = propCount;
@@ -323,6 +326,7 @@ namespace OffDuty.Play
             HighlightCount = highlightCount;
             ChaosFriendlyFire = chaosFriendlyFire;
             CampaignStage = campaignStage;
+            Slice = slice;
             if (copy)
             {
                 this.crew = (StaffKit[])crew.Clone();

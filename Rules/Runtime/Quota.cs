@@ -29,5 +29,13 @@ namespace OffDuty.Rules
                 throw new ArgumentOutOfRangeException("players");
             return ByPlayerCount[players - 1];
         }
+
+        internal static Quota Custom(int total, int need, int seconds)
+        {
+            if (total < 1 || total > 7) throw new ArgumentOutOfRangeException("total");
+            if (need < 1 || need > total) throw new ArgumentOutOfRangeException("need");
+            if (seconds < 10) throw new ArgumentOutOfRangeException("seconds");
+            return new Quota(total, need, seconds);
+        }
     }
 }

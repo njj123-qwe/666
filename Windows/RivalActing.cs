@@ -49,7 +49,7 @@ namespace OffDuty.Desktop
             for(int i=0;i<5;++i)
             {
                 if(!valid[i] || actors[i].Maximum==0) { rivalHasPos[i]=false; continue; }
-                if(rivalHasPos[i] && rivalCurPos[i].DistanceTo(actors[i].Position)<=2.2)
+                if(tick==rivalSnapTick+1 && rivalHasPos[i] && rivalCurPos[i].DistanceTo(actors[i].Position)<=2.2)
                 {
                     rivalPrevPos[i]=rivalCurPos[i];
                     rivalPrevYaw[i]=rivalCurYaw[i];

@@ -53,7 +53,7 @@ namespace OffDuty.Play
 
         internal static Interaction Resolve(PlayerBody p, int slot, Snapshot state, CartBody cart,
             PassengerBody[] riders, bool tap, int reserved = 0, bool[] active = null, int stepOffset = 0,
-            FloorMap map = null, int incidentFloor = 0)
+            FloorMap map = null, int incidentFloor = 0, bool sliceMode = false)
         {
             if (p.RideTicks > 0) return default(Interaction);
             if (map == null) map = OfficeLayout.Classic;
@@ -63,7 +63,7 @@ namespace OffDuty.Play
             bool localCart = cart.Floor == p.Floor && !cart.Riding;
             var focus = new Interaction {
                 Seat = -1, Prompt = "",
-                AtLift = LiftRide.AtGate(p, map, held == Handle, cart),
+                AtLift = !sliceMode && LiftRide.AtGate(p, map, held == Handle, cart),
                 AtPanel = Near(p.Position, OfficeSimulation.Panel, map),
                 CanRecover = localCart && cart.RecoveryCooldown == 0 && (driver < 0 || driver == slot) &&
                     (Near(p.Position, cart.Handle, map) || Near(p.Position, cart.Position, map))

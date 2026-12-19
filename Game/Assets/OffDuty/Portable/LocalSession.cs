@@ -74,6 +74,12 @@ namespace OffDuty.Play
                 Begin(TowerPlan.FreeExplore(), checked(lastRound + 1));
         }
 
+        public void StartSlice()
+        {
+            if (deck.IsTower && Stage == SessionStage.Door)
+                Begin(TowerPlan.VerticalSlice(), checked(lastRound + 1));
+        }
+
         public void StartCampaign(int stage, int players = 1, CampaignLoadout[] carry = null)
         {
             if (deck.IsTower && Stage == SessionStage.Door)

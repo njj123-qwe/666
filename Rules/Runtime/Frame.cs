@@ -108,6 +108,8 @@ namespace OffDuty.Rules
         public int[] PlayerFloors;
         public int CartFloor;
         public bool CartRiding;
+        // When true (e.g. Vertical Slice auto-cycling elevator doors shut), stamping is paused.
+        public bool ExitClosed;
 
         public Frame(long roundId, int tick)
         {

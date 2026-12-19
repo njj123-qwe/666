@@ -142,6 +142,19 @@ namespace OffDuty.Desktop
             }
             if(flow.Tower && !flow.PracticeOnly)
             {
+                // Highlighted Vertical Slice ("Extraction Slice") card at top of right elevator stack
+                At(836,146,-.042);
+                Box(-155,-30,314,64,Deep,12,.45);
+                Box(-158,-34,314,64,0x0b3b34,12);
+                Box(-153,-29,304,54,flow.OnSliceCard?0x7df5d0:0x2fd4a8,9);
+                Box(46,-45,108,20,0x0b2a24,7);
+                Box(48,-43,104,16,Gold,6);
+                Type(Loc.T("★ NEW SLICE","★ 全新样本关"),100,-35,11,Ink,limit:98);
+                Key("J",-118,-2,36,32,Ink,Gold);
+                Type(Loc.T("EXTRACTION SLICE","摸鱼捞人 · 样本关"),22,-10,19,0x072621,limit:210);
+                Type(Loc.T("1 Floor · 6 Coworkers · Patrol Boss · Doors","单层 6 人 · 巡逻老板 · 物理扔人 · 关门"),22,12,12.5,0x0b3a32,bold:false,limit:216);
+                Back();
+
                 At(836,370,-.042);
                 Box(-155,-34,314,76,Deep,12,.42);
                 Box(-158,-38,314,76,Ink,12);
@@ -508,7 +521,15 @@ namespace OffDuty.Desktop
                     !r.Passed?Loc.T("Quota missed · Unranked","本局未达标，不计纪录")
                     :guest?Loc.T("Ready up with Host for another shift","可和房主一起再开一局")
                     :Loc.T("Shift replay ticket saved","已保存本局复测单");
-                if(flow.Rehearsal)
+                if(flow.InSlice)
+                {
+                    record=Loc.T("Extraction Slice · 1 Floor · "+r.Delivered+"/"+r.Need+" Escaped",
+                        "摸鱼捞人样本关 · 单层 · 成功送出 "+r.Delivered+"/"+r.Need+" 人");
+                    note=r.Passed
+                        ?Loc.T("Clean escape! Play Again to retry the single-floor slice","顺利溜号下班！点“再来一班”立刻重开样本关")
+                        :Loc.T("Watch the Boss vision cone & elevator doors — toss paper [RMB] to distract!","注意老板视锥与绿梯开关门节奏，空手右键丢纸团可引开老板！");
+                }
+                else if(flow.Rehearsal)
                 {
                     record=Loc.T("Live Studio Practice · Unranked","直播间练习 · 不计成绩和收藏");
                     note=Loc.T("Play Again enters a random 4-floor shift (Press [V] on menu to replay tutorial)","再来一局进入随机四层，回门外按 V 可重练");

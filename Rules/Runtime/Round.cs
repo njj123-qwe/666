@@ -64,7 +64,7 @@ namespace OffDuty.Rules
             if (shift == null) throw new ArgumentNullException("shift");
             this.roundId = roundId;
             this.shift = shift;
-            clock = new RoundClock(shift.Players, shift.Explore);
+            clock = new RoundClock(shift.Players, shift.Explore, shift.CustomQuota);
             risk = new CartRisk(shift.Gear);
             ids = shift.Ids;
             events = new RoundEvents(shift, ids);
@@ -94,7 +94,7 @@ namespace OffDuty.Rules
             ApplyInputs(frame);
 
             // A stamp wins ties with the phone, slip, timeout and voluntary finish.
-            Deliver();
+            Deliver(frame.ExitClosed);
             if (score.AllHome) points += 100;
             events.Resolve(clock.Tick, exit, stamped, ownership, inputs, score.AllHome);
             // A live phone can reclaim a passenger on precisely the release tick.
@@ -191,13 +191,13 @@ namespace OffDuty.Rules
             return index >= 0 && exit.Locked(index) && !events.Returns.ContainsKey(target);
         }
 
-        private void Deliver()
+        private void Deliver(bool exitClosed)
         {
             List<string> now = null;
             int seated = 0;
             for (int i = 0; i < ids.Length; ++i)
             {
-                if (!exit.Advance(i, events.Returns.ContainsKey(ids[i])) || !score.Stamp(ids[i])) continue;
+                if (!exit.Advance(i, exitClosed || events.Returns.ContainsKey(ids[i])) || !score.Stamp(ids[i])) continue;
                 if (ownership.Occupant(0) == ids[i] || ownership.Occupant(1) == ids[i]) ++seated;
                 ownership.Detach(ids[i]);
                 if (now == null) now = new List<string>();

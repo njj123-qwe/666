@@ -70,6 +70,7 @@ namespace OffDuty.Play
         // a seat or a stamp always wins over a summon. No extra stamp sensor.
         internal bool Guide(int i, ref PassengerBody rider)
         {
+            if (slice != null) return slice.GuideCoworker(i, ref rider, state);
             if (TrackPassenger(i, ref rider)) return true;
             if (wingCalls[i] <= now) return FollowDetour(i, ref rider);
             rider.Detour = Detour.None;

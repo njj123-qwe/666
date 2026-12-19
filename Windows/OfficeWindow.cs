@@ -386,7 +386,7 @@ namespace OffDuty.Desktop
                 case Keys.W:case Keys.A:case Keys.S:case Keys.D:
                 case Keys.E:case Keys.R:case Keys.Q:case Keys.Space:case Keys.F9:case Keys.F:
                 case Keys.G:case Keys.D1:case Keys.D2:case Keys.D3:case Keys.D4:case Keys.D5:case Keys.D6:case Keys.D7:
-                case Keys.B:case Keys.V:case Keys.X:case Keys.L:case Keys.C:case Keys.K:case Keys.I:case Keys.T:case Keys.Z:case Keys.M:
+                case Keys.B:case Keys.V:case Keys.X:case Keys.L:case Keys.C:case Keys.J:case Keys.K:case Keys.I:case Keys.T:case Keys.Z:case Keys.M:
                 case Keys.ShiftKey:case Keys.LShiftKey:case Keys.RShiftKey:
                 case Keys.Home:case Keys.End:case Keys.Tab:case Keys.Enter:case Keys.Escape:
                 case Keys.Up:case Keys.Down:case Keys.Left:case Keys.Right:break;

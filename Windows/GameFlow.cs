@@ -33,8 +33,9 @@ namespace OffDuty.Desktop
         public bool RetryGrip {get;private set;}
         public bool MapOpen {get;private set;}
         public bool EmoteWheelOpen {get;private set;}
-        public bool Rehearsal {get{return Tower && Session.Shift!=null && Session.Shift.Practice && !Session.Shift.Explore && !Session.Shift.IsCampaign;}}
+        public bool Rehearsal {get{return Tower && Session.Shift!=null && Session.Shift.Practice && !Session.Shift.Explore && !Session.Shift.IsCampaign && !Session.Shift.Slice;}}
         public bool FreeExplore {get{return Tower && Session.Shift!=null && Session.Shift.Explore;}}
+        public bool InSlice {get{return Tower && Session.Shift!=null && Session.Shift.Slice;}}
         public CareerBook Career {get{return profile.Career;}}
         public int EarnedCoins {get;private set;}
         public HighlightKind RoundHighlight {get;private set;}
@@ -63,6 +64,7 @@ namespace OffDuty.Desktop
         internal bool OnLesson {get;private set;}
         internal bool OnExploreCard {get;private set;}
         internal bool OnCampaignCard {get;private set;}
+        internal bool OnSliceCard {get;private set;}
         public bool InCampaign {get{return Tower && Session.Shift!=null && Session.Shift.IsCampaign;}}
         internal CampaignLoadout[] CampaignCarry {get;private set;}
         internal int PendingCampaignStage {get;private set;}
@@ -203,7 +205,7 @@ namespace OffDuty.Desktop
             MapOpen=AlbumOpen=EmoteWheelOpen=LobbyRoam=false;
             hostPasscodeFocused=false;
             WardrobeNotice="";
-            OnLesson=OnExploreCard=OnCampaignCard=false;
+            OnLesson=OnExploreCard=OnCampaignCard=OnSliceCard=false;
             Page=page;
             if(page!=GamePage.Room) lobby=null;
             else if(Tower && Room!=null)
@@ -376,7 +378,7 @@ namespace OffDuty.Desktop
         private void SaveResult(Snapshot state)
         {
             var shift=Session.Shift;
-            if(Rehearsal) {Best=null;return;}
+            if(Rehearsal || InSlice) {Best=null;return;}
             if(FreeExplore)
             {
                 profile.Career.RecordRun(0,0,0,0,runVisitedMask,runModsMask);
@@ -490,7 +492,14 @@ namespace OffDuty.Desktop
                     var rm=fx.Showdown.Floor(p.Floor);
                     if(rm.Boss.HitAt>0 || (rm.Boss.Maximum>0 && rm.Boss.Health<rm.Boss.Maximum)) OnboardHitBoss=true;
                     // Never micro-freeze on ordinary rapid hits (feels like stutter); reserve hit-stop for huge KOs & blasts!
-                    if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; gamepad.TriggerRumble(0.32,0.48,0.08); }
+                    if(fx.Showdown.SliceMode && fx.Showdown.Slice.BossStunAt>lastBossHitSeenTick)
+                    {
+                        lastBossHitSeenTick=fx.Showdown.Slice.BossStunAt;
+                        ++RunBossHits;
+                        gamepad.TriggerRumble(0.75,0.65,0.18);
+                        TriggerHitStop(0.038);
+                    }
+                    else if(rm.Boss.HitAt>lastBossHitSeenTick) { lastBossHitSeenTick=rm.Boss.HitAt; ++RunBossHits; gamepad.TriggerRumble(0.32,0.48,0.08); }
                     if(rm.Boss.Maximum>0 && !rm.Boss.Alive)
                     {
                         OnboardBossDown=true;
@@ -526,7 +535,7 @@ namespace OffDuty.Desktop
                     directorWasAlive=false;
                 }
             }
-            if(fx.Showdown!=null && !Rehearsal)
+            if(fx.Showdown!=null && !Rehearsal && !InSlice)
             {
                 // Trusted-LAN assumption: in multiplayer, a guest's permanent album
                 // is updated from host-authoritative showdown state. Mask against
@@ -818,6 +827,13 @@ namespace OffDuty.Desktop
                 Present(null);
                 return;
             }
+            if(key==Keys.J && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
+            {
+                Session.StartSlice();
+                Begin(Session.Simulation.Current.RoundId);
+                Present(null);
+                return;
+            }
             if(key==Keys.K && Tower && Page==GamePage.Door && Room==null && !PracticeOnly)
             {
                 int stage=NextCampaignStage;
@@ -946,6 +962,18 @@ namespace OffDuty.Desktop
                     break;
                 case GamePage.Results:
                     if(Room!=null && Selection==0) NextRoom();
+                    else if(Room==null && Selection==0 && InSlice)
+                    {
+                        Mixer.Stop();
+                        Subtitles.Clear();
+                        Hints.Clear();
+                        Best=null;
+                        SaveFailed=false;
+                        Session.ReturnToLobby();
+                        Session.StartSlice();
+                        Begin(Session.Simulation.Current.RoundId);
+                        Present(null);
+                    }
                     else if(Room==null && Selection==0 && PendingCampaignStage>0)
                     {
                         int nextStage=PendingCampaignStage;
@@ -1050,6 +1078,7 @@ namespace OffDuty.Desktop
             OnLesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
             OnExploreCard=Tower && Room==null && !PracticeOnly && layout.OnExplore(x,y);
             OnCampaignCard=Tower && Room==null && !PracticeOnly && layout.OnCampaign(x,y);
+            OnSliceCard=Tower && Room==null && !PracticeOnly && layout.OnSlice(x,y);
             if(dragging) {Drag(layout.LocalX(x));return;}
             int next=layout.Hit(x,y);
             if(next>=0 && pressed<0) Select(next);
@@ -1074,11 +1103,12 @@ namespace OffDuty.Desktop
             bool lesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
             bool explore=Tower && Room==null && !PracticeOnly && layout.OnExplore(x,y);
             bool campaign=Tower && Room==null && !PracticeOnly && layout.OnCampaign(x,y);
+            bool slice=Tower && Room==null && !PracticeOnly && layout.OnSlice(x,y);
             bool langBtn=layout.OnLanguage(x,y);
             bool colBtn=Tower && layout.OnCollection(x,y);
             int tab=Page==GamePage.Settings?layout.SettingsTabAt(x,y):-1;
             int lanExtra=layout.LanExtraAt(x,y);
-            int next=lesson?-2:explore?-6:campaign?-9:langBtn?-7:colBtn?-8:tab>=0?-3-tab:lanExtra>=0?-lanExtra:layout.Hit(x,y);
+            int next=lesson?-2:explore?-6:campaign?-9:slice?-23:langBtn?-7:colBtn?-8:tab>=0?-3-tab:lanExtra>=0?-lanExtra:layout.Hit(x,y);
             if(held)
             {
                 if(!down.Add(Keys.LButton)) return;
@@ -1098,6 +1128,7 @@ namespace OffDuty.Desktop
             if(lesson && from==next) {Key(Keys.V,true); Key(Keys.V,false); return;}
             if(explore && from==next) {Key(Keys.X,true); Key(Keys.X,false); return;}
             if(campaign && from==next) {Key(Keys.K,true); Key(Keys.K,false); return;}
+            if(slice && from==next) {Key(Keys.J,true); Key(Keys.J,false); return;}
             if(langBtn && from==next) {ToggleLanguage(); return;}
             if(colBtn && from==next) {AlbumOpen=true; WardrobeNotice=""; Mixer.Select(false); return;}
             if(tab>=0 && from==next) {SwitchSettingsTab(tab); return;}

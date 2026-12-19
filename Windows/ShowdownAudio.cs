@@ -14,6 +14,11 @@ namespace OffDuty.Desktop
             var view=fx.Showdown;
             var kit=view.Kit(slot);
             var room=view.Floor(ear.Floor);
+            if(view.SliceMode)
+            {
+                SliceAudio(fx,view.Slice,first);
+                return;
+            }
             bool paChime;
             if(CorporateChat.FiredInWindow(state,fx,ear.Floor,first,out paChime))
             {
@@ -172,6 +177,49 @@ namespace OffDuty.Desktop
                 heard|=1<<shot.Owner;
                 double d2=Direction(shot.Position,out pan);
                 Start(TowerSounds.Tools[(int)shot.Weapon],.35*d2,pan);
+            }
+        }
+
+        private void SliceAudio(OfficeEffects fx,SliceState slice,int first)
+        {
+            double pan;
+            var delivered=fx.Latest(Cue.Delivered,ear.Floor);
+            if(delivered.DeliveredCount>0 && delivered.Tick>=first)
+                Start(TowerSounds.BadgeBeep,.56,0,true);
+            if(slice.DecoyAt>=first)
+            {
+                Start(TowerSounds.Tools[0],.68,.10);
+                double d=Direction(slice.DecoyPos,out pan);
+                Start(TowerSounds.Thwack,.38*d,pan);
+            }
+            if(slice.BossStunAt>=first)
+            {
+                Start(TowerSounds.Thwack,.78,0,true);
+                Start(TowerSounds.ComboUnlock,.66,0,true);
+            }
+            if(slice.MeetingAt>=first)
+            {
+                Start(TowerSounds.Penalty,.74,0,true);
+                StartVoice(TowerSounds.VoiceHelpZh,TowerSounds.VoiceHelpEn,.76,0,true,true);
+            }
+            if(slice.BossStateAt>=first)
+            {
+                if(slice.BossState==2)
+                {
+                    Start(TowerSounds.Focus,.74,0,true);
+                    StartVoice(TowerSounds.VoiceBossZh,TowerSounds.VoiceBossEn,.72,0,true,false);
+                }
+                else if(slice.BossState==1)
+                {
+                    Start(TowerSounds.ImPing,.46,.15,false);
+                }
+            }
+            if(slice.DoorChangedAt>=first)
+            {
+                double d=Math.Max(.35,Direction(OfficeSimulation.Panel,out pan));
+                if(slice.DoorState==1) Start(TowerSounds.MicrowaveBeep,.68*d,pan,true);
+                else if(slice.DoorState==2) Start(TowerSounds.Drawer,.72*d,pan,true);
+                else Start(TowerSounds.BadgeBeep,.64*d,pan,true);
             }
         }
 

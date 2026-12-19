@@ -63,7 +63,7 @@ namespace OffDuty.Play
             if (owner >= 0 || seat >= 0 || rider.OnChair || state.Returns.ContainsKey(rider.Id))
                 ejection[index] = new PlanPoint();
             bool external = false;
-            var toy = toys == null ? null : toys[index];
+            var toy = toys == null || (showdown != null && showdown.IsSlice) ? null : toys[index];
             if (toy != null)
             {
                 bool carried = seat >= 0 || owner >= 0 || state.Returns.ContainsKey(rider.Id) ||
@@ -126,8 +126,9 @@ namespace OffDuty.Play
                 else if (owner >= 0)
                 {
                     var player = people[owner];
-                    external = Follow(ref rider, player, map);
-                    blocked[owner] = rider.Position.DistanceTo(player.Position) > 2.45 ||
+                    bool sliceMode = showdown != null && showdown.IsSlice;
+                    external = Follow(ref rider, player, map, sliceMode, state.Tick + 1);
+                    blocked[owner] = blocked[owner] || rider.Position.DistanceTo(player.Position) > 2.45 ||
                         !map.Visible(player.Position, rider.Position);
                 }
                 else if (state.Returns.TryGetValue(rider.Id, out returning) && returning.Walking)
@@ -145,15 +146,42 @@ namespace OffDuty.Play
                 }
                 rider.Velocity = (rider.Position - start) * Round.TicksPerSecond;
             }
+            if (showdown != null && showdown.IsSlice)
+                showdown.SliceEnforceRiderDoor(ref rider);
             if (!map.Delivery.Contains(rider.Position)) safe[index] = rider.Position;
             return rider.Sample(external);
         }
 
-        private static bool Follow(ref PassengerBody rider, PlayerBody player, FloorMap map)
+        private static bool Follow(ref PassengerBody rider, PlayerBody player, FloorMap map,
+            bool sliceMode = false, int tick = 0)
         {
-            var target = player.Position + PlanPoint.Forward(player.Yaw) * 1.4;
-            var acceleration = (target - rider.Position) * 185 - rider.Velocity * 24 + player.Velocity * 12;
-            var velocity = GroundMotion.Limit(rider.Velocity + acceleration * GroundMotion.Step, 6);
+            PlanPoint target;
+            double kAccel = 185, kDamp = 24, maxSpeed = 6;
+            if (sliceMode)
+            {
+                // Side-shoulder carry keeps center crosshair & vision cone 100% clear!
+                var fwd = PlanPoint.Forward(player.Yaw);
+                var right = PlanPoint.Right(player.Yaw);
+                double wiggle = rider.Trait == Trait.Workaholic ? Math.Sin(tick * 0.28) * 0.14 : 0;
+                var preferred = player.Position + fwd * 1.18 + right * (0.62 + wiggle);
+                if (map.CanPass(player.Position, preferred, OfficeLayout.PassengerRadius))
+                    target = preferred;
+                else
+                {
+                    var leftSide = player.Position + fwd * 1.18 - right * 0.62;
+                    target = map.CanPass(player.Position, leftSide, OfficeLayout.PassengerRadius)
+                        ? leftSide : player.Position + fwd * 1.05;
+                }
+                kAccel = 215;
+                kDamp = 26;
+                maxSpeed = 7.0;
+            }
+            else
+            {
+                target = player.Position + PlanPoint.Forward(player.Yaw) * 1.4;
+            }
+            var acceleration = (target - rider.Position) * kAccel - rider.Velocity * kDamp + player.Velocity * 12;
+            var velocity = GroundMotion.Limit(rider.Velocity + acceleration * GroundMotion.Step, maxSpeed);
             var proposed = velocity * GroundMotion.Step;
             var next = GroundMotion.Slide(rider.Position, proposed, OfficeLayout.PassengerRadius, map);
             bool deflected = next.DistanceTo(rider.Position + proposed) > 1e-8;

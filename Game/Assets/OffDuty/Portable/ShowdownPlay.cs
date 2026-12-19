@@ -27,6 +27,11 @@ namespace OffDuty.Play
         private readonly PassengerBody[] riders;
         private readonly bool[] active, riding;
         private readonly bool isExplore, isRehearsal;
+        private readonly SliceRules slice;
+        internal bool IsSlice { get { return slice != null; } }
+        internal bool SliceExitClosed { get { return slice != null && slice.ExitClosed; } }
+        internal bool SliceMeetingLocked(string id) { return slice != null && slice.IsMeetingLocked(id); }
+        internal void SliceEnforceRiderDoor(ref PassengerBody rider) { if (slice != null) slice.EnforceDoorBarrierOnRider(ref rider); }
         private int now, count, extraVisitedMask;
         private Snapshot state;
         private int guns, apparel, items;
@@ -38,7 +43,7 @@ namespace OffDuty.Play
         private int highlightCount = 0;
 
         internal ShowdownPlay(TowerLayout layout, PlayerBody[] people, PassengerBody[] riders,
-            bool[] active, bool[] riding, bool explore = false, bool rehearsal = false, int campaignStage = 0)
+            bool[] active, bool[] riding, bool explore = false, bool rehearsal = false, int campaignStage = 0, bool sliceMode = false)
         {
             this.layout = layout;
             this.people = people;
@@ -98,7 +103,24 @@ namespace OffDuty.Play
             tapeBossTier = new int[fc];
             way = new Pursuit[fc * 2 + riders.Length];
             for (int i = 0; i < way.Length; ++i) way[i] = new Pursuit();
-            Open(0);
+            if (sliceMode)
+            {
+                slice = new SliceRules(layout, people, riders);
+                rooms[0] = new DepartmentState
+                {
+                    Number = layout.For(0).Number,
+                    Boss = SliceRules.CreateBoss(),
+                    BossArchetype = BossKind.Classic,
+                    WeaponMask = 0xF,
+                    ItemMask = 0xF,
+                    LockerMask = 0xF,
+                    SpareMask = 0xF
+                };
+            }
+            else
+            {
+                Open(0);
+            }
         }
 
         internal int ConsumeVisited()
@@ -160,7 +182,8 @@ namespace OffDuty.Play
         {
             return new ShowdownFrame(kits, rooms, strips, shots, count, true,
                 bigEvent, eventAt, eventUntil, directorFloor, director, highlight, highlightCount,
-                props, propCount, ChaosFriendlyFire, campaignStage);
+                props, propCount, ChaosFriendlyFire, campaignStage,
+                slice == null ? default(SliceState) : slice.Snapshot);
         }
 
         internal void NoteAirToss(int slot)
@@ -327,6 +350,7 @@ namespace OffDuty.Play
 
         internal void Complete(Snapshot next, List<ChairAction> chairs)
         {
+            if (slice != null) return;
             FinishJokes(next);
             RewardDeliveries(next, chairs);
             if (chairs != null)
@@ -351,10 +375,42 @@ namespace OffDuty.Play
                 for (int i = 0; i < kits.Length; ++i) if (active[i]) Gain(i, StampBook.Sweep);
         }
 
-        internal void Step(Snapshot before, PlayerIntent[] commands, int mask, CartBody cart)
+        private void SpawnSlicePaper(int owner, PlanPoint from, double yaw)
+        {
+            if (count >= shots.Length) return;
+            shots[count++] = new PaperShot { Floor = 0, Owner = owner, Born = now, Weapon = Weapon.Paper, Position = from, Yaw = yaw };
+        }
+
+        private void StepSlicePaperShots()
+        {
+            var map = layout.For(0);
+            var target = slice.Snapshot.DecoyPos;
+            for (int i = count - 1; i >= 0; --i)
+            {
+                var p = shots[i];
+                var step = PlanPoint.Forward(p.Yaw) * (p.Speed * GroundMotion.Step);
+                var to = p.Position + step;
+                bool arrived = to.DistanceTo(target) <= 0.55 || !map.Visible(p.Position, to) || now - p.Born >= 22;
+                if (arrived)
+                {
+                    shots[i] = shots[--count];
+                    continue;
+                }
+                p.Position = to;
+                shots[i] = p;
+            }
+        }
+
+        internal void Step(Snapshot before, PlayerIntent[] commands, int mask, CartBody cart, bool[] blocked = null)
         {
             state = before;
             now = before.Tick + 1;
+            if (slice != null)
+            {
+                slice.Step(before, commands, blocked, cart, ref rooms[0], ref kits[0], SpawnSlicePaper);
+                StepSlicePaperShots();
+                return;
+            }
             for (int i = 0; i < riders.Length; ++i)
             {
                 if (riders[i].Active && riders[i].OnChair)

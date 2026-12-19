@@ -13,16 +13,18 @@ namespace OffDuty.Rules
         public readonly string Key, Hazard, Gear, Revision, Ticket;
         public readonly TowerPlan Tower;
         public readonly int Players, CampaignStage;
-        public readonly bool Practice, Explore;
+        public readonly bool Practice, Explore, Slice;
+        internal readonly Quota CustomQuota;
         public bool IsCampaign { get { return CampaignStage > 0; } }
         public bool Recordable { get { return !Practice; } }
         public string[] Ids { get { return (string[])ids.Clone(); } }
 
         internal Shift(string key, string slots, string gear, int players, string revision, bool practice, string ticket,
-            TowerPlan tower = null, bool explore = false, int campaignStage = 0)
+            TowerPlan tower = null, bool explore = false, int campaignStage = 0, bool slice = false, Quota customQuota = null)
         {
-            ids = new string[Quota.For(players).Total];
-            for (int i = 0; i < slots.Length; ++i) ids[i] = slots[i].ToString();
+            var quota = customQuota ?? Quota.For(players);
+            ids = new string[quota.Total];
+            for (int i = 0; i < slots.Length && i < ids.Length; ++i) ids[i] = slots[i].ToString();
             for (int i = slots.Length; i < ids.Length; ++i) ids[i] = "N" + (i - slots.Length + 1);
             Key = key;
             Hazard = practice ? "" : key.Substring(0, 1);
@@ -31,6 +33,8 @@ namespace OffDuty.Rules
             Revision = revision;
             Practice = practice;
             Explore = explore;
+            Slice = slice;
+            CustomQuota = customQuota;
             CampaignStage = campaignStage;
             Ticket = ticket;
             Tower = tower;

@@ -23,6 +23,8 @@ namespace OffDuty.Desktop
 
         private void Supplies(ShowdownFrame world,PlayerBody[] players,int tick,int viewer,bool reduce)
         {
+            if(!world.SliceMode)
+            {
             int bit=1<<Math.Max(0,viewer);
             var d=world.Floor(activeFloor);
             var a=activeMap.Annex;
@@ -46,6 +48,7 @@ namespace OffDuty.Desktop
                 var food=a.Feature(tick);
                 Joint.At(V3.At(food,.73),g.Camera.Yaw+Math.PI).Place(matrix,runner);
                 Shade(food.X,.02,food.Y,.56,.43,0x662437,.45);
+            }
             }
             for(int i=0;i<world.ShotCount;++i)
             {

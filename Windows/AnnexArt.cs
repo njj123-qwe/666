@@ -125,6 +125,12 @@ namespace OffDuty.Desktop
             var a=map.Annex;
             var d=scene.Floor(floor);
             int tick=fx.Tick, bit=1<<Math.Max(0,viewer);
+            if(scene.SliceMode)
+            {
+                DrawSliceEffects(map,scene,d,tick,reduced);
+                DrawShotEffects(scene,floor,tick,reduced);
+                return;
+            }
             var p=a.HiddenDoor;
             if(filingDoor==null) filingDoor=Bake(m=>FilingWall(m,1.941,.334,2.786,0x377c79));
             double progress=d.Found?(reduced?1:Math.Min(1,(tick-d.DoorTick+1)*.09)):0;

@@ -75,6 +75,8 @@ namespace OffDuty.Play
         // Initialize actual movement and aim together before the first tick.
         public static OfficeSimulation Open(Shift shift, long roundId)
         {
+            if (shift != null && shift.Slice)
+                return new OfficeSimulation(shift, roundId, -0.18);
             bool rehearsal = shift != null && shift.Tower != null && shift.Practice && !shift.Explore;
             return new OfficeSimulation(shift, roundId, rehearsal ? Math.PI * .5 : -28 * Math.PI / 180);
         }
@@ -115,7 +117,7 @@ namespace OffDuty.Play
             lastKit = new KitKeys[people.Length];
             var offsets = new[] { new PlanPoint(), new PlanPoint(-.75, 0),
                                   new PlanPoint(.75, 0), new PlanPoint(0, .75) };
-            bool studioRehearsal = shift.Practice && !shift.Explore && shift.Tower != null;
+            bool studioRehearsal = shift.Practice && !shift.Explore && !shift.Slice && shift.Tower != null;
             for (int i = 0; i < people.Length; ++i)
             {
                 active[i] = true;
@@ -136,7 +138,7 @@ namespace OffDuty.Play
             }
             var tower = Layout == null ? null : new TowerState(Layout, visited, riders, null);
             if (Layout != null) showdown = new ShowdownPlay(Layout, people, riders, active, travelling,
-                shift.Explore, studioRehearsal, shift.CampaignStage);
+                shift.Explore, studioRehearsal, shift.CampaignStage, shift.Slice);
             Effects = new OfficeEffects(Current, shift.Gear, Cart, riders, null, tower, null,
                 showdown == null ? null : showdown.Frame());
             UpdateFocus();
@@ -149,15 +151,32 @@ namespace OffDuty.Play
 
         private void UpdateFocus()
         {
+            bool sliceMode = showdown != null && showdown.IsSlice;
             for (int slot = 0; slot < people.Length; ++slot)
                 people[slot].Focus = Current.Connected.Contains(slot)
                     ? Reach.Resolve(people[slot], slot, Current, Cart, riders, commands[slot].TapMode,
-                        map: Map(people[slot].Floor), incidentFloor: Effects.IncidentFloor)
+                        map: Map(people[slot].Floor), incidentFloor: Effects.IncidentFloor, sliceMode: sliceMode)
                     : default(Interaction);
         }
 
         private void AdvanceRides(Frame frame, ref CartBody cart)
         {
+            if (showdown != null && showdown.IsSlice)
+            {
+                for (int slot = 0; slot < people.Length; ++slot)
+                {
+                    people[slot].RideTicks = 0;
+                    people[slot].Floor = 0;
+                    travelling[slot] = false;
+                    floors[slot] = 0;
+                }
+                cart.Floor = 0;
+                cart.Riding = false;
+                frame.PlayerFloors = floors;
+                frame.CartFloor = 0;
+                frame.CartRiding = false;
+                return;
+            }
             bool fastLift = showdown != null && showdown.FastLift(frame.Tick);
             for (int slot = 0; slot < people.Length; ++slot)
             {
@@ -254,7 +273,8 @@ namespace OffDuty.Play
             }
             if (showdown != null)
             {
-                showdown.Step(Current, commands, visited, Cart);
+                showdown.Step(Current, commands, visited, Cart, blocked);
+                if (showdown.IsSlice) frame.ExitClosed = showdown.SliceExitClosed;
                 int extraVisited = showdown.ConsumeVisited();
                 if (extraVisited != 0) visited |= extraVisited;
                 if (floors != null)
@@ -309,11 +329,18 @@ namespace OffDuty.Play
                 for (int i = 0; i < riders.Length; ++i)
                 {
                     if (riders[i].Id != id) continue;
-                    bool airToss = commands[slot].TossPressed;
-                    bool rocket = !airToss && showdown != null && showdown.HasMod(slot, ComboMod.RocketChair);
-                    ChairSlide.Launch(ref riders[i], next.Tick, slot, people[slot].Yaw, rocket, airToss);
-                    if (rocket) showdown.MarkRocketChair(i, next.Tick);
-                    if (airToss && showdown != null) showdown.NoteAirToss(slot);
+                    if (showdown != null && showdown.IsSlice)
+                    {
+                        ChairSlide.LaunchSliceThrow(ref riders[i], next.Tick, slot, people[slot].Yaw);
+                    }
+                    else
+                    {
+                        bool airToss = commands[slot].TossPressed;
+                        bool rocket = !airToss && showdown != null && showdown.HasMod(slot, ComboMod.RocketChair);
+                        ChairSlide.Launch(ref riders[i], next.Tick, slot, people[slot].Yaw, rocket, airToss);
+                        if (rocket) showdown.MarkRocketChair(i, next.Tick);
+                        if (airToss && showdown != null) showdown.NoteAirToss(slot);
+                    }
                     if (actions == null) actions = new List<ChairAction>();
                     actions.Add(new ChairAction(next.Tick, riders[i], -1));
                     break;
@@ -338,10 +365,17 @@ namespace OffDuty.Play
                 Current.Holders.TryGetValue(slot, out held);
                 // Bodies have moved to frame.Tick. Test the chair at that same
                 // instant, including the step where a new leader takes over.
+                bool sliceMode = showdown != null && showdown.IsSlice;
                 var focus = Reach.Resolve(people[slot], slot, Current, Cart, riders,
                     commands[slot].TapMode, reserved, active, frame.Tick - Current.Tick,
-                    Map(people[slot].Floor), Effects.IncidentFloor);
+                    Map(people[slot].Floor), Effects.IncidentFloor, sliceMode);
                 var action = Reach.Request(commands[slot], focus, held, blocked[slot], Layout != null);
+                if (sliceMode)
+                {
+                    if (action.Hand == HandAction.Grab && showdown.SliceMeetingLocked(action.Target))
+                        action = action.WithoutHand();
+                    if (frame.ExitClosed) action.AtPanel = false;
+                }
                 if (action.UseHeld && showdown != null && showdown.BossKeycardLocked() &&
                     Current.Delivered.Count >= Current.Need && people[slot].Position.DistanceTo(Panel) <= 2.4)
                 {

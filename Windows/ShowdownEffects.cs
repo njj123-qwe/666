@@ -383,6 +383,146 @@ namespace OffDuty.Desktop
             }
         }
 
+        // Diegetic, text-free 3D feedback for Vertical Slice:
+        // - 24-ray LOS-clipped Boss vision cone (walls & furniture cast real shadows)
+        // - Geometric floating 3D '?' (Investigate) and '!' (Alert) above Boss head
+        // - Crumpled paper decoy + expanding acoustic sound ripples
+        // - Pulsing crimson Meeting Lock ring + tether when Boss catches a carrier
+        private void DrawSliceEffects(FloorMap map,ShowdownFrame scene,DepartmentState d,int tick,bool reduced)
+        {
+            var slice=scene.Slice;
+            var boss=d.Boss;
+            if(boss.Alive && boss.Maximum>0)
+            {
+                var bp=boss.Position;
+                bool stunned=boss.Stunned>tick;
+                if(stunned)
+                {
+                    RingAt(bp,.86,.07,.055,0x63f5ff,.88,28,3,reduced?0:tick*.05);
+                    StunTapeCoils(bp,.82,.45,tick,reduced);
+                }
+                else
+                {
+                    int state=slice.BossState;
+                    double pulse=reduced?.85:.74+.26*Math.Sin(tick*(state==2?.34:.14));
+                    int fillCol=state==2?0xff2438:state==1?0xff8c24:0xffcf40;
+                    int rimCol=state==2?0xff5c68:state==1?0xffb547:0xffe878;
+                    double fillAlpha=state==2?.26*pulse:state==1?.22:.17;
+                    double rimAlpha=state==2?.96:state==1?.90:.78;
+
+                    // 24-ray LOS-clipped ground vision cone fan (9.5m, +-34 degrees)
+                    const int rays=24;
+                    double maxRange=9.5;
+                    double halfAng=0.5934;
+                    PlanPoint prevPt=bp;
+                    for(int r=0;r<=rays;++r)
+                    {
+                        double frac=-1.0+2.0*r/rays;
+                        double ang=boss.Yaw+frac*halfAng;
+                        var dir=PlanPoint.Forward(ang);
+                        double len=maxRange;
+                        if(!map.Visible(bp,bp+dir*len))
+                        {
+                            double lo=0.25, hi=len;
+                            for(int b=0;b<8;++b)
+                            {
+                                double m=(lo+hi)*.5;
+                                if(map.Visible(bp,bp+dir*m)) lo=m; else hi=m;
+                            }
+                            len=lo;
+                        }
+                        var pt=bp+dir*len;
+                        if(r>0)
+                        {
+                            g.Triangle(V3.At(bp,.045),V3.At(prevPt,.045),V3.At(pt,.045),fillCol,fillAlpha);
+                            // Bright outer arc rim segment
+                            var edge=pt-prevPt;
+                            double el=edge.Length;
+                            if(el>1e-4)
+                            {
+                                var nrm=new PlanPoint(-edge.Y/el,edge.X/el)*.055;
+                                g.Quad(V3.At(prevPt-nrm,.052),V3.At(prevPt+nrm,.052),
+                                    V3.At(pt+nrm,.052),V3.At(pt-nrm,.052),rimCol,rimAlpha*.82);
+                            }
+                        }
+                        if(r==0 || r==rays)
+                        {
+                            var side=PlanPoint.Right(ang)*.048;
+                            g.Quad(V3.At(bp-side,.054),V3.At(bp+side,.054),
+                                V3.At(pt+side,.054),V3.At(pt-side,.054),rimCol,rimAlpha);
+                        }
+                        prevPt=pt;
+                    }
+                    RingAt(bp,.78,.068,.058,rimCol,.90,28,4,reduced?0:tick*(state==2?.07:.025));
+
+                    // Pure geometric floating 3D overhead state icon (ZERO text!)
+                    if(state==1 || state==2)
+                    {
+                        double bob=reduced?0:Math.Sin(tick*(state==2?.32:.16))*.07;
+                        g.Push();
+                        g.Move(bp.X,2.42+bob,bp.Y);
+                        g.RotateY(-g.Camera.Yaw);
+                        if(state==2)
+                        {
+                            // Bold pulsing crimson '!' (bar + dot)
+                            g.Box(0,.22,0,.11,.36,.07,0xff2438);
+                            g.Box(0,-.08,0,.11,.11,.07,0xffe468);
+                        }
+                        else
+                        {
+                            // Crisp amber-orange '?' (hook + dot)
+                            g.Box(0,.34,0,.22,.08,.07,0xff9e2c);
+                            g.Box(.08,.24,0,.08,.14,.07,0xff9e2c);
+                            g.Box(0,.14,0,.14,.08,.07,0xff9e2c);
+                            g.Box(0,.06,0,.08,.10,.07,0xff9e2c);
+                            g.Box(0,-.08,0,.10,.10,.07,0xffe878);
+                        }
+                        g.Pop();
+                    }
+                }
+            }
+
+            // 3D Paper Decoy + expanding acoustic sound ripples!
+            if(slice.DecoyUntil>tick && slice.DecoyAt>0)
+            {
+                var dp=slice.DecoyPos;
+                int age=Math.Max(0,tick-slice.DecoyAt);
+                double fade=Math.Min(1.0,(slice.DecoyUntil-tick)/35.0);
+                // Crumpled 3D white memo ball resting on floor
+                g.Oval(dp.X,.10,dp.Y,.13,.10,.13,0xf8fafc);
+                g.Shadow(dp.X,.028,dp.Y,.34,.34,0x0b1622,.45*fade);
+                // Two staggered expanding concentric acoustic rings
+                for(int k=0;k<2;++k)
+                {
+                    double phase=((age+k*26)%52)/52.0;
+                    double rad=0.32+phase*3.4;
+                    double a=(1.0-phase)*.88*fade;
+                    RingAt(dp,rad,.08,.05+k*.004,k==0?0x5ef8ff:0xffd84a,a,32,3,reduced?0:tick*.03);
+                }
+            }
+
+            // 3D Crimson Meeting Lock tether & ring on Boss-captured coworker!
+            if(slice.MeetingIndex>=0 && slice.MeetingUntil>tick)
+            {
+                var mp=slice.MeetingPos;
+                double fade=Math.Min(1.0,(slice.MeetingUntil-tick)/25.0);
+                double pulse=reduced?.85:.65+.35*Math.Sin(tick*.30);
+                RingAt(mp,.84,.095,.065,0xff2438,.95*fade*pulse,28,3,reduced?0:-tick*.08);
+                RingAt(mp,.58,.055,.072,0xffd84a,.88*fade,24,4,reduced?0:tick*.10);
+                if(boss.Alive)
+                {
+                    var diff=mp-boss.Position;
+                    double len=diff.Length;
+                    if(len>.25 && len<14)
+                    {
+                        var side=new PlanPoint(-diff.Y/len,diff.X/len)*.05;
+                        g.Quad(V3.At(boss.Position-side,1.05),V3.At(boss.Position+side,1.05),
+                            V3.At(mp+side,1.05),V3.At(mp-side,1.05),0xff3b3b,.52*fade*pulse);
+                    }
+                }
+            }
+        }
+
         private void DrawWarehouseMachines(DepartmentState d,int tick,bool reduced)
         {
             // Dual Heavy Conveyor Belts: West lane (northbound) & East lane (southbound).

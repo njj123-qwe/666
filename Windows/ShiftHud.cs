@@ -56,6 +56,11 @@ namespace OffDuty.Desktop
                 if(state.VoteRemaining>0) { Vote(); }
                 return;
             }
+            if(fx.Showdown!=null && fx.Showdown.SliceMode)
+            {
+                DrawSliceHud();
+                return;
+            }
             // Dim the office behind the map so bright props do not read like edge warnings.
             if(local!=null && local.MapOpen && fx.Showdown!=null)
             {
@@ -119,6 +124,117 @@ namespace OffDuty.Desktop
                 ShiftTools(practice);
             }
             DrawSubtitles(false);
+        }
+
+        // Ultra-clean, diegetic minimal HUD for Vertical Slice ("Extraction Slice"):
+        // Top-Left Quota ONLY, Top-Right Clock + Elevator Door pill, minimal crosshair,
+        // and a soft-fading 1-line control bar. Zero shooter/vending/text clutter!
+        private void DrawSliceHud()
+        {
+            var slice=fx.Showdown.Slice;
+            var k=fx.Showdown.Kit(slot);
+            double x=Left, y=Top;
+            int accent=state.Passed?Green:Gold;
+
+            // 1. Top-Left: Pure Quota Pill (NO coins, NO style rank, NO mod strip)
+            Glass(x,y,176,54,Deep,14,.88,accent);
+            Box(x+5,y+5,44,44,accent,11);
+            Symbol("badge",x+27,y+27,30,Deep);
+            Type(state.Delivered.Count.ToString(),x+64,y+21,26,accent,0);
+            Type("/ "+state.Need,x+88,y+23,16,Paper,0);
+            double gap=104.0/Math.Max(1,state.Need);
+            for(int i=0;i<state.Need;++i)
+                Box(x+58+i*gap,y+40,Math.Max(4,gap-3.5),5,i<state.Delivered.Count?accent:0x365963,2.2);
+
+            // Minimal stamp progress bar if a coworker is currently clocking out in the lift
+            StampProgress();
+
+            // 2. Top-Right: Clean Clock + Compact Elevator Door Cycle Pill
+            double rx=Right-192;
+            bool low=state.Remaining<=30*Round.TicksPerSecond;
+            Glass(rx,y,192,54,low?0x57181e:0x0c1a26,14,.92,low?Red:0xf59e0b);
+            Symbol("clock",rx+26,y+28,26,low?Gold:0xffc24d);
+            int secLeft=(state.Remaining+49)/50;
+            Type(low?Loc.T("LOCKDOWN SOON!","即将锁梯!"):Loc.T("FRI · 18:00","周五 · 18:00"),rx+48,y+15,11,low?Gold:0xffcf73,0,limit:88);
+            Type("-"+(secLeft/60).ToString("00")+":"+(secLeft%60).ToString("00"),rx+182,y+15,11,Paper,1,bold:false,limit:52);
+            Type(Loc.CorporateClock(state.Remaining),rx+115,y+37,24,low?0xffad81:White,limit:132);
+
+            int doorSec=Math.Max(1,(slice.DoorRemainTicks+49)/50);
+            bool blink=!options.ReducedMotion && ((state.Tick/6)%2==0);
+            int doorFill=slice.DoorState==0?0x0b3a32:slice.DoorState==1?(blink?0x662218:0x4a2e10):slice.DoorCalling?0x4a3b0e:0x4a161c;
+            int doorCol=slice.DoorState==0?Green:slice.DoorState==1?(blink?0xff5c48:Gold):slice.DoorCalling?Gold:Red;
+            string doorTxt=slice.DoorState==0?Loc.T("LIFT OPEN · ","绿梯开门 · ")+doorSec+"s":
+                slice.DoorState==1?Loc.T("CLOSING · ","即将关门 · ")+doorSec+"s!":
+                slice.DoorCalling?Loc.T("CALLING · ","加速叫梯 · ")+doorSec+"s":
+                Loc.T("CLOSED · ","已关门 · ")+doorSec+"s";
+            Glass(rx,y+62,192,32,doorFill,10,.92,doorCol);
+            Disk(rx+18,y+78,5.5,doorCol);
+            Type(doorTxt,rx+32,y+78,13.5,doorCol,0,limit:152);
+
+            // 3. Center Crosshair + Boss-Stun Hitmarker + Tiny Contextual Prompt
+            Aim();
+            if(k.HitAt>0 && state.Tick-k.HitAt<14)
+            {
+                double age=(state.Tick-k.HitAt)/14.0;
+                double alpha=Math.Min(1.0,(1-age)*1.4);
+                for(int n=0;n<4;++n)
+                {
+                    At(Mid,H*.5,Math.PI*(.25+n*.5));
+                    Stroke(9,0,22+age*5,0,4.8,Deep,.82*alpha);
+                    Stroke(9,0,22+age*5,0,2.8,Gold,alpha);
+                    Back();
+                }
+            }
+
+            if(hand!=null && hand!=Reach.Handle && !player.Focus.Stamping)
+            {
+                string tag=Loc.T("RMB · THROW","右键 · 扔出");
+                double tw=Width(tag,13)+18;
+                Box(Mid-tw*.5,H*.5+32,tw,20,0x061924,7,.78);
+                Type(tag,Mid,H*.5+42,13,Gold);
+            }
+            else if(slice.DoorState==2 && player.Position.DistanceTo(OfficeSimulation.Panel)<=2.6)
+            {
+                string tag=slice.DoorCalling?Loc.T("CALLING LIFT...","正在加速叫梯..."):Loc.T("HOLD [E] · CALL LIFT","按住 E · 加速叫梯");
+                double tw=Width(tag,14)+24;
+                Glass(Mid-tw*.5,H*.5+34,tw,28,0x3a2a0b,9,.90,Gold);
+                Type(tag,Mid,H*.5+48,14,Gold);
+            }
+            else if(state.Passed && slice.DoorState!=2 && player.Focus.AtPanel)
+            {
+                string tag=Loc.T("HOLD [E] · CLOCK OUT","长按 E · 打卡下班");
+                double tw=Width(tag,14)+24;
+                Glass(Mid-tw*.5,H*.5+34,tw,28,0x0b4340,9,.92,Green);
+                Type(tag,Mid,H*.5+48,14,Green);
+                if(state.HoldTicks>0)
+                    Box(Mid-tw*.5+10,H*.5+58,(tw-20)*state.HoldTicks/Round.ClockOutTicks,3.5,Green,1.5);
+            }
+
+            // Subtle Green Exit directional pip ONLY when carrying a coworker & looking away from the lift
+            if(hand!=null && hand!=Reach.Handle && fx.Tower!=null)
+            {
+                var exitPt=fx.Tower.Map(0).Delivery.Center;
+                PointF pt;
+                if(!G.Camera.Project(V3.At(exitPt,1.7),G.Width,G.Height,out pt))
+                {
+                    double ang=PlayHints.Direction(player,exitPt);
+                    int side=ang>=0?1:-1;
+                    double ex=side<0?Left+42:Right-42, ey=H*.48;
+                    int eCol=slice.DoorState==2?Red:slice.DoorState==1?Gold:Green;
+                    Glass(ex-42,ey-17,84,34,0x0b3332,11,.88,eCol);
+                    Arrow(ex+24*side,ey,ang,.74,eCol);
+                    Type(Loc.T("EXIT","绿梯"),ex-12*side,ey,15,White);
+                }
+            }
+
+            // 4. Compact 1-Line Translucent Bottom Key Strip (fades softly after first interaction)
+            double barAlpha=(local!=null && local.Touched)?0.46:0.86;
+            string keysLine=Loc.T(
+                "LMB Grab  ·  RMB Throw / Paper Decoy  ·  E Call Lift / Clock Out  ·  Space Hop",
+                "左键 捞人  ·  右键 扔人 / 丢纸团引怪  ·  E 叫梯 / 下班  ·  空格 跳");
+            double kw=Math.Min(W-2*Left,Width(keysLine,13.5,false)+32);
+            Box(Mid-kw*.5,H-Top-30,kw,28,0x071a24,10,.78*barAlpha);
+            Type(keysLine,Mid,H-Top-16,13.5,Paper,bold:false,alpha:barAlpha,limit:kw-20);
         }
 
         private void DrawSubtitles(bool riding)

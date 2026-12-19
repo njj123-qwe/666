@@ -17,10 +17,10 @@ namespace OffDuty.Rules
         internal int CooldownRemaining { get; private set; }
         internal RoundEnd Reason { get; private set; }
 
-        internal RoundClock(int players, bool explore = false)
+        internal RoundClock(int players, bool explore = false, Quota customQuota = null)
         {
             this.explore = explore;
-            Opening = Quota.For(players);
+            Opening = customQuota ?? Quota.For(players);
             var slots = new List<int>();
             for (int i = 0; i < players; ++i) slots.Add(i);
             Connected = slots.AsReadOnly();
