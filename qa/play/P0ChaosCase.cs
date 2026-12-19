@@ -21,6 +21,8 @@ namespace OffDuty.Play.Tests
             StyleRankScalesCoinRewardsAndReachesSss();
             RogueliteVendingRerollOverclockAndMagnetCart();
             EmotesAndChaosPropsRoundTripOnWireV8();
+            GreenExitDoorSlamBetrayal();
+            DownedTeammateCartCarryBowlingAndAutoRevive();
         }
 
         private static PlanPoint P(double x, double y) { return new PlanPoint(x, y); }
@@ -269,6 +271,98 @@ namespace OffDuty.Play.Tests
             Check.Eq(EmoteKind.Boss, decoded.Effects.Showdown.Kit(0).Emote, "Emote preserved across wire");
             Check.Eq(true, decoded.Effects.Showdown.ChaosFriendlyFire, "ChaosFriendlyFire preserved across wire");
             Console.WriteLine("OK P0 Emotes & ChaosProps wire v8 round-trip (" + packet.Length + "B)");
+        }
+
+        private static void GreenExitDoorSlamBetrayal()
+        {
+            var sim = OfficeSimulation.Open(MakeShift(2), 9509);
+            // Simulate a Passed ClockOut snapshot with P1 inside Green Exit and P2 stranded far south!
+            var p = new[] {
+                new PlayerBody { Floor = 0, Position = P(12.0, 3.2), RideTicks = 0 },
+                new PlayerBody { Floor = 0, Position = P(12.0, 18.0), RideTicks = 0 }
+            };
+            Check.Eq(true, ExitBetrayal.InGreenExit(p[0]), "P1 should be inside Green Exit");
+            Check.Eq(false, ExitBetrayal.InGreenExit(p[1]), "P2 should be outside Green Exit");
+            Check.Eq(1, ExitBetrayal.CountOutside(sim.Current, p), "Exactly 1 crewmate outside Green Exit");
+            var fakeEnd = new Snapshot(sim.Current.RoundId, 100, 2, new List<int> { 0, 1 },
+                300, RoundEnd.ClockOut, 0, 0, 0, false, false,
+                new Dictionary<int, string>(), new string[2], new Dictionary<string, int>(),
+                new List<string> { "A", "B", "C", "D" }, new List<string>(), new List<string>(),
+                default(IncidentState), default(Slip), new Dictionary<string, ReturnState>());
+            var b = ExitBetrayal.Evaluate(fakeEnd, p);
+            Check.Eq(true, b.Happened, "Door-slam betrayal must trigger when P1 escapes and P2 is stranded");
+            Check.Eq(true, b.IsDoorSlammer(0) && !b.IsAbandoned(0), "P1 is certified Door Slammer");
+            Check.Eq(true, b.IsAbandoned(1) && !b.IsDoorSlammer(1), "P2 is Left Behind in 996");
+            Check.Eq("P1", ExitBetrayal.FormatCrewList(b.EscapedMask));
+            Check.Eq("P2", ExitBetrayal.FormatCrewList(b.AbandonedMask));
+            Console.WriteLine("OK Green-Exit Door-Slam Betrayal evaluated cleanly (Escaped=P1, Stranded=P2)");
+        }
+
+        private static void DownedTeammateCartCarryBowlingAndAutoRevive()
+        {
+            var sim = OfficeSimulation.Open(MakeShift(2), 9510);
+            // Move P1 to cart handle and grab it!
+            int seq = 0;
+            bool grabbed = false;
+            for (int t = 0; t < 45 && !grabbed; ++t)
+            {
+                var d = sim.Cart.Position - sim.Player(0).Position;
+                double yawToCart = Math.Atan2(d.X, -d.Y);
+                var cmd = new PlayerIntent(sim.Current.RoundId, 0, ++seq)
+                {
+                    YawDelta = GroundMotion.Wrap(yawToCart - sim.Player(0).Yaw),
+                    Forward = d.Length > 1.0 ? 1 : 0,
+                    GrabPressed = d.Length <= 1.7
+                };
+                sim.Tick(new[] { cmd });
+                string held;
+                grabbed = sim.Current.Holders.TryGetValue(0, out held) && held == Reach.Handle;
+            }
+            Check.Eq(true, grabbed, "P1 must grab cart handle");
+
+            // Down P2 right in front of the cart and scoop them onto the flatbed!
+            sim.ForceDownPlayer(1);
+            var p2Pos = sim.Cart.Position + PlanPoint.Forward(sim.Cart.Yaw) * 0.9;
+            sim.SetLobbyPlayerFloor(1, sim.Cart.Floor, p2Pos, 0);
+            sim.Tick(new[] { new PlayerIntent(sim.Current.RoundId, 0, ++seq) { Forward = 1 } });
+            Check.Eq(1, sim.CartCrewSlot, "Driving cart near downed P2 must scoop P2 onto flatbed");
+            Check.Eq(true, sim.Player(1).Position.DistanceTo(sim.Cart.Position) < 0.5, "P2 locked onto cart flatbed");
+
+            // Accelerate cart in reverse/south into the open corridor then slam Brake [Space] to launch P2!
+            for (int t = 0; t < 24; ++t)
+                sim.Tick(new[] { new PlayerIntent(sim.Current.RoundId, 0, ++seq) { Forward = -1 } });
+            Check.Eq(1, sim.CartCrewSlot, "P2 stays riding on flatbed while accelerating");
+            var beforeLaunch = sim.Player(1).Position;
+            sim.Tick(new[] { new PlayerIntent(sim.Current.RoundId, 0, ++seq) { Brake = true } });
+            Check.Eq(-1, sim.CartCrewSlot, "Brake-slam at speed must launch P2 off the cart as a Human Bowling Ball");
+            for (int t = 0; t < 8; ++t)
+                sim.Tick(new[] { new PlayerIntent(sim.Current.RoundId, 0, ++seq) });
+            Check.Eq(true, sim.Player(1).Position.DistanceTo(beforeLaunch) > 0.8, "Bowled teammate P2 flew forward");
+
+            // Test Green Exit Auto-Revive: scoop P2 again near Green Exit and roll into Green Exit!
+            var sim2 = OfficeSimulation.Open(MakeShift(2), 9511);
+            var players2 = new[] { sim2.Player(0), sim2.Player(1) };
+            var riders2 = Enumerable.Range(0, sim2.Current.Total).Select(sim2.Passenger).ToArray();
+            var eng = new ShowdownPlay(sim2.Layout, players2, riders2, new[] { true, true }, new[] { false, false });
+            eng.ForceDownPlayer(1);
+            players2[0].Position = P(12.0, 6.2);
+            players2[1].Position = P(12.0, 5.8);
+            var cart2 = new CartBody { Floor = 0, Position = P(12.0, 6.0), Yaw = 0, Speed = 2.0 };
+            var holders = new Dictionary<int, string> { { 0, Reach.Handle } };
+            var snap2 = new Snapshot(sim2.Current.RoundId, 5, 2, new List<int> { 0, 1 },
+                0, RoundEnd.None, 0, 0, 0, false, false,
+                holders, new string[2], sim2.Current.Progress.ToDictionary(kv => kv.Key, kv => kv.Value),
+                new List<string>(), new List<string>(), new List<string>(),
+                default(IncidentState), default(Slip), new Dictionary<string, ReturnState>());
+            eng.Step(snap2, new PlayerIntent[2], 1, cart2);
+            Check.Eq(1, eng.CartCrewSlot, "Scooped P2 onto cart near lift");
+            // Roll cart into Green Exit (Y = 4.5 <= 5.5) -> auto-revives P2!
+            cart2.Position = P(12.0, 4.5);
+            eng.Step(snap2, new PlayerIntent[2], 1, cart2);
+            Check.Eq(-1, eng.CartCrewSlot, "Rolling into Green Exit unloads & revives carried teammate");
+            Check.Eq(false, eng.Frame().Kit(1).Downed(7), "Carried teammate automatically revived at Green Exit");
+            Check.Eq(true, eng.Frame().Kit(0).Coins >= 85, "Driver awarded scoop + Green-Exit rescue bonus coins");
+            Console.WriteLine("OK Downed Teammate Cart-Carry, Brake Bowling Launch & Green-Exit Auto-Revive verified");
         }
     }
 }

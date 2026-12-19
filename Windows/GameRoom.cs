@@ -370,6 +370,7 @@ namespace OffDuty.Desktop
             observed = frame.State;
             if (gripConfirmed) grabPending = false;
             if (!observed.Finished) return;
+            FinalBetrayal = ExitBetrayal.Evaluate(observed, frame.People);
             if (Page == GamePage.Settings) Save();
             if (Room.Summary == null)
             {
@@ -406,7 +407,12 @@ namespace OffDuty.Desktop
             if (Page == GamePage.Room)
             {
                 if (Room.Frame != null) StartRoom();
-                else if (Room.ReadyToOpen) Notice = "";
+                else
+                {
+                    if (Room.ReadyToOpen) Notice = "";
+                    if (Tower && lobby != null)
+                        lobby.Step(elapsed, Room, input, Settings, Mixer, LobbyRoam, focused);
+                }
                 return;
             }
             if (Room.Frame == null || Page == GamePage.Results) return;

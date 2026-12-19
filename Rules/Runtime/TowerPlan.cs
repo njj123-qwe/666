@@ -98,6 +98,25 @@ namespace OffDuty.Rules
                 new TowerPlan(floors, places, 0, true), true);
         }
 
+        // Unranked 4-player 28F Sky-Atrium interactive 3D pre-game Lobby Playground.
+        public static Shift LobbyPlayground(int players = 4)
+        {
+            int p = Math.Max(1, Math.Min(4, players));
+            var floors = new[] {
+                new TowerFloor(28, 0, 1, ToyKind.Belt, 0),
+                new TowerFloor(3, 0, 0, ToyKind.Fan, 1),
+                new TowerFloor(16, 1, 0, ToyKind.Belt, 1),
+                new TowerFloor(38, 0, 1, ToyKind.Belt, 0)
+            };
+            var places = new List<TowerPlace> {
+                new TowerPlace(0, 0), new TowerPlace(1, 2), new TowerPlace(2, 3), new TowerPlace(3, 4)
+            };
+            for (int extra = 4; extra < Quota.For(p).Total; ++extra)
+                places.Add(new TowerPlace(extra - 4, 5));
+            return new Shift("lobby", "ABCD", "K", p, Roster.TowerRevision, true, "lobby",
+                new TowerPlan(floors, places.ToArray(), 0, false), true);
+        }
+
         // 0.98 Friday Escape 5-Stage Story Campaign (Stages 1..5, works solo or 1-4p co-op).
         // Each stage starts on its signature biome & Boss and culminates in Stage 5 Rooftop CEO Finale.
         public static Shift Campaign(int stage, int players = 1)

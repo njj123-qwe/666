@@ -59,6 +59,19 @@ namespace OffDuty.Desktop
                     return;
                 }
             }
+            else if(game.Page==GamePage.Room && game.Room!=null && game.Room.View==null && game.Lobby!=null)
+            {
+                View view;
+                CartBody cart;
+                PlayerBody[] people;
+                PassengerBody[] riders;
+                int viewer;
+                game.Lobby.PrepareRender(game.Room,game.LobbyRoam,game.Seconds,settings,
+                    out view,out cart,out people,out riders,out viewer);
+                var lSim=game.Lobby.Sim;
+                DrawWorld(width,height,lSim.Current,lSim.Effects,cart,people,riders,
+                    view,viewer,settings.ReducedMotion);
+            }
             else if(sim==null)
             {
                 Reset();
@@ -104,7 +117,7 @@ namespace OffDuty.Desktop
             view=ApplyCameraJuice(state,fx,people,view,slot,reducedMotion);
             var pose=scene.Draw(width,height,state,fx,cart,view,slot,reducedMotion);
             cast.Draw(state,fx,cart,people,riders,pose,slot,reducedMotion);
-            hud.Ride(people[slot],fx,reducedMotion);
+            if(slot>=0 && slot<people.Length) hud.Ride(people[slot],fx,reducedMotion);
         }
 
         private static View ApplyCameraJuice(Snapshot state,OfficeEffects fx,PlayerBody[] people,

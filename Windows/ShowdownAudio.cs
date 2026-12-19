@@ -20,6 +20,8 @@ namespace OffDuty.Desktop
                 if(paChime) StartVoice(TowerSounds.VoicePaZh,TowerSounds.VoicePaEn,.72,0,true,true);
                 else Start(TowerSounds.ImPing,.46,.35,false);
             }
+            if(state.Connected.Count>=2 && state.VoteRemaining>=Round.VoteTicks-1 && state.VoteRemaining<=Round.VoteTicks)
+                StartVoice(TowerSounds.VoiceBossZh,TowerSounds.VoiceBossEn,.74,0,true,true);
             var delivered=fx.Latest(Cue.Delivered,ear.Floor);
             if(delivered.DeliveredCount>0 && delivered.Tick>=first)
                 Start(TowerSounds.BadgeBeep,.48,0);

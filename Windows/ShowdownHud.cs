@@ -92,6 +92,7 @@ namespace OffDuty.Desktop
             StyleRankBadge(k);
             FirstDayGuide(k,room);
             ChaosStatusOverlay(k);
+            ExitBetrayalWarning();
             BurnoutOverlays(k);
             HotPotatoAndVipBadges();
             EmoteBubbles();
@@ -390,6 +391,27 @@ namespace OffDuty.Desktop
             }
         }
 
+        private void ExitBetrayalWarning()
+        {
+            if(peersInView==null || state.Connected.Count<2 || (state.VoteRemaining<=0 && state.HoldTicks<=0)) return;
+            int outside=ExitBetrayal.CountOutside(state,peersInView);
+            if(outside<=0) return;
+            bool meInside=ExitBetrayal.InGreenExit(player);
+            double bw=Math.Min(W-2*Left-120,560);
+            double by=Top+124;
+            double pulse=options.ReducedMotion?.92:.78+.18*Math.Sin(state.Tick*.36);
+            int bg=meInside?0x4a240c:0x5e1018;
+            int acc=meInside?Gold:0xff5a4a;
+            string sec=state.VoteRemaining>0?((state.VoteRemaining+49)/50).ToString()+"s":Loc.T("NOW","立刻");
+            string msg=meInside
+                ?Loc.T("😈 "+outside+" CREWMATE(S) OUTSIDE! Departing now slams the door on them ("+sec+")",
+                    "😈 还有 "+outside+" 名队友在绿梯门外！现在发车 = 关门卖队友！（"+sec+"）")
+                :Loc.T("⚠ EXIT DOORS CLOSING ("+sec+")! RUSH FLOOR 1 GREEN LIFT OR GET LEFT BEHIND!",
+                    "⚠ 队友正在发车（"+sec+"）！快冲 1 层绿梯不然被关门外留守 996！");
+            Glass(Mid-bw*.5,by,bw,36,bg,11,pulse,acc);
+            Type(msg,Mid,by+18,14,acc,limit:bw-20);
+        }
+
         private void BurnoutOverlays(StaffKit k)
         {
             if(fx.Showdown==null || player.RideTicks>0) return;
@@ -404,6 +426,7 @@ namespace OffDuty.Desktop
                     "☕ 996 过劳晕倒！爬向队友按 [E] 或射击泼咖啡救起 ("+sec+"秒)");
                 Type(txt,Mid,by+19,15,Gold,limit:bw-20);
             }
+            int ramLoadedSlot=-1, nearbyDownedSlot=-1;
             foreach(int other in state.Connected)
             {
                 if(other==slot) continue;
@@ -411,14 +434,31 @@ namespace OffDuty.Desktop
                 if(!ok.Downed(state.Tick)) continue;
                 var p=Peer(other);
                 if(p.Floor!=player.Floor || p.RideTicks>0) continue;
+                bool onCart=LocalCart && p.Position.DistanceTo(cart.Position)<=0.95;
+                if(onCart) ramLoadedSlot=other;
+                else if(nearbyDownedSlot<0) nearbyDownedSlot=other;
                 System.Drawing.PointF pt;
-                if(!G.Camera.Project(V3.At(p.Position,1.45),G.Width,G.Height,out pt)) continue;
+                if(!G.Camera.Project(V3.At(p.Position,onCart?1.85:1.45),G.Width,G.Height,out pt)) continue;
                 double ux=pt.X/Scale, uy=pt.Y/Scale;
                 if(ux<Left || ux>Right || uy<Top || uy>H-Top) continue;
-                string tag=Loc.T("☕ REVIVE [E / SHOOT]!","☕ 泼咖啡救起 [E / 射击]！");
-                double w=Math.Max(130,Width(tag,14)+22);
-                Glass(ux-w*.5,uy-30,w,30,0x4a1018,10,.95,Gold);
+                string tag=onCart
+                    ?Loc.T("🛒 HUMAN RAM P"+(other+1)+"! [SPACE] BOWL!","🛒 人肉战车 P"+(other+1)+"！[空格] 发射！")
+                    :Loc.T("☕ REVIVE [E] OR SCOOP WITH CART!","☕ [E] 泼咖啡救起 · 或推车撞上装车！");
+                double w=Math.Max(148,Width(tag,14)+24);
+                Glass(ux-w*.5,uy-30,w,30,onCart?0x4a2408:0x4a1018,10,.95,Gold);
                 Type(tag,ux,uy-15,14,Gold);
+            }
+            if(Driving && !k.Downed(state.Tick) && (ramLoadedSlot>=0 || nearbyDownedSlot>=0))
+            {
+                double bw=Math.Min(W-2*Left-140,560);
+                double by=H-Top-122;
+                string msg=ramLoadedSlot>=0
+                    ?Loc.T("🛒 HUMAN RAM LOADED (P"+(ramLoadedSlot+1)+")! Ram Boss · [Space/C] Bowl · Green Lift Revives!",
+                        "🛒 人肉战车已装填（P"+(ramLoadedSlot+1)+"）！撞晕 Boss · [空格/C] 发射保龄球 · 进绿梯自动复活！")
+                    :Loc.T("🛒 Downed P"+(nearbyDownedSlot+1)+" ahead — ram with Cart to scoop them onto the flatbed!",
+                        "🛒 队友 P"+(nearbyDownedSlot+1)+" 过劳倒地 — 开推车撞上直接装车当人肉战车！");
+                Glass(Mid-bw*.5,by,bw,36,ramLoadedSlot>=0?0x4c2408:0x173b40,11,.94,Gold);
+                Type(msg,Mid,by+18,14,Gold,limit:bw-20);
             }
         }
 

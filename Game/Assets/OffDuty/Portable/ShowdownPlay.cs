@@ -71,6 +71,8 @@ namespace OffDuty.Play
             shopBuys = new int[people.Length];
             knockVel = new PlanPoint[people.Length];
             slipVel = new PlanPoint[people.Length];
+            cartBowlUntil = new int[people.Length];
+            cartScoopCooldown = new int[people.Length];
             lastBash = new int[riders.Length];
             lastMat = new int[riders.Length];
             lastGust = new int[riders.Length];
@@ -231,6 +233,25 @@ namespace OffDuty.Play
                 kits[i].Coins = Math.Max(0, c.Coins);
                 kits[i].StylePoints = Math.Max(0, c.StylePoints);
                 kits[i].Album |= c.Album;
+            }
+        }
+
+        internal void PrepareLobbySandbox()
+        {
+            if (rooms.Length > 0)
+            {
+                rooms[0].Snitch = default(Manager);
+                rooms[0].Boss = default(Manager);
+                rooms[0].Left = default(Deputy);
+                rooms[0].Right = default(Deputy);
+            }
+            int allWeapons = (1 << StampBook.Gun(Weapon.Stapler)) | (1 << StampBook.Gun(Weapon.Cannon)) |
+                (1 << StampBook.Gun(Weapon.Shredder)) | (1 << StampBook.Boss);
+            for (int i = 0; i < kits.Length; ++i)
+            {
+                kits[i].Album |= allWeapons;
+                kits[i].Coins = 999;
+                if (kits[i].Item == Supply.None) kits[i].Item = Supply.Microwave;
             }
         }
 
@@ -398,6 +419,7 @@ namespace OffDuty.Play
                 Politics(f, ref rooms[f]);
             }
             StepHotPotato();
+            StepCartCrewCarry(cart, commands);
             StepChaosProps();
             StepBigEvents();
             Flight();

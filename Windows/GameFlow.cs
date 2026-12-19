@@ -89,6 +89,11 @@ namespace OffDuty.Desktop
         public int RunBossHits {get;private set;}
         public int RunBurnouts {get;private set;}
         public int RunGachaSpins {get;private set;}
+        public ExitBetrayal FinalBetrayal {get;private set;}
+        public bool LobbyRoam {get;private set;}
+        public bool MouseLocked {get{return Playing || (Page==GamePage.Room && LobbyRoam && !AlbumOpen);}}
+        internal LobbyPlayground Lobby {get{return lobby;}}
+        private LobbyPlayground lobby;
         private int lastBlastSeenTick, lastSlipSeenTick, lastBossHitSeenTick, lastBurnoutSeenTick;
         public static string SpeedrunGrade(int ticks)
         {
@@ -180,11 +185,17 @@ namespace OffDuty.Desktop
         {
             if(profile.Album.Dirty) profile.Album.Save();
             pendingSlide=0;
-            MapOpen=AlbumOpen=EmoteWheelOpen=false;
+            MapOpen=AlbumOpen=EmoteWheelOpen=LobbyRoam=false;
             hostPasscodeFocused=false;
             WardrobeNotice="";
             OnLesson=OnExploreCard=OnCampaignCard=false;
             Page=page;
+            if(page!=GamePage.Room) lobby=null;
+            else if(Tower && Room!=null)
+            {
+                if(lobby==null) lobby=new LobbyPlayground(Room.ChaosFriendlyFire);
+                else lobby.ResetClock();
+            }
             Notice="";
             Selection=selected;
             pressed=-1;
@@ -234,6 +245,7 @@ namespace OffDuty.Desktop
             EarnedCoins=RoundHighlightCount=0;
             RoundHighlight=HighlightKind.None;
             FinalAward=default(RoundAward);
+            FinalBetrayal=default(ExitBetrayal);
             OnboardGrabbed=OnboardHitBoss=OnboardBoughtMod=OnboardBossDown=false;
             RunBlasts=RunSlips=RunBossHits=RunBurnouts=RunGachaSpins=0;
             lastBlastSeenTick=lastSlipSeenTick=lastBossHitSeenTick=lastBurnoutSeenTick=0;
@@ -603,7 +615,24 @@ namespace OffDuty.Desktop
 
         public void Look(int dx,int dy)
         {
-            if(Playing && !riding && !AlbumOpen) input.Look(dx,dy,Settings.Sensitivity,Client.InvertY);
+            if((Playing && !riding && !AlbumOpen) || (Page==GamePage.Room && LobbyRoam && !AlbumOpen))
+                input.Look(dx,dy,Settings.Sensitivity,Client.InvertY);
+        }
+
+        internal void ToggleLobbyRoam()
+        {
+            if(Page!=GamePage.Room || !Tower || Room==null || Room.View!=null) return;
+            if(lobby==null) lobby=new LobbyPlayground(Room.ChaosFriendlyFire);
+            LobbyRoam=!LobbyRoam;
+            EmoteWheelOpen=false;
+            input.Clear();
+            down.Clear();
+            if(LobbyRoam)
+            {
+                lobby.ResetClock();
+                Mixer.Open(lobby.Sim.Current.RoundId);
+            }
+            else Mixer.Stop();
         }
 
         private static bool IsShift(Keys key)
@@ -620,7 +649,7 @@ namespace OffDuty.Desktop
                 if(key==Keys.Tab && !Client.ToggleOverlays) MapOpen=false;
                 if(key==Keys.B && !Client.ToggleOverlays) AlbumOpen=false;
                 if(key==Keys.F9 && Room!=null) Room.CancelExit();
-                if(down.Remove(key) && Playing)
+                if(down.Remove(key) && (Playing || (Page==GamePage.Room && LobbyRoam)))
                 {
                     if(IsShift(key)) input.SetBoost(false);
                     else input.Key(key,false);
@@ -631,6 +660,38 @@ namespace OffDuty.Desktop
             if(IsShift(key)) shiftHeld=true;
             if(Page==GamePage.Join && AddressKey(key)) return;
             if(Page==GamePage.Host && HostPasscodeKey(key)) return;
+            if(Page==GamePage.Room && LobbyRoam)
+            {
+                if(key==Keys.Tab || key==Keys.Escape)
+                {
+                    if(EmoteWheelOpen) EmoteWheelOpen=false;
+                    else ToggleLobbyRoam();
+                }
+                else if(key==Keys.R && Room!=null) Room.ToggleReady();
+                else if(key==Keys.Enter && Room!=null && Room.IsHost)
+                {
+                    if(Room.Open()) StartRoom();
+                    else Notice=Room.Ready?Loc.T("Waiting for crew to ready up","请等队友准备"):Loc.T("Ready up first","请先准备");
+                }
+                else if(key==Keys.V)
+                {
+                    if(EmoteWheelOpen) { EmoteWheelOpen=false; input.TriggerEmote(EmoteKind.Nice); }
+                    else EmoteWheelOpen=true;
+                }
+                else if(EmoteWheelOpen && key>=Keys.D1 && key<=Keys.D6)
+                {
+                    EmoteWheelOpen=false;
+                    input.TriggerEmote((EmoteKind)(1+(key-Keys.D1)));
+                }
+                else if(IsShift(key)) input.SetBoost(true);
+                else input.Key(key,true);
+                return;
+            }
+            if(Page==GamePage.Room && !LobbyRoam && Tower && Room!=null && Room.View==null && key==Keys.Tab)
+            {
+                ToggleLobbyRoam();
+                return;
+            }
             // A press on an idle screen cannot veto a proposal that arrives
             // between this event and the next 20 ms input sample.
             if(key==Keys.Q && Room!=null) {Room.RequestContinue();return;}
@@ -937,7 +998,7 @@ namespace OffDuty.Desktop
                 else down.Add(Keys.LButton);
                 return;
             }
-            if(Playing) {Key(Keys.LButton,held);return;}
+            if(Playing || (Page==GamePage.Room && LobbyRoam)) {Key(Keys.LButton,held);return;}
             if(!held) down.Remove(Keys.LButton);
             var layout=new MenuLayout(Page,width,height,Room!=null && Room.IsHost,SettingsTab);
             bool lesson=Tower && Room==null && !PracticeOnly && layout.OnRehearsal(x,y);
@@ -982,6 +1043,7 @@ namespace OffDuty.Desktop
                 else if(lanExtra==17) ToggleRoomFriendlyFire();
                 else if(lanExtra==18) InviteSteamFriends();
                 else if(lanExtra==19) ToggleChaosFriendlyFire();
+                else if(lanExtra==20) ToggleLobbyRoam();
                 return;
             }
             if(next!=from || next<0) return;

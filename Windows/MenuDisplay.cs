@@ -422,14 +422,17 @@ namespace OffDuty.Desktop
             double appear=Math.Max(0,1-flow.Seconds/.27);
             double scale=flow.Settings.ReducedMotion?1:1+.12*appear*appear;
             At(868,204,-.172,scale);
-            int stamp=r.Passed?0xc94123:0x8c4d48;
+            int mySlot=flow.Room!=null?flow.Room.Slot:0;
+            bool leftBehind=flow.FinalBetrayal.IsAbandoned(mySlot);
+            int stamp=leftBehind?0xb91c1c:r.Passed?0xc94123:0x8c4d48;
             Disk(0,0,78,Paper);
             Arc(0,0,71,5,0,Math.PI*2,stamp);
             Arc(0,0,63,2,0,Math.PI*2,stamp);
             Type(flow.Tower?(r.Total-3)+"P":"16F",0,-37,17,stamp);
-            Type(r.Passed?Loc.T("OFF DUTY","已下班"):Loc.T("OVERTIME","未达标"),0,-1,23,stamp,limit:118);
+            Type(leftBehind?Loc.T("LEFT BEHIND","留守加班"):r.Passed?Loc.T("OFF DUTY","已下班"):Loc.T("OVERTIME","未达标"),0,-1,23,stamp,limit:118);
             Stroke(-44,22,44,22,3,stamp);
-            if(r.Passed) Check(0,40,1.0,stamp);
+            if(leftBehind) Type("996!",0,40,17,stamp);
+            else if(r.Passed) Check(0,40,1.0,stamp);
             else Type(Loc.T("RETRY","重试"),0,40,16,stamp);
             Back();
             Box(323,296,633,96,0xf5dfb8,14);
@@ -442,17 +445,25 @@ namespace OffDuty.Desktop
                 Type(value[i],at[i],361,25,Ink);
                 if(i<3) Box(i==0?465:i==1?668:811,316,2,54,0xd5b98f);
             }
-            if(flow.Tower && (flow.RoundHighlight!=HighlightKind.None || flow.FinalAward.StylePoints>0 ||
+            if(flow.Tower && (flow.FinalBetrayal.Happened || flow.RoundHighlight!=HighlightKind.None || flow.FinalAward.StylePoints>0 ||
                 flow.RunBlasts>0 || flow.RunSlips>0 || flow.RunGachaSpins>0 || flow.RunBossHits>0 || flow.RunBurnouts>0))
             {
-                Box(323,402,633,56,Ink,12);
-                Box(326,405,627,50,0xffdf7a,10);
-                string awardTag="★ "+Loc.AwardTitle(flow.FinalAward.Kind);
-                string lineText=flow.RoundHighlight!=HighlightKind.None
-                    ? awardTag+"  ·  "+Loc.HighlightText(flow.RoundHighlight,flow.RoundHighlightCount)
-                    : awardTag+"  ·  "+Loc.T("Style "+StaffKit.StyleGradeName(flow.FinalAward.StyleGrade)+" (×"+flow.FinalAward.StyleMultiplier.ToString("0.00")+")",
-                        "花式评级 "+StaffKit.StyleGradeName(flow.FinalAward.StyleGrade)+"（×"+flow.FinalAward.StyleMultiplier.ToString("0.00")+"）");
-                Type(lineText,640,420,15,Ink,limit:604);
+                bool betray=flow.FinalBetrayal.Happened;
+                Box(323,402,633,56,betray?0x7f1d1d:Ink,12);
+                Box(326,405,627,50,betray?0xfecaca:0xffdf7a,10);
+                string awardTag=betray
+                    ?(flow.FinalBetrayal.IsAbandoned(mySlot)
+                        ?Loc.T("⚠ LEFT BEHIND IN 996","⚠ 绿梯关门惨遭抛弃")
+                        :Loc.T("😈 DOOR SLAMMER BETRAYAL","😈 塑料同事关门卖队友"))
+                    :"★ "+Loc.AwardTitle(flow.FinalAward.Kind);
+                string lineText=betray
+                    ? awardTag+"  ·  "+Loc.T("Escaped: "+ExitBetrayal.FormatCrewList(flow.FinalBetrayal.EscapedMask)+" · Stranded: "+ExitBetrayal.FormatCrewList(flow.FinalBetrayal.AbandonedMask),
+                        "成功逃生："+ExitBetrayal.FormatCrewList(flow.FinalBetrayal.EscapedMask)+" · 留守 996："+ExitBetrayal.FormatCrewList(flow.FinalBetrayal.AbandonedMask))
+                    : flow.RoundHighlight!=HighlightKind.None
+                        ? awardTag+"  ·  "+Loc.HighlightText(flow.RoundHighlight,flow.RoundHighlightCount)
+                        : awardTag+"  ·  "+Loc.T("Style "+StaffKit.StyleGradeName(flow.FinalAward.StyleGrade)+" (×"+flow.FinalAward.StyleMultiplier.ToString("0.00")+")",
+                            "花式评级 "+StaffKit.StyleGradeName(flow.FinalAward.StyleGrade)+"（×"+flow.FinalAward.StyleMultiplier.ToString("0.00")+"）");
+                Type(lineText,640,420,15,betray?0x7f1d1d:Ink,limit:604);
                 string roast=BuildRoastSuperlative(flow,r);
                 Type(roast,640,442,13,0x7c2d12,bold:false,limit:604);
             }
@@ -540,6 +551,15 @@ namespace OffDuty.Desktop
 
         private static string BuildRoastSuperlative(GameFlow flow,RoundSummary r)
         {
+            if(flow.FinalBetrayal.Happened)
+            {
+                int mySlot=flow.Room!=null?flow.Room.Slot:0;
+                if(flow.FinalBetrayal.IsAbandoned(mySlot))
+                    return Loc.T("ROAST: 996 Left-Behind Intern — crew slammed the green lift doors on you!",
+                        "黑料鉴定：大厂留守儿童！被塑料同事关在绿梯门外继续 996 加班！");
+                return Loc.T("ROAST: Certified Door Slammer — abandoned "+ExitBetrayal.FormatCrewList(flow.FinalBetrayal.AbandonedMask)+" to 996!",
+                    "黑料鉴定：塑料同事认证！亲手把 "+ExitBetrayal.FormatCrewList(flow.FinalBetrayal.AbandonedMask)+" 关在门外自己先跑了！");
+            }
             if(flow.RunBurnouts>0)
                 return Loc.T("ROAST: 996 Crash Test Dummy ("+flow.RunBurnouts+" burnout) · Blasts "+flow.RunBlasts+" · Boss Hits "+flow.RunBossHits,
                     "黑料鉴定：996 猝死体验官（过劳倒地 "+flow.RunBurnouts+" 次）· 爆破 "+flow.RunBlasts+" 次 · 暴打 Boss "+flow.RunBossHits+" 次");

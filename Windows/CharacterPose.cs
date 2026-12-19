@@ -130,6 +130,7 @@ namespace OffDuty.Desktop
                     else if(tumble && !reduced) airY=.32+.52*Math.Abs(Math.Sin(state.Tick*.28+(i-7)));
                 }
                 var leg=V3.At(marks[i],OfficeScene.FloorY(marks[i])+airY);
+                bool onCartRam=false;
                 if (i<7 && m.Seat>=0 && m.Sit>.99)
                 {
                     leg=cart.Seat(m.Seat);
@@ -137,12 +138,25 @@ namespace OffDuty.Desktop
                     // Attach this draw's seat facing without advancing a gesture.
                     if (cart.Driving) m.Yaw=SeatYaw(cart.Yaw,m.Seat);
                 }
+                else if(i>=7 && downed)
+                {
+                    var deck=(cart.Seat(0)+cart.Seat(1))*.5;
+                    double dx=marks[i].X-deck.X, dz=marks[i].Y-deck.Z;
+                    if(dx*dx+dz*dz<=0.92*0.92)
+                    {
+                        onCartRam=true;
+                        leg=new V3(deck.X,deck.Y+.16,deck.Z);
+                        m.Yaw=cart.Yaw;
+                    }
+                }
                 int lod;
                 bool visible=InView(leg,i>=7,out lod);
                 var model=models[i<7?bodies[i].Id:"Q"][lod];
                 double eye=i<7?0:players[i-7].Pitch;
                 var rig=Joint.At(leg,m.Yaw);
-                if(downed)
+                if(onCartRam)
+                    rig=rig.Move(0,.22,.12).Nod(Math.PI*.45).Lean(reduced?0:Math.Sin(state.Tick*.38)*.22).Move(0,-.12,0);
+                else if(downed)
                     rig=rig.Move(0,.16,0).Nod(Math.PI*.46).Lean(reduced?0:Math.Sin(state.Tick*.24)*.15).Move(0,-.16,0);
                 else if(tumble && !reduced)
                     rig=rig.Move(0,.55,0).Nod(state.Tick*.36+(i-7)).Lean(state.Tick*.24).Move(0,-.55,0);

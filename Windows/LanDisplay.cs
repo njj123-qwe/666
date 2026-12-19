@@ -115,12 +115,23 @@ namespace OffDuty.Desktop
         private void Room()
         {
             var room = flow.Room;
+            if (flow.LobbyRoam)
+            {
+                RoomPlaygroundHud(room);
+                return;
+            }
             PaperSheet(280, 57, 720, 597, Ink);
             string roomTitle = !flow.Tower ? Loc.T("CO-OP LOBBY  /  16F", "十六楼  /  等候开门") :
                 room.CampaignStage > 0
                     ? Loc.T("CO-OP CAMPAIGN  /  STAGE " + room.CampaignStage, "联机战役  /  第 " + room.CampaignStage + " 关")
                     : Loc.T("CO-OP LOBBY  /  4 FLOORS", "四层随机局  /  等候开门");
-            Type(roomTitle, 326, 110, 25, White, 0, limit: 510);
+            Type(roomTitle, 326, 110, 24, White, 0, limit: 360);
+            if (flow.Tower)
+            {
+                var pgRect = MenuLayout.RoomPlaygroundRect();
+                Box(pgRect.X, pgRect.Y, pgRect.Width, pgRect.Height, 0xd98a1e, 10);
+                Type(Loc.T("[Tab] 3D Lobby ▶", "[Tab] 3D 游乐场 ▶"), pgRect.X + pgRect.Width * .5, pgRect.Y + 19, 14, Ink, limit: pgRect.Width - 12);
+            }
             Type(room.Count + " / 4", 949, 110, 23, Green, 1);
             Type(Loc.T("Invite", "邀请码"), 326, 197, 16, 0x365856, 0);
             Box(394, 175, 280, 44, Deep, 11);
@@ -188,6 +199,60 @@ namespace OffDuty.Desktop
             Button(0, room.IsHost ? Loc.T("START SHIFT", "开门") : room.Ready ? Loc.T("UNREADY", "取消准备") : Loc.T("READY", "准备"),
                 room.IsHost ? "play" : room.Ready ? "repeat" : "check");
             Button(1, room.IsHost ? Loc.T("CLOSE ROOM", "解散房间") : Loc.T("LEAVE", "离开房间"), "back");
+        }
+
+        private void RoomPlaygroundHud(OffDuty.Net.LanRoom room)
+        {
+            // Sleek top control strip while roaming live inside the 3D 28F Atrium Lobby Playground!
+            Box(24, 16, 1232, 62, Deep, 14, .86);
+            Box(24, 74, 1232, 3, Gold, 0, .92);
+            Type(Loc.T("28F 3D LOBBY PLAYGROUND", "28F 3D 备战游乐场"), 46, 37, 17, Gold, 0, limit: 270);
+            Type(Loc.T("Invite: ", "邀请码：") + room.InviteString, 46, 60, 13, 0xb8d4d2, 0, bold: false, limit: 300);
+
+            // Live crew ready pills
+            for (int i = 0; i < 4; ++i)
+            {
+                bool joined = room.HasPlayer(i);
+                bool ready = i == room.Slot ? room.Ready : (room.ReadyMask & (1 << i)) != 0;
+                double px = 368 + i * 94;
+                Box(px, 26, 84, 40, joined ? (ready ? 0x0f5c52 : 0x263f4a) : 0x16242c, 10, .92);
+                Disk(px + 20, 46, 11, joined ? CrewColors[i] : 0x3b4d54);
+                Type("P" + (i + 1), px + 20, 46, 11, joined ? Ink : 0x7f9399);
+                Type(!joined ? "—" : ready ? Loc.T("OK", "就绪") : "...", px + 56, 46, 13,
+                    !joined ? 0x5c7278 : ready ? Green : Gold);
+            }
+
+            // Quick hotkeys right side
+            string startHint = room.IsHost
+                ? (room.ReadyToOpen ? Loc.T("[Enter] START SHIFT!", "[Enter] 立刻开门！") : Loc.T("[R] Ready · [Tab] Menu", "[R] 准备 · [Tab] 房间菜单"))
+                : (room.Ready ? Loc.T("READY! · [Tab] Menu", "已准备！· [Tab] 房间菜单") : Loc.T("[R] Ready Up · [Tab] Menu", "[R] 点击准备 · [Tab] 菜单"));
+            Box(760, 26, 476, 40, room.IsHost && room.ReadyToOpen ? 0x0f766e : 0x17323d, 10, .92);
+            Type(startHint, 998, 46, 15, room.IsHost && room.ReadyToOpen ? Gold : White, limit: 456);
+
+            // Crisp center crosshair dot
+            Disk(640, 360, 4.5, Deep, .75);
+            Disk(640, 360, 2.5, Gold, .95);
+
+            // Bottom sandbox controls + active weapon/gadget pill
+            Box(150, 650, 980, 48, Deep, 12, .84);
+            string gear = "";
+            if (flow.Lobby != null)
+            {
+                int me = Math.Max(0, Math.Min(3, room.Slot));
+                var kit = flow.Lobby.Sim.Effects.Showdown.Kit(me);
+                gear = Loc.T("Weapon: ", "武器：") + Loc.WeaponShort(kit.Weapon) + "  ·  " +
+                    Loc.T("Tool: ", "无限道具：") + (kit.Item == OffDuty.Play.Supply.None ? "..." : Loc.ToolShort(kit.Item)) + "  |  ";
+            }
+            Type(gear + Loc.T("[WASD] Walk · [LMB] Cart · [RMB] Shoot · [1] Weapons · [G] Throw · [V] Voices · [Tab] Lobby UI",
+                "[WASD] 走动 · [左键] 推车 · [右键] 开火 · [1] 切全武器 · [G] 无限微波炉/咖啡 · [V] 语音表情 · [Tab] 返回菜单"),
+                640, 674, 14, Paper, limit: 952);
+            if (flow.EmoteWheelOpen)
+            {
+                Box(430, 560, 420, 74, Deep, 12, .92);
+                Type(Loc.T("VOICE EMOTES [1-6]: 1 Help · 2 Catch · 3 Boss · 4 Sorry · 5 Lift · 6 Nice!",
+                    "双语喜剧语音 [1-6]：1救命 · 2接人 · 3老板 · 4抱歉 · 5进梯 · 6干得漂亮！"),
+                    640, 597, 14, Gold, limit: 396);
+            }
         }
     }
 }

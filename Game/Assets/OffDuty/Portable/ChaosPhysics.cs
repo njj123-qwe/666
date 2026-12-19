@@ -10,8 +10,20 @@ namespace OffDuty.Play
         private readonly PlanPoint[] knockVel;
         private readonly PlanPoint[] slipVel;
         private readonly int[] slipImmuneUntil;
+        private readonly int[] cartBowlUntil;
+        private readonly int[] cartScoopCooldown;
+        private int cartCrewSlot = -1;
+        private double cartPrevSpeed;
         private int directorSlipImmuneUntil;
         internal bool ChaosFriendlyFire = true;
+        internal int CartCrewSlot { get { return cartCrewSlot; } }
+
+        internal void ForceDownPlayer(int slot)
+        {
+            if (!ValidPlayer(slot)) return;
+            kits[slot].SlowUntil = Math.Max(kits[slot].SlowUntil, now + 180);
+            kits[slot].TumbleUntil = Math.Max(kits[slot].TumbleUntil, now + 240);
+        }
 
         internal void ApplyPlayerImpulse(int slot, PlanPoint impulse, int tumbleTicks,
             int sourceSlot = -1, bool friendlySource = false)
@@ -93,6 +105,159 @@ namespace OffDuty.Play
             if (!ValidPlayer(slot)) return;
             knockVel[slot] = new PlanPoint();
             slipVel[slot] = new PlanPoint();
+        }
+
+        private void StepCartCrewCarry(CartBody cart, PlayerIntent[] commands)
+        {
+            int driver = Reach.Owner(state, Reach.Handle, active);
+
+            // 1. If a downed teammate is currently loaded on the cart flatbed
+            if (cartCrewSlot >= 0)
+            {
+                int rider = cartCrewSlot;
+                if (!ValidPlayer(rider) || !On(rider, cart.Floor) || cart.Riding || cart.RecoveryCooldown > 0 || !kits[rider].Downed(now))
+                {
+                    cartCrewSlot = -1;
+                }
+                else
+                {
+                    var fwd = PlanPoint.Forward(cart.Yaw);
+                    var seatPos = cart.Position + fwd * 0.24;
+                    people[rider].Floor = cart.Floor;
+                    people[rider].Position = seatPos;
+                    people[rider].Yaw = cart.Yaw;
+                    people[rider].Velocity = cart.Velocity;
+                    knockVel[rider] = new PlanPoint();
+                    if (kits[rider].SlowUntil < now + 24) kits[rider].SlowUntil = now + 24;
+                    if (kits[rider].TumbleUntil < now + 72) kits[rider].TumbleUntil = now + 72;
+
+                    // 1A. Rolling into the Floor 1 Green Exit auto-revives the carried teammate!
+                    if (ExitBetrayal.InGreenExit(people[rider]))
+                    {
+                        cartCrewSlot = -1;
+                        cartScoopCooldown[rider] = now + 100;
+                        ClearSlow(rider, ValidPlayer(driver) ? driver : rider);
+                        if (ValidPlayer(driver) && driver != rider)
+                        {
+                            AwardCoins(driver, 60, 80);
+                            Tell(driver, Bulletin.AlleyOop);
+                        }
+                        Tell(rider, Bulletin.AlleyOop);
+                        Gag(cart.Floor, -1, -1, Mishap.AlleyOop, cart.Position);
+                        return;
+                    }
+
+                    // 1B. Brake-slam [Space] or Air-Toss [C] at speed launches teammate as a Human Bowling Ball!
+                    double curAbs = Math.Abs(cart.Speed), prevAbs = Math.Abs(cartPrevSpeed);
+                    double launchSpeed = Math.Max(curAbs, prevAbs);
+                    if (ValidPlayer(driver) && (commands[driver].Brake || commands[driver].TossPressed) && launchSpeed >= 1.2)
+                    {
+                        double dirSign = (Math.Abs(cartPrevSpeed) > Math.Abs(cart.Speed) ? cartPrevSpeed : cart.Speed) < 0 ? -1.0 : 1.0;
+                        cartCrewSlot = -1;
+                        cartScoopCooldown[rider] = now + 75;
+                        cartBowlUntil[rider] = now + 55;
+                        ApplyPlayerImpulse(rider, fwd * (dirSign * Math.Max(11.5, launchSpeed * 2.2)), 50, driver, false);
+                        AwardCoins(driver, 25, 45);
+                        Tell(driver, Bulletin.CoworkerToss);
+                        Tell(rider, Bulletin.CoworkerToss);
+                        Gag(cart.Floor, -1, -1, Mishap.Rocket, cart.Position);
+                        cartPrevSpeed = cart.Speed;
+                        return;
+                    }
+
+                    // 1C. Direct Human Battering-Ram collision into Boss / Snitch / Deputies / Director!
+                    if (curAbs >= 1.8 && StrikeWithHumanRam(cart.Floor, seatPos, fwd * (cart.Speed < 0 ? -1.0 : 1.0), ValidPlayer(driver) ? driver : rider, rider))
+                    {
+                        cartCrewSlot = -1;
+                        cartScoopCooldown[rider] = now + 90;
+                        ClearSlow(rider, ValidPlayer(driver) ? driver : rider);
+                        return;
+                    }
+                }
+            }
+            else if (ValidPlayer(driver) && !cart.Riding && cart.RecoveryCooldown == 0 && cart.Floor == people[driver].Floor)
+            {
+                // 2. Scoop a downed teammate right onto the pushcart flatbed!
+                for (int other = 0; other < people.Length; ++other)
+                {
+                    if (other == driver || !On(other, cart.Floor) || !kits[other].Downed(now) || now < cartScoopCooldown[other])
+                        continue;
+                    if (people[other].Position.DistanceTo(cart.Position) <= 1.60)
+                    {
+                        cartCrewSlot = other;
+                        people[other].Position = cart.Position + PlanPoint.Forward(cart.Yaw) * 0.24;
+                        people[other].Yaw = cart.Yaw;
+                        AwardCoins(driver, 25, 40);
+                        Tell(driver, Bulletin.CoworkerToss);
+                        Tell(other, Bulletin.Rescued);
+                        Gag(cart.Floor, -1, -1, Mishap.Rocket, cart.Position);
+                        break;
+                    }
+                }
+            }
+
+            // 3. Check mid-flight Human Bowling Ball teammates slamming into enemies!
+            cartPrevSpeed = cart.Speed;
+            for (int s = 0; s < people.Length; ++s)
+            {
+                if (cartBowlUntil[s] <= now || !On(s, people[s].Floor)) continue;
+                double spd = knockVel[s].Length;
+                if (spd < 1.8) { cartBowlUntil[s] = 0; continue; }
+                var dir = knockVel[s] * (1.0 / spd);
+                if (StrikeWithHumanRam(people[s].Floor, people[s].Position, dir, s, s))
+                {
+                    cartBowlUntil[s] = 0;
+                    ClearSlow(s, -1);
+                }
+            }
+        }
+
+        private bool StrikeWithHumanRam(int floor, PlanPoint pos, PlanPoint dir, int creditSlot, int ramSlot)
+        {
+            if (floor < 0 || floor >= rooms.Length) return false;
+            var map = layout.For(floor);
+            bool hitAny = false;
+            for (int j = 0; j < ShowdownTuning.ActorsPerFloor; ++j)
+            {
+                var a = rooms[floor].Actor(j);
+                if (!a.Alive || a.Position.DistanceTo(pos) > 1.55) continue;
+                hitAny = true;
+                Pull(floor, j, dir * 2.8, 2.8);
+                if (!TryAbyssKnockout(floor, j, creditSlot, dir * 2.8, map))
+                    HitActor(floor, j, creditSlot, j == 1 ? 2 : 3, false, 1);
+                a = rooms[floor].Actor(j);
+                if (a.Alive && !Signing(floor, j) && !(j == 1 && a.Attack == Strike.Seal))
+                {
+                    CancelSpecial(floor, j);
+                    Doze(ref a, Math.Max(a.Stunned, now + 90));
+                    SetActor(floor, j, a);
+                }
+            }
+            if (directorFloor == floor && director.Alive && director.Position.DistanceTo(pos) <= 1.65)
+            {
+                hitAny = true;
+                director.Position = GroundMotion.Slide(director.Position, dir * 2.8, OfficeLayout.PassengerRadius, map);
+                if (!TryDirectorAbyssHit(floor, creditSlot, dir * 2.8, map))
+                    HitDirector(creditSlot, 2, 1);
+                if (director.Alive && director.Attack != Strike.Audit)
+                    Doze(ref director, Math.Max(director.Stunned, now + 85));
+            }
+            if (!hitAny) return false;
+            AddProp(new ChaosProp
+            {
+                Kind = ChaosPropKind.BlastWave,
+                Floor = floor,
+                Owner = creditSlot,
+                Born = now,
+                FuseUntil = now + ShowdownTuning.MicrowaveWaveTicks,
+                Position = pos,
+                Target = pos
+            });
+            if (ValidPlayer(creditSlot)) AwardCoins(creditSlot, 45, 65);
+            if (ValidPlayer(ramSlot) && ramSlot != creditSlot) AwardCoins(ramSlot, 25, 45);
+            Gag(floor, -1, -1, Mishap.Rocket, pos);
+            RecordHighlight(HighlightKind.RocketStrike, 1);
+            return true;
         }
 
         private void StepMagnetCart(int floor, CartBody cart)

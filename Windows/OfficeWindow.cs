@@ -155,7 +155,7 @@ namespace OffDuty.Desktop
                 if (savedBounds.Width > 0 && savedBounds.Height > 0) Bounds = savedBounds;
                 if (savedState == FormWindowState.Maximized) WindowState = FormWindowState.Maximized;
             }
-            mouse.Sync(active && Game != null && Game.Playing);
+            mouse.Sync(active && Game != null && Game.MouseLocked);
             Invalidate();
         }
 
@@ -246,7 +246,7 @@ namespace OffDuty.Desktop
             if(surface!=null) surface.SetVSync(Game.Client.VSync);
             if(Visible && borderlessFullscreen!=Game.Client.BorderlessFullscreen)
                 ApplyFullscreen(Game.Client.BorderlessFullscreen);
-            mouse.Sync(active && Game.Playing);
+            mouse.Sync(active && Game.MouseLocked);
             if(active) mouse.Sample(Game);
             var elapsed=frame.Elapsed;
             frame.Restart();
@@ -304,7 +304,7 @@ namespace OffDuty.Desktop
             if(Game.Exiting) {Close();return;}
             if(Game.Room==null) frame.Restart();
             havePointer=false;
-            mouse.Sync(active && Game.Playing);
+            mouse.Sync(active && Game.MouseLocked);
             if(active) Invalidate();
         }
 
@@ -373,9 +373,10 @@ namespace OffDuty.Desktop
             }
             if(msg.Msg==0x100 && (msg.LParam.ToInt64() & 0x40000000)!=0) return true;
             var page=Game.Page;
+            bool lockedBefore=Game.MouseLocked;
             Game.SetShiftHeld((modifiers & Keys.Shift)!=0);
             Game.Key(key,msg.Msg==0x100);
-            if(Game.Page!=page || Game.Exiting) Transition();
+            if(Game.Page!=page || Game.MouseLocked!=lockedBefore || Game.Exiting) Transition();
             return true;
         }
 
@@ -408,7 +409,7 @@ namespace OffDuty.Desktop
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if(!active || Game==null || Game.Playing) return;
+            if(!active || Game==null || Game.MouseLocked) return;
             if(havePointer && e.Location==pointer) return;
             havePointer=true;
             pointer=e.Location;
@@ -429,8 +430,9 @@ namespace OffDuty.Desktop
             base.OnMouseUp(e);
             if(!active || Game==null || e.Button!=MouseButtons.Left) return;
             var page=Game.Page;
+            bool lockedBefore=Game.MouseLocked;
             Game.Click(false,e.X,e.Y,ClientSize.Width,ClientSize.Height);
-            if(Game.Page!=page || Game.Exiting)
+            if(Game.Page!=page || Game.MouseLocked!=lockedBefore || Game.Exiting)
             {
                 ignoreDoubleClick=true;
                 Transition();

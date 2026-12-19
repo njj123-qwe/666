@@ -33,6 +33,21 @@ namespace OffDuty.Play
         public PassengerBody Passenger(int index) { return riders[index]; }
         public void SetChaosFriendlyFire(bool enabled) { if (showdown != null) showdown.ChaosFriendlyFire = enabled; }
         public bool BossKeycardLocked { get { return showdown != null && showdown.BossKeycardLocked(); } }
+        public int CartCrewSlot { get { return showdown == null ? -1 : showdown.CartCrewSlot; } }
+        internal void ForceDownPlayer(int slot) { if (showdown != null) showdown.ForceDownPlayer(slot); }
+        internal void PrepareLobbySandbox()
+        {
+            if (showdown == null) return;
+            showdown.PrepareLobbySandbox();
+            Effects = new OfficeEffects(Current, Effects.Gear, Cart, riders, null, Effects.Tower, null, showdown.Frame());
+        }
+        internal void SetLobbyPlayerFloor(int slot, int floor, PlanPoint pos, double yaw)
+        {
+            if (slot < 0 || slot >= people.Length) return;
+            people[slot].Floor = floor;
+            people[slot].Position = pos;
+            people[slot].Yaw = yaw;
+        }
         public void ApplyCampaignLoadout(CampaignLoadout[] carry)
         {
             if (showdown == null || carry == null) return;

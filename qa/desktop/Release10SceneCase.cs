@@ -206,20 +206,33 @@ namespace OffDuty.Desktop.Tests
                 if (!game.Client.ChaosFriendlyFire) game.ToggleChaosFriendlyFire();
                 TapKey(window, Keys.Escape);
 
-                // 3. Verify Co-op Room Campaign Selector, FF Toggle & Steam Invite UI
+                // 3. Verify Co-op Room Campaign Selector, FF Toggle, Steam Invite UI & 3D Interactive Lobby Playground!
                 Check.That(game.Host(IPAddress.Loopback, 0), "Failed to host loopback room");
                 Check.That(game.Page == GamePage.Room && game.Room != null && game.Room.IsHost, "Expected Host Room");
+                Check.That(game.Lobby != null && !game.LobbyRoam, "Co-op Room should spawn live 3D Lobby Playground showcase");
                 for (int c = 0; c < 5; ++c) game.CycleRoomMode();
                 Check.That(game.Room.CampaignStage == 5, "Expected Co-op Room cycled to Stage 5 CEO Mech");
                 TapKey(window, Keys.I);
                 Check.That(game.Notice.Length > 0, "Expected Steam Invite toast notice");
-                Check.That(window.Render(), "Failed to render Co-op Room Campaign UI EN");
+                Check.That(window.Render(), "Failed to render Co-op Room Campaign UI EN over live 3D Atrium Showcase");
                 using (FrameCapture.Read(window, "REL10-coop-room-en.png")) { }
                 game.ToggleLanguage();
                 Check.That(!Loc.IsEn && game.Notice.Length == 0, "ToggleLanguage should switch to Chinese and clear stale Notice");
-                Check.That(window.Render(), "Failed to render Co-op Room Campaign UI ZH");
+                Check.That(window.Render(), "Failed to render Co-op Room Campaign UI ZH over live 3D Atrium Showcase");
                 using (FrameCapture.Read(window, "REL10-coop-room-zh.png")) { }
+
+                // Toggle [Tab] -> Enter Interactive 3D Lobby Playground free-walk roam!
+                TapKey(window, Keys.Tab);
+                Check.That(game.LobbyRoam && game.MouseLocked, "Tab in Co-op Room should enter 3D Lobby Playground Roam");
+                TapKey(window, Keys.G); // Toss sandbox Microwave in 28F Atrium Lobby!
+                game.Advance(TimeSpan.FromMilliseconds(140));
+                Check.That(window.Render(), "Failed to render Interactive 3D Lobby Playground ZH");
+                using (FrameCapture.Read(window, "REL10-3d-lobby-zh.png")) { }
                 game.ToggleLanguage();
+                Check.That(window.Render(), "Failed to render Interactive 3D Lobby Playground EN");
+                using (FrameCapture.Read(window, "REL10-3d-lobby-en.png")) { }
+                TapKey(window, Keys.Tab);
+                Check.That(!game.LobbyRoam && !game.MouseLocked, "Second Tab should exit 3D Lobby Playground back to Room menu");
 
                 // 4. Open Co-op Stage 5 Campaign -> verify 50F towering CEO Mech + 3D Cart Skin + Microwave Paper-Storm + Dynamic BGM!
                 Check.That(game.Room.Open(), "Failed to open Co-op Stage 5 Campaign");
